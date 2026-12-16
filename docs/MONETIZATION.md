@@ -9,7 +9,7 @@ Guaranteed value only. No paid random items in the MVP.
 | Golden Charm | x2 luck forever (stacks with Lucky Charm: x3) | 449 |
 
 `gamePassId = 0` until created; Studio grants them for the session. Ownership is checked with Roblox on every join
-(no save field). Later ideas: Extra Pens, VIP plot theme.
+(no save field). Later ideas: extra tank slots, VIP aquarium theme.
 
 ## Developer Products (live in the demo: `Config/Shop.luau`)
 | Item | Grants | Robux |
@@ -19,9 +19,9 @@ Guaranteed value only. No paid random items in the MVP.
 | Starter Bundle | 2x luck + 2x coins 1 h | 79 |
 | Mega Bundle | 2x luck + 2x coins 6 h | 349 |
 
-Boosts are timed multipliers, not random items: the odds they change are shown in the Eggs panel. Time stacks.
+Boosts are timed multipliers, not random items. Time stacks.
 `productId = 0` until the products are created on the Creator Dashboard; until then the shop grants them free in
-Studio only. Later: cosmetic rod skins, pen decorations.
+Studio only. Later: cosmetic hook skins and aquarium decorations (milestones and achievements already unlock a few for free).
 
 ## Other
 Cheap private servers.

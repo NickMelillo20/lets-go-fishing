@@ -4,19 +4,19 @@ Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old spl
 
 **Core loop:**
 1. AFK-fish at the pond to raise Reach.
-2. Cast from the dock: a timing meter sets the depth, and depth decides which egg zone you hit.
-3. Dive: steer the lure into a glowing hybrid fish. Its tier gives a luck multiplier.
-4. The egg reveal climbs through the rarities.
-5. You teleport home carrying the fish and place it in your tank yourself.
-6. Fish in the tank earn coins.
+2. Cast from the dock: a timing meter sets the depth, and depth decides which of the 8 ocean regions you fish.
+3. Dive: the hook sinks (hold S to sink faster); steer it into a real ocean animal. The one you hook is the one you get.
+4. A rarity-specific catch reveal plays.
+5. You teleport home carrying the animal and place it in your tank yourself.
+6. Animals in the tank earn coins.
 
-**Spending:** coins buy rods, reel and ads (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, exponential price). Robux charms give permanent luck.
+**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 5, `round(250 * 1.65^n)`). Robux charms give permanent luck.
 
 **Progression and collection:**
-- Fish milestones: every 5 fish up to 20, then every 10. Each pays coins and +2% luck forever.
-- Shiny/Prismatic catches go in the Index and give permanent luck, not coins.
-- 6 ocean zones (Tide Pool to Abyssal Trench), 8 species each.
-- Species are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
+- Index: every animal in 3 variants (Normal, Shiny, Prismatic). Each new discovery gives permanent luck, not coins.
+- Milestones by unique discoveries: 5, 10, 15, 20, then every 10. Claimed by hand in Rewards for coins, luck, titles or decorations.
+- 8 ocean regions (Coral Cove to The Forgotten Deep), 8 animals each (64).
+- Animals are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
 
 Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable demo they test in Studio.
 
@@ -77,11 +77,12 @@ Run the lead as the main agent: `claude --agent bigwabbit`. Subagents can't star
 |---|---|---|
 | bigwabbit | Lead: splits work, sets contracts (remote names, data shapes), dispatches, merges, records lessons | the plan, CLAUDE.md lessons |
 | function-rabbit | Gameplay code | server services, remotes, saves and migrations, Util/Game, tests |
-| art-rabbit | 3D look | WorldService builds, Visual/, SpeciesParts, FishTypes, AquariumLife, Blender |
+| art-rabbit | 3D look | WorldService builds, Visual/ (AnimalBuilder, Decorations), Species `look`, AquariumLife, Blender |
 | ui-rabbit | Screens and game feel | client UI, HUD, panels, dive and reveal animation, Sfx |
 | flow-rabbit | Player loop and playtests | Objective, WorldHints, CastGame flow, HoldFish, Studio MCP runs |
 | design-rabbit | Balance, content, docs | Config/ (except art parts), economy sim, README, TASKS, docs/ |
 | qa-rabbit | Review and gate (read-mostly) | finds bugs and exploits; runs stylua, selene, tests, build |
+| baby-rabbit (many) | Junior helpers for direct development: one small scoped task each (a function, config entry, doc section, test). Dispatched by bigwabbit or any rabbit's plan | only the files their task names |
 
 Rules: one owner per file at a time. Contracts are decided before parallel work. qa-rabbit gates before "done".
 

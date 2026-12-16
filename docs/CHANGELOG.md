@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- v2 ocean aquarium (2026-12-16, save schema 6). Spec: `docs/SPEC_v2_OCEAN_AQUARIUM.md`:
+  - 8 ocean regions (Coral Cove to The Forgotten Deep), 8 real ocean animals each (64). Hybrids, SpeciesParts and FishTypes removed; animals are built from primitives by `Visual/AnimalBuilder`.
+  - Loop: cast, dive, hook an animal (the one you hook is the one you get), rarity-specific reveal, teleport home carrying it, place it at a floor spot. Full tank: swap, keep in inventory, or buy a slot. Nothing is deleted. Eggs and the hatch climb are gone from the main loop.
+  - Dive: smoother sinking, hold S / Down / on-screen button to sink faster, no decorative fish, catch effects and sounds per rarity.
+  - Tank capacity: start 5 slots, Expand stand `round(250 * 1.65^n)`, max 25 upgrades. Zone coin bonus removed.
+  - Index: every animal in 3 variants (Normal, Shiny 1/100 x3 income, Prismatic 1/1000 x10 income). Each new discovery gives permanent luck (+0.25% / +0.75% / +2%).
+  - Milestones by unique discoveries (5, 10, 15, 20, then every 10), hand-claimed in the new Rewards panel. Replaces "+2% luck every 5 fish".
+  - Achievements, weekly quests, titles over heads, 8 region decorations, Golden Hook skin, Settings panel, saves every 60 s.
+  - Save schema 5 -> 6: hybrids become the ocean animal of the same region and rarity slot; old index entries count as Normal discoveries.
 - Place it yourself, ocean zones, collection luck (2026-12-16, save schema 5):
   - After the reveal you teleport to your tank carrying the catch; walk in and press PLACE / E (server checks you
     stand in your plot). Full tank swaps out the weakest fish. Aquarium panel: "Fill tank with my best fish".

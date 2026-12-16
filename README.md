@@ -1,6 +1,6 @@
 # Splice Zoo
 
-Original Roblox animal-collecting simulator (working title). Fish eggs from the deep, hatch ridiculous animals, build a zoo that earns while you are away.
+Original Roblox ocean aquarium simulator (working title). Fish real ocean animals from 8 regions, carry each catch home, place it in your own aquarium and earn coins while you are away.
 
 ## Play the demo
 1. Install [Rokit](https://github.com/rojo-rbx/rokit), then in this folder run `rokit install` (Rojo, Lune, StyLua, Selene).
@@ -10,24 +10,20 @@ Original Roblox animal-collecting simulator (working title). Fish eggs from the 
    Game Settings > Security > **Studio Access to API Services**.
 
 ### Demo loop
-- Follow the **yellow arrows** north to the dock. White arrows lead to the fishing pond, the shop, the upgrades stall and your zoo (just south of spawn); a big yellow arrow floats over your current goal.
-- Stand by the **AFK fishing pond** (left of the path): your character fishes on its own and **Reach** rises slowly.
-- On the **fishing dock** press **CAST** (or **E**): you walk to the end of the dock, the camera swings over the lake and a timing meter bounces. Press again near the top (PERFECT = deepest cast, x2 luck and shiny chance). The rod whips, the bobber splashes, then the screen dives underwater: steer the lure (mouse, A/D or drag) into one of the glowing animals. Each has a rarity tier (Common x1 ... Mythic x4.5) that multiplies your luck for the egg. The egg then hatches, punching up rarity tiers until it locks in.
-- Every animal is a fish hybrid (e.g. Moolini Goldfish) and swims around your **aquarium** tank south of spawn.
-- Every hatch can be **Shiny** (1 in 40) or **Prismatic** (1 in 1000): the first of each species goes in the Index for permanent luck.
-- **SHOP** (stall right of the path, or the tile): permanent luck charms (x1.5 / x2, game passes), Robux boosts and bundles, coin potions. All available from the first second. Free test grants in Studio until pass/product ids are set.
-- **RODS & UPGRADES** stall next to spawn (or the Upgrade tile).
-- **QUESTS**: 3 daily quests and a 7-day login streak (miss a day = back to Day 1).
-- Animals fill the pens on **your plot** (south) and earn coins every second, also offline (50%, 8 h cap).
-- Spend coins in **UPGRADES** (better rods = more luck + faster training). **MY ZOO** lists every animal and sells the ones not in pens.
+- Follow the **yellow arrows** north to the dock. White arrows lead to the fishing pond, the shop, the upgrades stall and your aquarium (just south of spawn); a big yellow arrow floats over your current goal.
+- Stand by the **AFK fishing pond**: your character fishes on its own and **Reach** rises slowly. Reach unlocks deeper regions.
+- On the **fishing dock** press **CAST** (or **E**): a timing meter bounces. Press again near the top (PERFECT = x2 luck and shiny chance). The screen dives underwater: your hook sinks on its own (hold **S** or the Down arrow, or the on-screen button, to sink faster) and you steer it into one of the glowing animals. Every animal you can see is a real catch, and the one you hook is the one you get.
+- A rarity-specific catch reveal plays, then you teleport to your aquarium **holding the animal**. Walk in, aim the floor ring (green = valid) and press **PLACE** (E). It starts earning coins at once.
+- Full aquarium: swap out your weakest animal, keep the catch in your inventory, or buy a slot. A catch is never deleted.
+- 8 ocean regions, 8 animals each (64): Coral Cove, Kelpwood Forest, Sapphire Reef, Sunken Shipwreck, Twilight Waters, Midnight Trench, Abyssal Kingdom, The Forgotten Deep.
+- Every catch can be **Shiny** (1 in 100, x3 income) or **Prismatic** (1 in 1000, x10 income). The **Index** tracks every animal in three variants (Normal, Shiny, Prismatic); each new discovery gives permanent luck.
+- **Rewards**: collection milestones, achievements, titles, aquarium decorations and hook skins. **QUESTS**: daily and weekly quests and a 7-day login streak (miss a day = back to Day 1).
+- **SHOP**: permanent luck charms (game passes), Robux boosts and bundles, coin potions. All open from the first second. Free test grants in Studio until pass/product ids are set.
+- **UPGRADES** stall (rods, reel, income) and the yellow **Expand** stand in front of your tank (+1 slot, start 5). **Settings**: audio, reduced motion, screen shake, fast reveal.
 
 ## Checks
 - `lune run tests/run.luau` pure-module tests
 - `lune run tools/simulate_economy.luau` economy simulation, writes `out/economy.csv`
 - `stylua --check src tests tools` and `selene src`
 
-## Art
-`tools/blender/build_farm_species.py` (Blender 5.3, headless) builds every species as Head/Body/Legs, exports FBX,
-regenerates `src/shared/Config/SpeciesParts.luau` (in-game primitives) and renders `out/previews/farm_hybrids.png`.
-
-See `CLAUDE.md` for layout and rules, `docs/` for design. ProfileStore license: `third_party/`.
+See `CLAUDE.md` for layout and rules, `docs/` for design (`docs/SPEC_v2_OCEAN_AQUARIUM.md` is the v2 brief). ProfileStore license: `third_party/`.

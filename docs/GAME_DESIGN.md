@@ -1,70 +1,57 @@
 # Game Design
 
-Pivot 2026-12-15: splicing dropped (user call). Core is now egg fishing.
+v2 "ocean aquarium" (2026-12-16). Brief: `docs/SPEC_v2_OCEAN_AQUARIUM.md`. Splicing was dropped on 2026-12-15, and eggs and hybrids went with v2.
 
 ## Pitch
-Cast from the dock, reel up eggs from the deep, hatch ridiculous animals, fill your zoo with earners.
-The deeper your line reaches, the better and luckier the eggs.
+Fish real ocean animals from the dock, carry each catch home, place it in your own aquarium, and earn coins from it.
+The deeper your hook can reach, the rarer the region and the animals.
 
 ## Genre reference (2026-12-15)
-User asked to model the loop on the "range" collector genre (e.g. Snipe For Animals: snipe from as far as you
-can, train range on dummies, buy better guns for luck, areas open by range, pen income). We take the loop
-conventions only. Names, zones, numbers, art and UI are our own. Not copied: area/trail names, thresholds,
-animal roster, timed golden events, Robux egg odds.
+User asked to model the loop on the "range" collector genre (e.g. Snipe For Animals: train range, buy better gear for luck, areas open by range, pen income). We take the loop conventions only. Names, regions, numbers, art and UI are our own.
 
 ## Core loop
-1. **Train Reach** AFK at the fishing pond (your character auto-fishes): every second adds `rod.train x 0.5` metres. Reach = max cast depth.
-2. **Cast** from the dock: E walks you to the dock end and swings the camera over the lake; a timing meter bounces
-   (1.2 s period). Stop it: depth = reach x (0.7..1 by meter value) and the grade multiplies luck and shine chance
-   (PERFECT x2, GREAT x1.5, GOOD x1.2, OK x1). Rod swing, bobber flight, splash, then an underwater dive: the player steers the lure into one of 8 swimmers from the egg's pool, each
-   tagged with a rarity tier whose luck mult (Common x1 to Mythic x4.5) applies to this egg; no catch = x1
-   and the egg **hatches at once**: the reveal climbs rarity tiers until it lands on the rolled rarity.
-   Shine is rolled on every hatch: Shiny 1/40 (x3 income), Prismatic 1/1000 (x10), both x grade.
-3. The deepest egg zone reached is the egg you get. Deeper inside a zone = up to 2x luck; the rod multiplies luck.
-4. **Hatch** eggs (1 or batch of 10). Reveal shows the real odds of that exact roll ("1 in X").
-5. Best animals fill pens automatically and earn coins/s, also offline (50%, 8 h cap). **Sell** the rest (60 s of income).
-6. Spend coins on **rods** (luck + training speed), Fast Reel, Extra Pen, Zoo Marketing, and potions (10 min 2x luck
-   or 2x coins, priced from income). Robux boosts/bundles: see MONETIZATION.md.
-8. **Quests**: 3 daily quests (cast 25, hatch 3 Rare+, train 3 min) and a 7-day login streak that resets on a missed day.
-7. Collect every species of a zone: +10% coins per completed zone.
+1. **Train Reach** AFK at the fishing pond: every second adds `rod.train x 0.5` metres. Reach = max cast depth and unlocks regions.
+2. **Cast** from the dock: a timing meter bounces (1.2 s period). Stop it: depth = reach x (0.7..1 by meter value); the grade multiplies luck and shine chance (PERFECT x2, GREAT x1.5, GOOD x1.2, OK x1).
+3. **Dive**: the hook sinks on its own (hold S / Down / on-screen button to sink faster). Steer it into one of 8 swimmers. Each is a full server roll of the region at your luck; the one you hook is the one you get. No catch = nothing.
+4. **Catch reveal**: rarity-specific animation, sound and particles. Odds show as "1 in X".
+5. **Carry and place**: you teleport to your aquarium holding the animal and place it at a floor spot (ring: green = valid). Full tank: swap out your weakest animal, store the catch, or buy a slot. Nothing is deleted.
+6. Placed animals earn coins per second, also offline (50%, 8 h cap). Extra animals can be sold (60 s of income).
+7. Spend coins on **rods** (luck + training speed), reel, income, **tank slots** (Expand stand, start 5), and potions. Robux: see MONETIZATION.md.
+8. **Collect**: the Index, milestones, achievements, quests (daily, weekly, 7-day login streak that resets on a missed day).
 
-## Egg zones (demo)
-| Egg (id) | Reach | Secret chance | Species base income |
-|---|---|---|---|
-| Tide Pool (GrassEgg) | 0 m | 0.05% | 1-20 |
-| Lagoon (MurkyEgg) | 50 m | 0.05% | 4-70 |
-| Coral Reef (ReefEgg) | 600 m | 0.1% | 25-450 |
-| Kelp Forest (KelpEgg) | 6K m | 0.15% | 150-2.5K |
-| Midnight Zone (AbyssEgg) | 60K m | 0.25% | 1K-16K |
-| Abyssal Trench (TrenchEgg) | 600K m | 0.4% | 6K-100K |
+## Regions
+| Region | Reach | Secret chance |
+|---|---|---|
+| Coral Cove | 0 m | 0.01% |
+| Kelpwood Forest | 50 m | 0.01% |
+| Sapphire Reef | 300 m | 0.01% |
+| Sunken Shipwreck | 2K m | 0.01% |
+| Twilight Waters | 12K m | 0.01% |
+| Midnight Trench | 80K m | 0.01% |
+| Abyssal Kingdom | 500K m | 0.01% |
+| The Forgotten Deep | 3M m | 0.01% |
 
-8 species per zone, 48 total: 2 Common, one each Uncommon..Mythic, 1 Secret. The hatch rolls a rarity, then
-a species of that rarity (Config/Species `rarity`). Heads/bodies mix Cow/Chicken/Pig parts with one of 6 fish types.
-After a catch you carry the fish home and place it in your tank (PLACE / E inside the tank).
-Shinies/Prismatics: no income bonus; first of each species = Index entry + 3% / 15% luck forever.
-Milestones: every 5 fish to 20, then every 10: coins + 2% luck forever.
-New zones = entry in `Config/Eggs.luau` + species in `Config/Species.luau`.
+8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income runs from 1 to 250M coins/s.
+New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.luau`. Animals are built from Roblox primitives by `Visual/AnimalBuilder` (a `look` per species).
 
-## Collectible dimensions
-- Rarity: 7 tiers, weights per egg, shown as % and 1-in-X at the egg's luck.
-- Mutation: one per animal, 5 + None. Size: one per animal, 5.
-- Stacking: rarity x mutation x size. No progression gate needs a mutation or size.
-- Pity (visible): Epic+ by hatch 60, Legendary+ by hatch 500. First hatch is Uncommon+.
+## Collection
+- Every animal has 3 variants: Normal, Shiny (1 in 100, x3 income), Prismatic (1 in 1000, x10 income). Chances are multiplied by the cast grade.
+- Index = every species x variant (192 entries). Each new entry gives permanent luck: Normal +0.25%, Shiny +0.75%, Prismatic +2%.
+- Milestones count unique discoveries: 5, 10, 15, 20, then every 10. You claim each one by hand in the Rewards panel for coins, luck, a title, a decoration or a hook skin.
+- Achievements are lifetime goals (catches, shinies, secrets, income, upgrades, every animal in a region, all 64). Rewards: coins, luck, titles, decorations.
+- Region decorations unlock by finishing a region and show in your aquarium.
+- Mutation (5 + None) and size (5) stay as extra income multipliers. No progression gate needs them.
+- Pity (visible): Epic+ by catch 60, Legendary+ by catch 500. First catch is Uncommon+.
 
 ## First minutes
 | Time | Beat |
 |---|---|
-| 0:00 | Spawn at hub; objective: go to the fishing dock |
-| 0:15 | First cast (Grass Egg) |
-| 0:30 | Hatch it: guaranteed Uncommon+, goes in a pen, coins tick |
-| 0:45 | Train to 50 m: Murky Eggs |
-| ~5:00 | Bamboo/Fiberglass rod, Reef Eggs |
-| ~20:00 | Kelp Eggs |
-| ~1:00:00 | Abyss Eggs; Trench ~3 h |
+| 0:00 | Spawn at hub; objective: go to the dock |
+| 0:15 | First cast and dive |
+| 0:30 | Catch (Uncommon+), carry it home, place it, coins tick |
+| ~5 min | Kelpwood Forest (50 m), better rod |
+| ~1 h | Twilight Waters |
+| ~10 h | The Forgotten Deep (sim, see ECONOMY.md) |
 
-## Out of demo
-Trading, rebirth, traits, weather, bosses, deeper zones, quests, settings panel.
-
-## Theme (2026-12-16)
-Every species is a farm-animal x fish hybrid (`Config/FishTypes`: tail + fins replace legs, name "<species> <fish>").
-Plots are walk-in aquarium tanks; fish swim loops client-side (AquariumLife). Ground is smooth terrain grass.
+## Out of scope
+Trading, rebirth, traits, weather, bosses.
