@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Slower economy and aquarium upgrades (2026-12-16):
+  - Income rescaled: per region Common 1 / 1.5, Uncommon 3, Rare 6, Epic 12, Legendary 25, Mythic 60, Secret 200, x5 per region (was about x6, Secret 1000). A region's Secret loses to an Epic 3 regions deeper and a Common 4 deeper.
+  - Tank starts at 3 slots; slots cost `round(1500 * 2.4^n)`. Training 0.07 m/s per rod train (was 0.5). Rods 1.5K / 300K / 30M / 3B / 300B / 20T.
+  - Water colors (+coins, 2M x 7^n) and plants (+luck, 3M x 7^n) at the tank. Region award: +2% coins per completed region, +3% with its Secret.
+  - Quests: daily pool of 16 (4 a day), weekly pool of 13 (4 a week), 66 achievements, 7 new titles.
+  - Sim: region 2 at ~10 min, 3 at ~40 min, 4 at ~2 h, 5 at ~5.3 h, 6 at ~15 h, 7 at ~32 h, 8 at ~66 h.
 - v2 ocean aquarium (2026-12-16, save schema 6). Spec: `docs/SPEC_v2_OCEAN_AQUARIUM.md`:
   - 8 ocean regions (Coral Cove to The Forgotten Deep), 8 real ocean animals each (64). Hybrids, SpeciesParts and FishTypes removed; animals are built from primitives by `Visual/AnimalBuilder`.
   - Loop: cast, dive, hook an animal (the one you hook is the one you get), rarity-specific reveal, teleport home carrying it, place it at a floor spot. Full tank: swap, keep in inventory, or buy a slot. Nothing is deleted. Eggs and the hatch climb are gone from the main loop.

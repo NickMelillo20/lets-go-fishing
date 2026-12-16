@@ -10,14 +10,14 @@ The deeper your hook can reach, the rarer the region and the animals.
 User asked to model the loop on the "range" collector genre (e.g. Snipe For Animals: train range, buy better gear for luck, areas open by range, pen income). We take the loop conventions only. Names, regions, numbers, art and UI are our own.
 
 ## Core loop
-1. **Train Reach** AFK at the fishing pond: every second adds `rod.train x 0.5` metres. Reach = max cast depth and unlocks regions.
+1. **Train Reach** AFK at the fishing pond: every second adds `rod.train x 0.07` metres. Reach = max cast depth and unlocks regions.
 2. **Cast** from the dock: a timing meter bounces (1.2 s period). Stop it: depth = reach x (0.7..1 by meter value); the grade multiplies luck and shine chance (PERFECT x2, GREAT x1.5, GOOD x1.2, OK x1).
 3. **Dive**: the hook sinks on its own (hold S / Down / on-screen button to sink faster). Steer it into one of 8 swimmers. Each is a full server roll of the region at your luck; the one you hook is the one you get. No catch = nothing.
 4. **Catch reveal**: rarity-specific animation, sound and particles. Odds show as "1 in X".
 5. **Carry and place**: you teleport to your aquarium holding the animal and place it at a floor spot (ring: green = valid). Full tank: swap out your weakest animal, store the catch, or buy a slot. Nothing is deleted.
 6. Placed animals earn coins per second, also offline (50%, 8 h cap). Extra animals can be sold (60 s of income).
-7. Spend coins on **rods** (luck + training speed), reel, income, **tank slots** (Expand stand, start 5), and potions. Robux: see MONETIZATION.md.
-8. **Collect**: the Index, milestones, achievements, quests (daily, weekly, 7-day login streak that resets on a missed day).
+7. Spend coins on **rods** (luck + training speed), reel, income, **tank slots** (Expand stand, start 3), **water colors** (more coins) and **plants** (more luck), and potions. Robux: see MONETIZATION.md.
+8. **Collect**: the Index, milestones, achievements, quests (4 daily and 4 weekly picked from larger pools, 7-day login streak that resets on a missed day). Completing a region (every Normal non-Secret animal) gives +2% coins forever, +3% more once its Secret is found.
 
 ## Regions
 | Region | Reach | Secret chance |
@@ -31,7 +31,7 @@ User asked to model the loop on the "range" collector genre (e.g. Snipe For Anim
 | Abyssal Kingdom | 500K m | 0.01% |
 | The Forgotten Deep | 3M m | 0.01% |
 
-8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income runs from 1 to 250M coins/s.
+8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income runs from 1 to 15.6M coins/s: inside a region Common 1 / 1.5 up to Secret 200, and each region pays x5. Even a region's Secret is out-earned 3-4 regions deeper, so old catches get replaced.
 New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.luau`. Animals are built from Roblox primitives by `Visual/AnimalBuilder` (a `look` per species).
 
 ## Collection

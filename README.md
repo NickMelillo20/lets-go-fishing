@@ -19,7 +19,7 @@ Original Roblox ocean aquarium simulator (working title). Fish real ocean animal
 - Every catch can be **Shiny** (1 in 100, x3 income) or **Prismatic** (1 in 1000, x10 income). The **Index** tracks every animal in three variants (Normal, Shiny, Prismatic); each new discovery gives permanent luck.
 - **Rewards**: collection milestones, achievements, titles, aquarium decorations and hook skins. **QUESTS**: daily and weekly quests and a 7-day login streak (miss a day = back to Day 1).
 - **SHOP**: permanent luck charms (game passes), Robux boosts and bundles, coin potions. All open from the first second. Free test grants in Studio until pass/product ids are set.
-- **UPGRADES** stall (rods, reel, income) and the yellow **Expand** stand in front of your tank (+1 slot, start 5). **Settings**: audio, reduced motion, screen shake, fast reveal.
+- **UPGRADES** stall (rods, reel, income) and the yellow **Expand** stand in front of your tank (+1 slot, start 3). **Settings**: audio, reduced motion, screen shake, fast reveal.
 
 ## Checks
 - `lune run tests/run.luau` pure-module tests
