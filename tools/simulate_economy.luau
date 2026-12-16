@@ -56,26 +56,12 @@ local function penCap()
 	return Economy.startingPens + s.levels.pens
 end
 
-local function zonesComplete()
-	local n = 0
-	for _, egg in Eggs do
-		local all = true
-		for id in egg.species do
-			all = all and s.species[id] == true
-		end
-		n += if all then 1 else 0
-	end
-	return n
-end
-
 local function incomePerSecond()
 	local t = 0
 	for _, v in s.pens do
 		t += v
 	end
-	return t
-		* Formulas.incomeMultiplier(s.levels.income, Economy.upgrades.income.perLevel)
-		* (1 + Economy.zoneBonus * zonesComplete())
+	return t * Formulas.incomeMultiplier(s.levels.income, Economy.upgrades.income.perLevel)
 end
 
 local function upgradeCost(name)

@@ -150,6 +150,16 @@ function Ui.tile(icon: string, caption: string, color: Color3, onClick: () -> ()
 		Text = "",
 		Size = UDim2.fromOffset(84, 84),
 	}, { Ui.corner(16), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
+	-- darker bottom lip: reads as a raised, pressable block (the genre's drop-shadow look)
+	local hue, sat, val = color:ToHSV()
+	Ui.make("Frame", {
+		Name = "Lip",
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(1, 0, 0, 10),
+		BackgroundColor3 = Color3.fromHSV(hue, math.min(1, sat * 1.1), val * 0.6),
+		Parent = b,
+	}, { Ui.corner(16) })
 	Ui.label(icon, { Size = UDim2.fromScale(1, 0.62), Position = UDim2.fromScale(0, 0.04), Parent = b })
 	Ui.label(caption, { Size = UDim2.new(1, -6, 0.3, 0), Position = UDim2.new(0, 3, 0.66, 0), Parent = b })
 	for k, v in props or {} do

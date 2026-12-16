@@ -1,5 +1,5 @@
 --!strict
--- Your eggs by type: hatch 1 or a batch. Odds shown for the next egg to hatch (highest luck first),
+-- Ocean regions and their odds at your luck (and eggs left in old saves: hatch 1 or a batch). Odds shown for the next egg to hatch (highest luck first),
 -- using the same Genetics code the server rolls with.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -60,13 +60,8 @@ local function render(force: boolean?)
 	lastSig = sig
 	content:ClearAllChildren()
 
-	if selected == nil or sum[selected] == nil then
-		selected = nil
-		for _, egg in AnimalStats.eggs do
-			if sum[egg.id] then
-				selected = egg.id
-			end
-		end
+	if selected == nil then
+		selected = AnimalStats.eggAt(AnimalStats.maxDepth(data)).id -- the deepest region you can reach
 	end
 
 	local left = Ui.make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(0.5, 1), Parent = content })
@@ -83,7 +78,7 @@ local function render(force: boolean?)
 		local count = if s then s.count else 0
 		local row = Ui.make("TextButton", {
 			Text = "",
-			AutoButtonColor = count > 0,
+			AutoButtonColor = true,
 			BackgroundColor3 = if egg.id == selected
 				then Ui.colors.panelLight:Lerp(Color3.new(1, 1, 1), 0.12)
 				else Ui.colors.panelLight,
@@ -92,10 +87,8 @@ local function render(force: boolean?)
 			Parent = list,
 		}, { Ui.corner(10) })
 		row.Activated:Connect(function()
-			if count > 0 then
-				selected = egg.id
-				render(true)
-			end
+			selected = egg.id
+			render(true)
 		end)
 		Ui.make("Frame", {
 			Position = UDim2.fromOffset(10, 10),
@@ -113,7 +106,10 @@ local function render(force: boolean?)
 			if s
 				then `best luck x{string.format("%.2f", s.bestLuck)}`
 				elseif egg.minDepth == 0 then "any cast"
-				else `fish below {egg.minDepth}m`,
+				elseif
+					egg.minDepth > AnimalStats.maxDepth(data)
+				then `🔒 needs {NumberFormat.short(egg.minDepth)} m reach`
+				else `cast below {NumberFormat.short(egg.minDepth)} m`,
 			{
 				Position = UDim2.fromOffset(54, 32),
 				Size = UDim2.new(1, -60, 0, 20),
@@ -142,15 +138,11 @@ local function render(force: boolean?)
 	end
 
 	-- odds for the next egg of the selected type
-	if selected == nil then
-		Ui.label(
-			"No eggs yet!\nCast from the fishing dock.",
-			{ Size = UDim2.new(1, 0, 0, 60), TextColor3 = Ui.colors.muted, Parent = right }
-		)
-		return
-	end
-	local egg = AnimalStats.egg[selected]
-	local luck = sum[selected].bestLuck
+	local egg = AnimalStats.egg[selected :: string]
+	-- your luck there today without timing or boosts: rod/reel x collection luck (eggs keep their own)
+	local luck = if sum[egg.id]
+		then sum[egg.id].bestLuck
+		else AnimalStats.castLuck(data, egg.minDepth) * AnimalStats.collectionLuck(data)
 	local minOrder = AnimalStats.hatchMinOrder(data)
 	local forced = Genetics.forcedMinOrder(Economy.pity, data.pity)
 	if forced and (minOrder == nil or forced > minOrder) then
@@ -180,21 +172,37 @@ local function render(force: boolean?)
 			Parent = oddsList,
 		})
 	end
-	for _, c in Genetics.chances(Genetics.mapEntries(egg.species)) do
-		row(
-			`{AnimalStats.speciesName(c.id)}  {string.format("%.3g", c.chance * 100)}%`,
-			if data.index[c.id] then Ui.colors.text else Ui.colors.muted
-		)
-	end
+	-- each animal = its rarity's chance x its share among that rarity's animals here
+	local tierChance = {}
 	for _, c in Genetics.chances(Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, minOrder)) do
-		if c.chance <= 0 then
-			continue -- tier this egg can't roll
+		tierChance[c.id] = c.chance
+	end
+	local tierWeight = {}
+	for id, w in egg.species do
+		local t = AnimalStats.speciesRarity[id]
+		tierWeight[t] = (tierWeight[t] or 0) + w
+	end
+	local ids = {}
+	for id in egg.species do
+		table.insert(ids, id)
+	end
+	table.sort(ids, function(a, b)
+		return AnimalStats.rarity[AnimalStats.speciesRarity[a]].order
+			< AnimalStats.rarity[AnimalStats.speciesRarity[b]].order
+	end)
+	for _, id in ids do
+		local t = AnimalStats.speciesRarity[id]
+		local chance = (tierChance[t] or 0) * egg.species[id] / tierWeight[t]
+		if chance <= 0 then
+			continue
 		end
+		local known = data.discovered[`{id}:None`]
 		row(
-			`{c.id}  {string.format("%.3g", c.chance * 100)}%  (1 in {oneIn(c.oneIn)})`,
-			Color3.fromHex(AnimalStats.rarity[c.id].color)
+			`{if known or t ~= "Secret" then AnimalStats.speciesName(id) else "???"} ({t})  1 in {oneIn(1 / chance)}`,
+			if known then Color3.fromHex(AnimalStats.rarity[t].color) else Ui.colors.muted
 		)
 	end
+	row("Variants: Shiny 1 in 100, Prismatic 1 in 1,000 (any animal)", Ui.colors.accent)
 
 	local pity = {}
 	for _, rule in Economy.pity do
@@ -203,7 +211,7 @@ local function render(force: boolean?)
 			`{if rule.minOrder == 4 then "Epic+" else "Legendary+"} in {rule.after - (data.pity[rule.id] or 0)}`
 		)
 	end
-	Ui.label(`Guaranteed: {table.concat(pity, ", ")} hatches`, {
+	Ui.label(`Guaranteed: {table.concat(pity, ", ")} catches`, {
 		Position = UDim2.new(0, 0, 1, -24),
 		Size = UDim2.new(1, 0, 0, 20),
 		TextColor3 = Ui.colors.muted,
@@ -212,7 +220,7 @@ local function render(force: boolean?)
 end
 
 function EggPanel.open()
-	local _, content, close = Ui.panel(screen, "Eggs", function()
+	local _, content, close = Ui.panel(screen, "🎲 REGIONS & ODDS", function()
 		openContent = nil
 		closeFn = nil
 	end, Ui.colors.purple)

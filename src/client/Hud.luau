@@ -13,6 +13,11 @@ local ZooPanel = require(script.Parent.ZooPanel)
 local IndexPanel = require(script.Parent.IndexPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local QuestPanel = require(script.Parent.QuestPanel)
+local RewardsPanel = require(script.Parent.RewardsPanel)
+local SettingsPanel = require(script.Parent.SettingsPanel)
+local Sfx = require(script.Parent.Sfx)
+
+local seenDiscoveries = -1 -- discoveries when the Index was last opened (badge = new since then)
 local Objective = require(script.Parent.Objective)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local RunService = game:GetService("RunService")
@@ -60,11 +65,11 @@ local objectiveStroke = objectiveLabel:FindFirstChildOfClass("UIStroke") :: UISt
 objectiveStroke.Thickness = 3
 local objectiveScale = Ui.make("UIScale", { Parent = objectiveLabel })
 
--- left: 2-column grid of square menu tiles
+-- left: 2-column grid of square menu tiles (8), scaled down on small screens
 local buttons = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 14, 0.4, 0),
-	Size = UDim2.fromOffset(2 * 84 + 10, 3 * 84 + 2 * 10),
+	Position = UDim2.new(0, 14, 0.45, 0),
+	Size = UDim2.fromOffset(2 * 84 + 10, 4 * 84 + 3 * 10),
 	BackgroundTransparency = 1,
 	Parent = screen,
 }, {
@@ -74,27 +79,30 @@ local buttons = Ui.make("Frame", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}),
 })
+local menuScale = Ui.make("UIScale", { Parent = buttons })
+local function fitMenu()
+	local view = workspace.CurrentCamera.ViewportSize
+	menuScale.Scale = math.clamp(math.min(view.X, view.Y) / 820, 0.6, 1.1)
+end
+fitMenu()
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitMenu)
+
 local shopTile = Ui.tile("🛒", "Shop", Ui.colors.accent, ShopPanel.open, { LayoutOrder = 1, Parent = buttons })
 local questTile = Ui.tile("📜", "Quests", Ui.colors.orange, QuestPanel.open, { LayoutOrder = 2, Parent = buttons })
-local upgradeTile = Ui.tile("⭐", "Upgrade", Ui.colors.good, UpgradePanel.open, { LayoutOrder = 3, Parent = buttons })
-local tiles = {
-	shopTile,
-	questTile,
-	upgradeTile,
-	Ui.tile("🐠", "Aquarium", Ui.colors.blue, ZooPanel.open, { LayoutOrder = 4, Parent = buttons }),
-	Ui.tile("📖", "Index", Ui.colors.purple, IndexPanel.open, { LayoutOrder = 5, Parent = buttons }),
-	Ui.tile("🥚", "Eggs", Color3.fromHex("#FF6FB5"), EggPanel.open, { LayoutOrder = 6, Parent = buttons }),
-}
--- every tile's icon bobs in a wave so the menu feels alive
-local icons = {}
-for _, tile in tiles do
-	local icon = tile:FindFirstChildWhichIsA("TextLabel")
-	if icon then
-		table.insert(icons, { label = icon, base = icon.Position })
-	end
-end
+local indexTile = Ui.tile("📖", "Index", Ui.colors.purple, function()
+	seenDiscoveries = State.data and AnimalStats.discoveries(State.data) or seenDiscoveries
+	IndexPanel.open()
+end, { LayoutOrder = 3, Parent = buttons })
+local bagTile = Ui.tile("🎒", "Inventory", Ui.colors.blue, ZooPanel.open, { LayoutOrder = 4, Parent = buttons })
+local rewardTile =
+	Ui.tile("🏆", "Rewards", Color3.fromHex("#FF6FB5"), RewardsPanel.open, { LayoutOrder = 5, Parent = buttons })
+local upgradeTile = Ui.tile("⭐", "Upgrade", Ui.colors.good, UpgradePanel.open, { LayoutOrder = 6, Parent = buttons })
+Ui.tile("🎲", "Odds", Color3.fromHex("#36C5C5"), EggPanel.open, { LayoutOrder = 7, Parent = buttons })
+Ui.tile("⚙️", "Settings", Color3.fromHex("#7A8299"), SettingsPanel.open, { LayoutOrder = 8, Parent = buttons })
+local _ = bagTile
 
--- Shop tile: spinning gold/white outline and a gentle pulse so it draws the eye
+-- Shop tile: slow gold/pink outline sweep (the one always-on accent; everything else moves only when
+-- something needs you)
 local shopStroke = shopTile:FindFirstChildOfClass("UIStroke") :: UIStroke
 shopStroke.Thickness = 4
 shopStroke.Color = Color3.new(1, 1, 1)
@@ -106,18 +114,9 @@ local shopSpin = Ui.make("UIGradient", {
 	}),
 	Parent = shopStroke,
 })
-local shopScale = Ui.make("UIScale", { Parent = shopTile })
-Ui.label("NEW", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(1, -6, 0, 6),
-	Size = UDim2.fromOffset(46, 22),
-	Rotation = 14,
-	TextColor3 = Color3.fromHex("#FF4545"),
-	ZIndex = 3,
-	Parent = shopTile,
-})
--- red "!" badges that jump while there is something to do (claimable quest, affordable upgrade)
-local function badge(tile: Instance, color: Color3): Frame
+
+-- red badges: "!" hops while there is something to claim; the Index badge shows how many new animals
+local function badge(tile: Instance, color: Color3): (Frame, TextLabel)
 	local b = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, -6, 0, 6),
@@ -127,35 +126,50 @@ local function badge(tile: Instance, color: Color3): Frame
 		ZIndex = 3,
 		Parent = tile,
 	}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }), Ui.stroke(Ui.colors.ink, 3) })
-	Ui.label("!", { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = b })
+	local text = Ui.label("!", { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = b })
 	Ui.make("UIScale", { Parent = b })
-	return b
+	return b, text
 end
 local questBadge = badge(questTile, Ui.colors.bad)
+local rewardBadge = badge(rewardTile, Ui.colors.bad)
 local upgradeBadge = badge(upgradeTile, Ui.colors.bad)
+local indexBadge, indexCount = badge(indexTile, Ui.colors.bad)
+local hoppers = { questBadge, rewardBadge }
+
+-- a badge that just appeared pops in
+for _, b in { questBadge, rewardBadge, upgradeBadge, indexBadge } do
+	b:GetPropertyChangedSignal("Visible"):Connect(function()
+		if b.Visible then
+			local scale = b:FindFirstChildOfClass("UIScale") :: UIScale
+			scale.Scale = 0.2
+			TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			Sfx.play("tick", 1.4)
+		end
+	end)
+end
+
 RunService.RenderStepped:Connect(function()
 	local t = os.clock()
-	shopSpin.Rotation = (t * 120) % 360
-	shopScale.Scale = 1 + 0.05 * math.max(0, math.sin(t * 3))
-	for i, b in { questBadge, upgradeBadge } do
-		-- hop: a bouncing arc every 0.6 s with a squash on landing
-		local phase = (t * 1.7 + i * 0.3) % 1
-		local hop = math.sin(phase * math.pi)
-		b.Position = UDim2.new(1, -6, 0, 6 - hop * 16)
-		b.Rotation = math.sin(t * 9) * 14
-		local scale = b:FindFirstChildOfClass("UIScale") :: UIScale
-		scale.Scale = if phase < 0.12 then 1.25 - phase * 2 else 1 + hop * 0.12
-	end
-	for i, icon in icons do
-		icon.label.Position = icon.base + UDim2.fromOffset(0, math.sin(t * 2.4 + i * 0.7) * 3)
-		icon.label.Rotation = math.sin(t * 1.8 + i) * 6
+	shopSpin.Rotation = (t * 60) % 360
+	local calm = State.data and State.data.settings.reducedMotion
+	for i, b in hoppers do
+		-- hop: a bouncing arc every 0.6 s with a squash on landing (only while visible)
+		if b.Visible and not calm then
+			local phase = (t * 1.7 + i * 0.3) % 1
+			local hop = math.sin(phase * math.pi)
+			b.Position = UDim2.new(1, -6, 0, 6 - hop * 16)
+			b.Rotation = math.sin(t * 9) * 14
+		elseif b.Visible then
+			b.Position = UDim2.new(1, -6, 0, 6)
+			b.Rotation = 0
+		end
 	end
 end)
 
--- under the tiles: progress to the next fish milestone
+-- under the tiles: progress to the next collection milestone (unique discoveries)
 local milestone = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 0),
-	Position = UDim2.new(0, 14, 0.4, 3 * 84 / 2 + 10 + 14),
+	Position = UDim2.new(0, 14, 0.45, (4 * 84 + 3 * 10) / 2 + 12),
 	Size = UDim2.fromOffset(2 * 84 + 10, 46),
 	BackgroundColor3 = Ui.colors.panel,
 	Parent = screen,
@@ -167,7 +181,6 @@ local milestoneFill = Ui.make("Frame", {
 }, { Ui.corner(12), Ui.shine() })
 local milestoneLabel = Ui.label("", { Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = milestone })
 local milestoneScale = Ui.make("UIScale", { Parent = milestone })
-
 -- top right: active boost timers
 local boostList = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
@@ -231,12 +244,17 @@ local function onData(d: any)
 	syncedAt = os.clock()
 	incomeLabel.Text = `+{NumberFormat.short(rate)}/s`
 	reachLabel.Text = `🎯 {NumberFormat.short(AnimalStats.maxDepth(d))}m reach`
-	eggLabel.Text = `🐠 {AnimalStats.count(d.animals)} fish`
-	luckLabel.Text = `🍀 +{math.floor((AnimalStats.collectionLuck(d) - 1) * 100 + 0.5)}% luck forever`
-	local nextAt = AnimalStats.milestoneAt(d.milestones + 1)
-	local prevAt = if d.milestones > 0 then AnimalStats.milestoneAt(d.milestones) else 0
-	local frac = math.clamp((d.stats.hatches - prevAt) / (nextAt - prevAt), 0, 1)
-	local text = `🏆 {d.stats.hatches}/{nextAt} fish`
+	eggLabel.Text = `🐠 {#d.pens}/{AnimalStats.penCap(d)} in aquarium`
+	luckLabel.Text = `🍀 +{string.format("%.2f", (AnimalStats.collectionLuck(d) - 1) * 100)}% collection luck`
+	local found = AnimalStats.discoveries(d)
+	local k = 1
+	while AnimalStats.milestoneAt(k) <= found do
+		k += 1
+	end
+	local nextAt = AnimalStats.milestoneAt(k)
+	local prevAt = if k > 1 then AnimalStats.milestoneAt(k - 1) else 0
+	local frac = math.clamp((found - prevAt) / (nextAt - prevAt), 0, 1)
+	local text = `🏆 {found}/{nextAt} found`
 	if text ~= milestoneLabel.Text then
 		milestoneLabel.Text = text
 		TweenService
@@ -245,6 +263,13 @@ local function onData(d: any)
 		milestoneScale.Scale = 1.15
 		TweenService:Create(milestoneScale, TweenInfo.new(0.4, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
+	if seenDiscoveries < 0 then
+		seenDiscoveries = found -- first sync: nothing is "new"
+	end
+	indexBadge.Visible = found > seenDiscoveries
+	indexCount.Text = tostring(math.min(99, found - seenDiscoveries))
+	rewardBadge.Visible = Progress.anyReward(d)
+	Sfx.setVolumes(d.settings.music, d.settings.sfx)
 	local cost = AnimalStats.upgradeCost("rod", d.upgrades.rod)
 	upgradeBadge.Visible = cost ~= nil and d.coins >= cost
 	local goal = Objective(d)

@@ -7,7 +7,7 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
 local Ui = require(script.Parent.Ui)
 
--- animal: { species, size, mutation }. Returns (viewport, model).
+-- animal: { species, size, mutation, shine? }. Returns (viewport, model).
 return function(parent: Instance, animal: any, props: { [string]: any }): (ViewportFrame, Model)
 	local vp = Ui.make("ViewportFrame", {
 		BackgroundTransparency = 1,
@@ -20,6 +20,9 @@ return function(parent: Instance, animal: any, props: { [string]: any }): (Viewp
 		(vp :: any)[k] = v
 	end
 	local model = AnimalBuilder.build(animal.species, AnimalStats.size[animal.size].scale, animal.mutation)
+	if animal.shine and animal.shine ~= "None" then
+		AnimalBuilder.applyShine(model, animal.shine)
+	end
 	model.Parent = vp
 	local ext = model:GetExtentsSize()
 	local center = Vector3.new(0, ext.Y / 2, 0)

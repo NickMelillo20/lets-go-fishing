@@ -1,197 +1,191 @@
 --!strict
--- Animal Index: one tab per egg zone. Found species show their model; unfound ones are a black
--- silhouette with "???". Each zone shows its progress and the coin bonus for completing it.
+-- Collection Index: every animal in every variant (Normal, Shiny, Prismatic), one ocean region at a
+-- time. Found = 3D preview, name, rarity, variant, income. Not found = dark silhouette and "?";
+-- undiscovered Secrets show nothing at all. Each unique discovery gives permanent luck (shown).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
-local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Species = require(ReplicatedStorage.Shared.Config.Species)
+local Shines = require(ReplicatedStorage.Shared.Config.Shines)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
-local preview = require(script.Parent.AnimalPreview)
+local AnimalPreview = require(script.Parent.AnimalPreview)
 
 local screen = Ui.screen("IndexPanel", 5)
-local selected = 1
+local openContent: Frame? = nil
+local region = AnimalStats.eggs[1].id
+local lastSig = ""
 
-local IndexPanel = {}
+local VARIANTS = { "None", "Shiny", "Prismatic" }
+local VARIANT_LABEL = { None = "Normal", Shiny = "✨ Shiny", Prismatic = "🌈 Prismatic" }
 
-local function zoneIds(egg: any): { string }
-	local ids = {}
-	for id in egg.species do
-		table.insert(ids, id)
-	end
-	table.sort(ids, function(a, b) -- common first, secret last
-		local ra = AnimalStats.rarity[AnimalStats.speciesRarity[a]].order
-		local rb = AnimalStats.rarity[AnimalStats.speciesRarity[b]].order
-		return if ra ~= rb then ra < rb else a < b
-	end)
-	return ids
+local function pct(x: number): string
+	return string.format("%.2f", x * 100)
 end
 
-local function found(data: any, egg: any): number
-	local n = 0
-	for id in egg.species do
-		n += if data.index[id] then 1 else 0
-	end
-	return n
-end
-
-local render: (content: Frame) -> ()
-
-render = function(content: Frame)
-	content:ClearAllChildren()
+local function render(force: boolean?)
+	local content = openContent
 	local data = State.data
-	if data == nil then
+	if content == nil or data == nil then
 		return
 	end
+	local sig = `{region}|{AnimalStats.discoveries(data)}`
+	if not force and sig == lastSig then
+		return
+	end
+	lastSig = sig
+	content:ClearAllChildren()
 
-	-- left: zone tabs
+	local found, total = AnimalStats.discoveries(data), AnimalStats.indexTotal()
+	Ui.label(
+		`📖 {found}/{total} found ({math.floor(found / total * 1000) / 10}%)  •  🍀 +{pct(
+			AnimalStats.collectionLuck(data) - 1
+		)}% collection luck`,
+		{
+			Size = UDim2.new(1, -10, 0, 30),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Ui.colors.accent,
+			Parent = content,
+		}
+	)
+	local luckBy = {}
+	for _, s in Shines do
+		luckBy[s.id] = s.discoverLuck
+	end
+	Ui.label(
+		`Each new find = permanent luck: Normal +{pct(luckBy.None)}%, Shiny +{pct(luckBy.Shiny)}%, Prismatic +{pct(
+			luckBy.Prismatic
+		)}%`,
+		{
+			Position = UDim2.fromOffset(0, 30),
+			Size = UDim2.new(1, -10, 0, 22),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Ui.colors.muted,
+			Parent = content,
+		}
+	)
+
+	-- region tabs
 	local tabs = Ui.make("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 56),
+		Size = UDim2.new(1, 0, 0, 50),
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Size = UDim2.new(0, 150, 1, -52),
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		AutomaticCanvasSize = Enum.AutomaticSize.X,
 		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
-		ScrollBarThickness = 6,
+		ScrollBarThickness = 4,
 		Parent = content,
-	}, { Ui.make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
-	for i, egg in AnimalStats.eggs do
-		local total = AnimalStats.count(egg.species)
-		local pct = math.floor(found(data, egg) / total * 100)
-		local tab = Ui.button(`{(egg.name:gsub(" Egg", ""))}\n({pct}%)`, Color3.fromHex(egg.color), function()
-			selected = i
-			render(content)
-		end, { Size = UDim2.new(1, -10, 0, 70), LayoutOrder = i, Parent = tabs })
-		if i == selected then
-			local s = tab:FindFirstChildOfClass("UIStroke") :: UIStroke
-			s.Color = Color3.new(1, 1, 1)
-			s.Thickness = 4
+	}, {
+		Ui.make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) }),
+	})
+	for _, egg in AnimalStats.eggs do
+		local n = 0
+		for _, s in Species do
+			if egg.species[s.id] then
+				for _, v in VARIANTS do
+					n += if data.discovered[AnimalStats.discoveryKey(s.id, v)] then 1 else 0
+				end
+			end
 		end
+		local on = egg.id == region
+		Ui.button(`{egg.name} {n}/24`, if on then Color3.fromHex(egg.color) else Ui.colors.panelLight, function()
+			region = egg.id
+			render(true)
+		end, { Size = UDim2.fromOffset(210, 42), Parent = tabs })
 	end
 
-	-- right: species grid of the selected zone
-	local egg = AnimalStats.eggs[selected]
 	local grid = Ui.make("ScrollingFrame", {
-		BackgroundColor3 = Ui.colors.panelLight,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(160, 0),
-		Size = UDim2.new(1, -160, 1, -96),
-		CanvasSize = UDim2.new(),
+		Position = UDim2.fromOffset(0, 112),
+		Size = UDim2.new(1, 0, 1, -112),
+		BackgroundTransparency = 1,
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		CanvasSize = UDim2.new(),
 		ScrollBarThickness = 6,
 		Parent = content,
 	}, {
-		Ui.corner(12),
-		Ui.make("UIPadding", {
-			PaddingLeft = UDim.new(0, 8),
-			PaddingRight = UDim.new(0, 8),
-			PaddingTop = UDim.new(0, 8),
-			PaddingBottom = UDim.new(0, 8),
-		}),
 		Ui.make("UIGridLayout", {
-			CellSize = UDim2.fromOffset(112, 124),
+			CellSize = UDim2.new(1 / 3, -8, 0, 168),
 			CellPadding = UDim2.fromOffset(8, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	local zoneColor = Color3.fromHex(egg.color)
-	for i, id in zoneIds(egg) do
-		local have = data.index[id] == true
-		local cell = Ui.make("Frame", {
-			BackgroundColor3 = if have then zoneColor else Ui.colors.panel,
-			LayoutOrder = i,
-			Parent = grid,
-		}, { Ui.corner(12), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
-		local vp = preview(cell, { species = id, size = "Normal", mutation = "None" }, {
-			Position = UDim2.fromOffset(4, 4),
-			Size = UDim2.new(1, -8, 1, -36),
-		})
-		if not have then
-			vp.ImageColor3 = Color3.new(0, 0, 0) -- silhouette
+	local egg = AnimalStats.egg[region]
+	local list = {}
+	for _, s in Species do
+		if egg.species[s.id] then
+			table.insert(list, s)
 		end
-		Ui.label(if have then AnimalStats.speciesName(id) else "???", {
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -6),
-			Size = UDim2.new(1, -8, 0, 24),
-			Parent = cell,
-		})
-		local rarity = AnimalStats.rarity[AnimalStats.speciesRarity[id]]
-		Ui.label(rarity.id:upper(), {
-			Position = UDim2.fromOffset(6, 4),
-			Size = UDim2.new(0.7, 0, 0, 18),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = Color3.fromHex(rarity.color),
-			Parent = cell,
-		})
-		-- best shine caught of this species: each one is permanent luck (Config/Shines luckBonus)
-		local shine = data.shinyIndex[id]
-		if shine then
-			Ui.label(if shine == "Prismatic" then "🌈" else "✨", {
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.new(1, -4, 0, 2),
-				Size = UDim2.fromOffset(26, 26),
+	end
+	table.sort(list, function(a, b)
+		return AnimalStats.rarity[a.rarity].order < AnimalStats.rarity[b.rarity].order
+	end)
+	for i, s in list do
+		local rarity = AnimalStats.rarity[s.rarity]
+		for v, variant in VARIANTS do
+			local has = data.discovered[AnimalStats.discoveryKey(s.id, variant)] == true
+			local secretHidden = s.rarity == "Secret" and not has
+			local shine = AnimalStats.shine[variant]
+			local color = if variant ~= "None"
+				then Color3.fromHex(shine.color :: string)
+				else Color3.fromHex(rarity.color)
+			local cell = Ui.make("Frame", {
+				BackgroundColor3 = if has then Ui.colors.panelLight else Ui.colors.panel,
+				LayoutOrder = i * 3 + v,
+				Parent = grid,
+			}, { Ui.corner(12), Ui.stroke(if has then color else Ui.colors.ink, 3) })
+			if secretHidden then
+				Ui.label("❔", { Size = UDim2.new(1, 0, 0, 100), TextColor3 = Ui.colors.muted, Parent = cell })
+			else
+				local vp = AnimalPreview(
+					cell,
+					{ species = s.id, size = "Normal", mutation = "None", shine = if has then variant else nil },
+					{ Size = UDim2.new(1, 0, 0, 100) }
+				)
+				if not has then
+					-- silhouette: no light at all
+					vp.Ambient = Color3.new()
+					vp.LightColor = Color3.new()
+					Ui.label(
+						"?",
+						{ Size = UDim2.new(1, 0, 0, 100), TextColor3 = Ui.colors.muted, ZIndex = 2, Parent = cell }
+					)
+				end
+			end
+			Ui.label(if has then s.name else "???", {
+				Position = UDim2.fromOffset(4, 100),
+				Size = UDim2.new(1, -8, 0, 22),
+				Parent = cell,
+			})
+			Ui.label(`{if secretHidden then "???" else s.rarity} • {VARIANT_LABEL[variant]}`, {
+				Position = UDim2.fromOffset(4, 122),
+				Size = UDim2.new(1, -8, 0, 20),
+				TextColor3 = color,
+				Parent = cell,
+			})
+			Ui.label(if has then `+{NumberFormat.short(s.baseIncome * shine.incomeMult)}/s  ✅` else egg.name, {
+				Position = UDim2.fromOffset(4, 143),
+				Size = UDim2.new(1, -8, 0, 20),
+				TextColor3 = if has then Ui.colors.money else Ui.colors.muted,
 				Parent = cell,
 			})
 		end
 	end
-
-	-- bottom: zone progress bar + reward, then the overall count
-	local total = AnimalStats.count(egg.species)
-	local n = found(data, egg)
-	local bar = Ui.make("Frame", {
-		BackgroundColor3 = Ui.colors.panelLight,
-		Position = UDim2.new(0, 160, 1, -88),
-		Size = UDim2.new(1, -160, 0, 34),
-		Parent = content,
-	}, { Ui.corner(17), Ui.stroke(Ui.colors.ink, 3) })
-	Ui.make("Frame", {
-		BackgroundColor3 = Ui.colors.money,
-		Size = UDim2.fromScale(math.max(n / total, 0.02), 1),
-		Parent = bar,
-	}, { Ui.corner(17), Ui.shine() })
-	local bonus = math.floor(Economy.zoneBonus * 100)
-	Ui.label(
-		if n >= total then `{n}/{total}  COMPLETE: +{bonus}% coins` else `{n}/{total}  Complete for +{bonus}% coins`,
-		{
-			Size = UDim2.new(1, -16, 1, -6),
-			Position = UDim2.fromOffset(8, 3),
-			ZIndex = 2,
-			Parent = bar,
-		}
-	)
-	Ui.label(
-		`📖 {AnimalStats.count(data.index)}/{AnimalStats.indexTotal()}   ✨ Shiny / 🌈 Prismatic found: {AnimalStats.count(
-			data.shinyIndex
-		)}  (+{math.floor((AnimalStats.collectionLuck(data) - 1) * 100 + 0.5)}% luck)`,
-		{
-			Position = UDim2.new(0, 0, 1, -44),
-			Size = UDim2.new(1, 0, 0, 40),
-			Parent = content,
-		}
-	)
 end
 
-local openContent: Frame? = nil
-local shownCount = -1
+local IndexPanel = {}
 
 function IndexPanel.open()
-	local _, content = Ui.panel(screen, "Fish Index", function()
+	local _, content = Ui.panel(screen, "📖 COLLECTION INDEX", function()
 		openContent = nil
-	end, Ui.colors.blue)
+	end, Ui.colors.purple)
 	openContent = content
-	shownCount = if State.data
-		then AnimalStats.count(State.data.index) + AnimalStats.count(State.data.shinyIndex)
-		else -1
-	render(content)
+	render(true)
 end
 
-State.Changed:Connect(function(d)
-	-- re-render only when the index grows: rebuilding every viewport on each coin sync is wasteful
-	local n = AnimalStats.count(d.index) + AnimalStats.count(d.shinyIndex)
-	if openContent and n ~= shownCount then
-		render(openContent)
-	end
-	shownCount = n
+State.Changed:Connect(function()
+	render(false)
 end)
 
 return IndexPanel

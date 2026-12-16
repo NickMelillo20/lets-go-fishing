@@ -258,7 +258,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 		Parent = stage,
 	})
 	local statusScale = Ui.make("UIScale", { Parent = status })
-	local skipped = false
+	local skipped = State.data ~= nil and State.data.settings.skipHatch == true -- Settings: fast reveal
 	local skip = Ui.button("Skip", Ui.colors.panelLight, function()
 		skipped = true
 	end, {
@@ -441,6 +441,16 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 				end
 			end)
 		)
+		if results[1].newDiscovery then
+			Ui.label(`📖 NEW IN INDEX! +{string.format("%.2f", shine.discoverLuck * 100)}% luck forever`, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.375),
+				Size = UDim2.fromScale(0.7, 0.05),
+				TextColor3 = Color3.fromHex("#7CFFB0"),
+				ZIndex = 4,
+				Parent = card,
+			})
+		end
 		if shine.id ~= "None" then
 			local banner = Ui.label(if prismatic then "🌈 PRISMATIC! 🌈" else "✨ SHINY! ✨", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
@@ -451,16 +461,6 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 				Parent = card,
 			})
 			local bannerScale = Ui.make("UIScale", { Parent = banner })
-			if results[1].newShine then
-				Ui.label(`NEW IN INDEX! +{math.floor(shine.luckBonus * 100 + 0.5)}% luck forever`, {
-					AnchorPoint = Vector2.new(0.5, 0.5),
-					Position = UDim2.fromScale(0.5, 0.375),
-					Size = UDim2.fromScale(0.7, 0.05),
-					TextColor3 = Color3.fromHex("#7CFFB0"),
-					ZIndex = 4,
-					Parent = card,
-				})
-			end
 			table.insert(
 				conns,
 				RunService.RenderStepped:Connect(function()

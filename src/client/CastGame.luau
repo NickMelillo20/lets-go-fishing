@@ -4,8 +4,8 @@
 --      cinematic view over the lake
 --   2. a timing meter bounces; press again near the top (PERFECT = x2 luck and shine chance)
 --   3. the rod swings, the bobber flies out with a trail and splashes down
---   4. underwater dive (DiveScene): steer the lure into a swimmer; its rarity tier multiplies luck
---   5. the egg hatches (Reveal climbs the rarity tiers)
+--   4. underwater dive (DiveScene): steer the sinking hook into a swimmer; that animal is your catch
+--   5. the rarity reveal climbs to its tier, then you are taken home to place it (HoldFish)
 -- The server rolls everything (FishStart / FishCast(elapsed) -> FishDive -> FishPick(i) -> FishResult).
 
 local Players = game:GetService("Players")
@@ -295,8 +295,8 @@ local function cast()
 	local res = waitFor(function()
 		return pendingResult
 	end)
-	if res == nil then
-		cleanup()
+	if res == nil or res.result == nil then
+		cleanup() -- nothing hooked: it got away, cast again
 		return
 	end
 	Reveal.play({ res.result }, 0, res.egg, true, function()
