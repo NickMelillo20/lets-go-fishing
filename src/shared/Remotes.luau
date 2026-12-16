@@ -13,10 +13,15 @@ return {
 	HatchRequest = "HatchRequest", -- client -> server: (eggId, count)
 	HatchResult = "HatchResult", -- server -> client: ({ { uid, animal, oneIn } }, hatchSeconds, eggId)
 	BuyUpgrade = "BuyUpgrade", -- client -> server: (upgradeId)
-	PlaceFish = "PlaceFish", -- client -> server: (animal uid) drop a fish into your tank while standing in it
+	PlaceFish = "PlaceFish", -- client -> server: (uid, x, z, replaceUid?) place an animal at a floor spot in your aquarium
+	StoreFish = "StoreFish", -- client -> server: (uid) move a placed animal back to the inventory
 	PlaceBest = "PlaceBest", -- client -> server: () fill the tank with your best fish
 	SellExtras = "SellExtras", -- client -> server: () sell every animal not in a pen and not locked
 	BuyItem = "BuyItem", -- client -> server: (shopItemId) coin items; Robux items only in Studio test mode
 	ClaimQuest = "ClaimQuest", -- client -> server: (questId)
 	ClaimDaily = "ClaimDaily", -- client -> server: () today's login reward
+	ClaimAchievement = "ClaimAchievement", -- client -> server: (achievementId)
+	ClaimMilestone = "ClaimMilestone", -- client -> server: (k) collection milestone k, 0 = all reached
+	Equip = "Equip", -- client -> server: ("title" | "hook", id) "" unequips a title
+	SetSetting = "SetSetting", -- client -> server: (key, value) music, sfx, reducedMotion, screenShake, skipHatch
 }

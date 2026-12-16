@@ -34,14 +34,23 @@ local function onBuy(player: Player, id: string)
 	local firstUpgrade = total == 0
 	data.coins -= cost
 	data.upgrades[id] = level + 1
+	if id == "pens" then
+		data.stats.capacityUpgrades += 1
+		local plot = WorldService.plotOf(player)
+		local burst = plot and plot.expandPrompt.Parent and plot.expandPrompt.Parent:FindFirstChild("Burst")
+		if burst then
+			(burst :: ParticleEmitter):Emit(40)
+		end
+	end
 	if id == "pens" or id == "income" then
 		ZooService.refresh(player) -- new slot / new multiplier changes the rate
 	end
 	DataService.markDirty(player)
 	local text = if id == "rod"
 		then `Equipped the {AnimalStats.rod(data).name}!`
+		elseif id == "pens" then `🐟 Aquarium upgraded! {AnimalStats.penCap(data)} slots`
 		else `Upgraded {id} to level {level + 1}!`
-	Net.fire(player, "Notify", { kind = "good", text = text })
+	Net.fire(player, "Notify", { kind = if id == "pens" then "milestone" else "good", text = text })
 	if firstUpgrade then
 		Analytics.onboarding(player, 4, "FirstUpgrade")
 	end
@@ -58,8 +67,10 @@ local function onSell(player: Player)
 		placed[uid] = true
 	end
 	local total, n = 0, 0
+	local now = os.time()
 	for uid, a in data.animals do
-		if not placed[uid] and not a.locked then
+		-- skip fresh catches: the one you are carrying home is not in the aquarium yet
+		if not placed[uid] and not a.locked and now - (a.at or 0) > 300 then
 			total += AnimalStats.sellValue(a)
 			n += 1
 			data.animals[uid] = nil

@@ -1,6 +1,6 @@
 --!strict
--- Owns every player save. ProfileStore gives session locking, autosave (300 s),
--- retries and BindToClose. A failed load kicks the player: defaults are never
+-- Owns every player save. ProfileStore gives session locking, UpdateAsync writes, retries with
+-- backoff and BindToClose; we also save every SAVE_INTERVAL (ProfileStore's own autosave is 300 s). A failed load kicks the player: defaults are never
 -- written over a save we could not read.
 
 local Players = game:GetService("Players")
@@ -12,6 +12,26 @@ local Net = require(script.Parent.Parent.Net)
 
 local STORE_NAME = "PlayerData_v1"
 local SYNC_INTERVAL = 0.25 -- seconds; dirty players are synced in one batch
+local SAVE_INTERVAL = 60 -- seconds; one profile:Save() per player, well inside DataStore budgets
+
+-- Settings the client may change, with their check.
+local SETTINGS: { [string]: (any) -> boolean } = {
+	music = function(v)
+		return type(v) == "number" and v >= 0 and v <= 1
+	end,
+	sfx = function(v)
+		return type(v) == "number" and v >= 0 and v <= 1
+	end,
+	reducedMotion = function(v)
+		return type(v) == "boolean"
+	end,
+	screenShake = function(v)
+		return type(v) == "boolean"
+	end,
+	skipHatch = function(v)
+		return type(v) == "boolean"
+	end,
+}
 
 type Callback = (Player, any) -> ()
 
@@ -133,6 +153,27 @@ function DataService.start()
 				end
 			end
 			table.clear(dirty)
+		end
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(SAVE_INTERVAL)
+			for _, profile in profiles do
+				if profile:IsActive() then
+					profile:Save()
+				end
+			end
+		end
+	end)
+
+	Net.on("SetSetting", 10, function(key, value)
+		return type(key) == "string" and SETTINGS[key] ~= nil and SETTINGS[key](value)
+	end, function(player: Player, key: string, value: any)
+		local data = DataService.get(player)
+		if data then
+			data.settings[key] = value
+			DataService.markDirty(player)
 		end
 	end)
 end

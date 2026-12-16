@@ -17,9 +17,7 @@ local Shines = require(ReplicatedStorage.Shared.Config.Shines)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Analytics = require(script.Parent.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
-local ZooService = require(script.Parent.ZooService)
 local Net = require(script.Parent.Parent.Net)
-local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 
 local rng = Random.new()
 
@@ -53,9 +51,10 @@ local function rollShine(mult: number): string
 	return "None"
 end
 
--- Roll one animal from an egg and save it. No yields: the caller's commit stays atomic.
+-- Roll one animal from a region without saving it (the dive shows several; only the hooked one is
+-- kept, via commit). usePity: this candidate honours pity / first-catch floors.
 -- shineMult (cast timing) multiplies the shine chances.
-function HatchService.roll(data: any, eggId: string, luck: number, shineMult: number?): any
+function HatchService.candidate(data: any, eggId: string, luck: number, shineMult: number?, usePity: boolean?): any
 	local egg = AnimalStats.egg[eggId]
 	local r = Genetics.rollHatch({
 		speciesWeights = egg.species,
@@ -66,8 +65,8 @@ function HatchService.roll(data: any, eggId: string, luck: number, shineMult: nu
 		sizes = Sizes,
 		luck = luck,
 		pityRules = Economy.pity,
-		pity = data.pity,
-		minOrder = AnimalStats.hatchMinOrder(data),
+		pity = if usePity then data.pity else {},
+		minOrder = if usePity then AnimalStats.hatchMinOrder(data) else nil,
 		nextNumber = function()
 			return rng:NextNumber()
 		end,
@@ -82,53 +81,56 @@ function HatchService.roll(data: any, eggId: string, luck: number, shineMult: nu
 		locked = false,
 		favorite = false,
 	}
-	local uid = HttpService:GenerateGUID(false)
-	data.animals[uid] = animal
-	data.pity = r.pity
-	data.stats.hatches += 1
-	if AnimalStats.rarity[r.rarity].order >= 3 then
-		data.stats.rareHatches += 1
-	end
-	data.index[r.species] = true
-	local newShine = AnimalStats.recordShine(data, animal)
 	local odds = oneIn(egg, luck, r)
 	local shine = AnimalStats.shine[animal.shine]
 	if shine.oneIn > 1 then
 		odds = math.floor(odds * shine.oneIn / (shineMult or 1) + 0.5)
 	end
-	return { uid = uid, animal = animal, oneIn = odds, newShine = newShine }
+	return { animal = animal, oneIn = odds }
 end
 
--- Pays every fish milestone reached (stats.hatches) but not yet claimed.
-local function claimMilestones(player: Player)
-	local data = DataService.get(player)
-	if data == nil then
-		return
+-- Save a rolled animal: new uid, pity, stats, index. No yields: the caller's commit stays atomic.
+function HatchService.commit(data: any, c: any): any
+	local animal = table.clone(c.animal)
+	animal.at = os.time()
+	local uid = HttpService:GenerateGUID(false)
+	data.animals[uid] = animal
+	local order = AnimalStats.rarity[animal.rarity].order
+	data.pity = Genetics.nextPity(Economy.pity, data.pity, order)
+	data.stats.hatches += 1
+	if order >= 3 then
+		data.stats.rareHatches += 1
 	end
-	while data.stats.hatches >= AnimalStats.milestoneAt(data.milestones + 1) do
-		local k = data.milestones + 1
-		local coins = AnimalStats.milestoneCoins(k)
-		ZooService.accrue(player)
-		data.milestones = k
-		data.coins += coins
-		DataService.markDirty(player)
-		Net.fire(player, "Notify", {
-			kind = "milestone",
-			text = `🏆 {AnimalStats.milestoneAt(k)} FISH! +{NumberFormat.short(coins)} coins, +{math.floor(
-				Economy.milestones.luckEach * 100 + 0.5
-			)}% luck forever`,
-		})
+	if animal.rarity == "Secret" then
+		data.stats.secretFinds += 1
 	end
+	if animal.shine ~= "None" then
+		data.stats.shinyFinds += 1
+	end
+	local new = AnimalStats.recordDiscovery(data, animal)
+	return { uid = uid, animal = animal, oneIn = c.oneIn, newShine = new, newDiscovery = new }
 end
 
--- After the client's reveal has played: pay milestones and announce rare ones. The player places
--- new fish in their aquarium themselves (ZooService PlaceFish).
+-- Roll and save in one step (eggs left in old saves).
+function HatchService.roll(data: any, eggId: string, luck: number, shineMult: number?): any
+	return HatchService.commit(data, HatchService.candidate(data, eggId, luck, shineMult, true))
+end
+
+-- After the client's reveal has played: tell the player about new rewards and announce rare catches.
+-- The player places new animals in their aquarium themselves (ZooService PlaceFish).
 function HatchService.finish(player: Player, results: { any }, delay: number)
 	task.delay(delay, function()
 		if player.Parent ~= Players then
 			return
 		end
-		claimMilestones(player)
+		local data = DataService.get(player)
+		if data and #AnimalStats.claimableMilestones(data) > 0 then
+			Net.fire(
+				player,
+				"Notify",
+				{ kind = "milestone", text = "🏆 New collection milestone! Claim it in Rewards." }
+			)
+		end
 		for _, res in results do
 			local rarity = AnimalStats.rarity[res.animal.rarity]
 			local shine = AnimalStats.shine[res.animal.shine]
@@ -137,7 +139,9 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 				Net.fireAll("Notify", {
 					kind = "announce",
 					color = shine.color or rarity.color,
-					text = `{player.DisplayName} hatched a {res.animal.rarity} {AnimalStats.fullName(res.animal)}!`,
+					text = if res.animal.rarity == "Secret"
+						then `🌌 SECRET! {player.DisplayName} caught the {AnimalStats.fullName(res.animal)}!`
+						else `{player.DisplayName} caught a {res.animal.rarity} {AnimalStats.fullName(res.animal)}!`,
 				})
 			end
 		end

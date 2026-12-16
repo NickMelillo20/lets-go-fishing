@@ -1,6 +1,7 @@
 --!strict
--- Daily quests and the login streak. Quest progress is each stat's growth since the UTC day
--- started (quests.base), so no other service has to report progress.
+-- Daily and weekly quests, lifetime achievements, collection milestones, titles and the login streak.
+-- Quest progress is each stat's growth since the period started (base), so no other service has to
+-- report progress. Every claim is checked and marked in one step with no yield: no double claims.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,7 +9,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Quests = require(ReplicatedStorage.Shared.Config.Quests)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local DataService = require(script.Parent.DataService)
+local ZooService = require(script.Parent.ZooService)
 local Net = require(script.Parent.Parent.Net)
 
 -- New UTC day: snapshot stats as the quest baseline and clear claims. Returns true if it rolled.
@@ -21,6 +25,24 @@ local function rollover(data: any, now: number): boolean
 	return true
 end
 
+local function rolloverWeek(data: any, now: number): boolean
+	local week = Progress.week(now)
+	if data.weekly.week == week then
+		return false
+	end
+	data.weekly = { week = week, base = table.clone(data.stats), claimed = {} }
+	return true
+end
+
+local function cosmeticName(list: { any }, id: string): string
+	for _, c in list do
+		if c.id == id then
+			return c.name or c.text
+		end
+	end
+	return id
+end
+
 local function give(player: Player, data: any, reward: any, title: string)
 	local parts = {}
 	if reward.coinSeconds or reward.minCoins then
@@ -29,12 +51,38 @@ local function give(player: Player, data: any, reward: any, title: string)
 		data.stats.coinsEarned += coins
 		table.insert(parts, `{NumberFormat.short(coins)} coins`)
 	end
+	if reward.coins then
+		data.coins += reward.coins
+		data.stats.coinsEarned += reward.coins
+		table.insert(parts, `{NumberFormat.short(reward.coins)} coins`)
+	end
 	if reward.boost then
 		Progress.grant(data, reward.boost, os.time())
 		table.insert(parts, Progress.describeGrants(reward.boost))
 	end
+	-- luck is not stored: AnimalStats.collectionLuck sums claimed milestones and achievements
+	if reward.luck then
+		table.insert(parts, `+{math.floor(reward.luck * 1000 + 0.5) / 10}% luck forever`)
+	end
+	if reward.title then
+		data.titles[reward.title] = true
+		table.insert(parts, `title "{cosmeticName(Cosmetics.titles, reward.title)}"`)
+	end
+	if reward.decoration then
+		data.decorations[reward.decoration] = true
+		table.insert(parts, `{cosmeticName(Cosmetics.decorations, reward.decoration)} for your aquarium`)
+	end
+	if reward.cosmetic then
+		data.hooks[reward.cosmetic] = true
+		table.insert(parts, cosmeticName(Cosmetics.hooks, reward.cosmetic))
+	end
 	DataService.markDirty(player)
-	Net.fire(player, "Notify", { kind = "good", text = `{title}: {table.concat(parts, " + ")}!` })
+	local big = reward.luck or reward.title or reward.decoration or reward.cosmetic
+	Net.fire(
+		player,
+		"Notify",
+		{ kind = if big then "milestone" else "good", text = `{title}: {table.concat(parts, " + ")}!` }
+	)
 end
 
 local function onClaimQuest(player: Player, id: string)
@@ -43,12 +91,79 @@ local function onClaimQuest(player: Player, id: string)
 		return
 	end
 	rollover(data, os.time())
+	rolloverWeek(data, os.time())
 	for _, q in Quests.daily do
 		if q.id == id and Progress.questClaimable(data, q) then
 			data.quests.claimed[id] = true
 			give(player, data, q, "Quest complete")
 		end
 	end
+	for _, q in Quests.weekly do
+		if q.id == id and Progress.questClaimable(data, q, data.weekly) then
+			data.weekly.claimed[id] = true
+			give(player, data, q, "Weekly quest complete")
+		end
+	end
+end
+
+local function onClaimAchievement(player: Player, id: string)
+	local data = DataService.get(player)
+	local q = AnimalStats.achievement[id]
+	if data == nil or q == nil or not Progress.achievementClaimable(data, q) then
+		return
+	end
+	data.achievements[id] = true
+	give(player, data, q, "Achievement")
+	if q.decoration then
+		ZooService.refresh(player)
+	end
+end
+
+-- Claims every reached milestone (k = 0) or one (k).
+local function onClaimMilestone(player: Player, k: number)
+	local data = DataService.get(player)
+	if data == nil then
+		return
+	end
+	for _, m in AnimalStats.claimableMilestones(data) do
+		if k == 0 or m == k then
+			data.milestones[tostring(m)] = true
+			local reward = AnimalStats.milestoneReward(m)
+			give(player, data, reward, `🏆 {AnimalStats.milestoneAt(m)} discoveries`)
+			if reward.decoration then
+				ZooService.refresh(player)
+			end
+		end
+	end
+end
+
+-- Title over your head (owned titles only) and lure skin.
+local function applyTitle(player: Player, data: any)
+	local id = data.equipped.title
+	local t
+	for _, c in Cosmetics.titles do
+		if c.id == id and data.titles[id] then
+			t = c
+		end
+	end
+	player:SetAttribute("Title", if t then t.text else nil)
+	player:SetAttribute("TitleColor", if t then t.color else nil)
+end
+
+local function onEquip(player: Player, kind: string, id: string)
+	local data = DataService.get(player)
+	if data == nil then
+		return
+	end
+	if kind == "title" and (id == "" or data.titles[id]) then
+		data.equipped.title = if id == "" then nil else id
+		applyTitle(player, data)
+	elseif kind == "hook" and (id == "Default" or data.hooks[id]) then
+		data.equipped.hook = id
+	else
+		return
+	end
+	DataService.markDirty(player)
 end
 
 local function onClaimDaily(player: Player)
@@ -69,12 +184,23 @@ local QuestService = {}
 
 function QuestService.start()
 	DataService.onLoaded(function(player, data)
-		if rollover(data, os.time()) then
+		local a, b = rollover(data, os.time()), rolloverWeek(data, os.time())
+		if a or b then
 			DataService.markDirty(player)
 		end
+		applyTitle(player, data)
 	end)
+	Net.on("ClaimAchievement", 4, function(id)
+		return type(id) == "string" and #id <= 64
+	end, onClaimAchievement)
+	Net.on("ClaimMilestone", 4, function(k)
+		return type(k) == "number" and k == math.floor(k) and k >= 0 and k <= 10000
+	end, onClaimMilestone)
+	Net.on("Equip", 4, function(kind, id)
+		return type(kind) == "string" and type(id) == "string" and #id <= 64
+	end, onEquip)
 	Net.on("ClaimQuest", 4, function(id)
-		return type(id) == "string"
+		return type(id) == "string" and #id <= 64
 	end, onClaimQuest)
 	Net.on("ClaimDaily", 2, function()
 		return true
@@ -84,8 +210,11 @@ function QuestService.start()
 			task.wait(30)
 			for _, player in Players:GetPlayers() do
 				local data = DataService.get(player)
-				if data and rollover(data, os.time()) then
-					DataService.markDirty(player)
+				if data then
+					local a, b = rollover(data, os.time()), rolloverWeek(data, os.time())
+					if a or b then
+						DataService.markDirty(player)
+					end
 				end
 			end
 		end

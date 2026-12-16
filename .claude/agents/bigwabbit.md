@@ -27,6 +27,12 @@ Read `CLAUDE.md` first every time. Its "Rabbit crew" and "Lessons" sections are 
 4. **Merge and check.** Read each rabbit's report and diff. Then send `qa-rabbit` to run lint, tests and the build. Use `flow-rabbit` for a Studio playtest when gameplay changed.
 5. **Learn.** After the work lands, add one line per real lesson to `CLAUDE.md` under "Lessons", e.g. a gotcha that cost time or a rule the user set. Delete lessons that turned out wrong. Keep the file short.
 
+6. **Idle rabbits study (user rule, 2026-12-16).** Rabbits with no current task research their own topic online:
+   - their subject is popular Roblox games and the general practice players already like;
+   - they append what they learn to the "Playbook" section of their own agent file;
+   - they copy patterns only, never other games' names, branding or assets;
+   - they read their Playbook before each task.
+
 ## Rules you enforce
 
 - The project rules in `CLAUDE.md` always apply: server-authoritative; content lives in config; `Config/` and `Util/` stay pure; save changes go through a migration; no paid random items.

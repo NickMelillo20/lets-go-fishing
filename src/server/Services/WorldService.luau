@@ -29,6 +29,7 @@ export type Plot = {
 	model: Model,
 	pads: { BasePart },
 	animals: Folder,
+	decor: Folder, -- owner's decorations (ZooService)
 	signText: TextLabel,
 	signIncome: TextLabel,
 	signAvatar: ImageLabel,
@@ -692,9 +693,19 @@ local function buildPlots()
 		})
 		local expandLabel = billboard(stand, "🐟 EXPAND TANK", 4.5, UDim2.fromScale(8, 2.6))
 		expandLabel.TextColor3 = Color3.fromHex("#FFD23D")
+		local burst = Instance.new("ParticleEmitter") -- capacity purchase burst (EconomyService)
+		burst.Name = "Burst"
+		burst.Enabled = false
+		burst.Color = ColorSequence.new(Color3.fromHex("#FFD23D"), Color3.fromHex("#7CFF4F"))
+		burst.LightEmission = 1
+		burst.Size = NumberSequence.new(0.8, 0)
+		burst.Lifetime = NumberRange.new(0.8, 1.4)
+		burst.Speed = NumberRange.new(14, 22)
+		burst.SpreadAngle = Vector2.new(180, 180)
+		burst.Parent = stand
 		local expandPrompt = Instance.new("ProximityPrompt")
 		expandPrompt.Name = "ExpandTank"
-		expandPrompt.ActionText = "Expand Tank"
+		expandPrompt.ActionText = "Upgrade Capacity"
 		expandPrompt.ObjectText = "+1 fish slot"
 		expandPrompt.HoldDuration = 0
 		expandPrompt.MaxActivationDistance = 10
@@ -723,12 +734,16 @@ local function buildPlots()
 		local animals = Instance.new("Folder")
 		animals.Name = "Animals"
 		animals.Parent = model
+		local decor = Instance.new("Folder")
+		decor.Name = "Decor"
+		decor.Parent = model
 
 		table.insert(plots, {
 			index = i,
 			model = model,
 			pads = pads,
 			animals = animals,
+			decor = decor,
 			signText = signText,
 			signIncome = signIncome,
 			signAvatar = signAvatar,
@@ -768,9 +783,7 @@ local function release(player: Player)
 	plot.signAvatar.Visible = false
 	plot.expandLabel.Text = "🐟 EXPAND TANK"
 	plot.animals:ClearAllChildren()
-	for _, pad in plot.pads do
-		pad.Color = Color3.fromHex("#6E7682")
-	end
+	plot.decor:ClearAllChildren()
 end
 
 local WorldService = {}
@@ -781,6 +794,22 @@ end
 
 function WorldService.allPlots(): { Plot }
 	return plots
+end
+
+-- Default home spot { x, z } (studs from the floor's center) for the i-th placed animal: the pad grid.
+function WorldService.defaultSpot(plot: Plot, i: number): { x: number, z: number }
+	local pad = plot.pads[(i - 1) % #plot.pads + 1]
+	local p = plot.base.CFrame:PointToObjectSpace(pad.Position)
+	local ring = (i - 1) // #plot.pads -- past the grid: nudge so fish don't stack
+	return { x = p.X + ring * 1.5, z = p.Z + ring * 1.5 }
+end
+
+-- Floor offset for the d-th decoration: along the back wall, alternating sides.
+function WorldService.decorSpot(plot: Plot, d: number): CFrame
+	local half = plot.base.Size / 2
+	local side = if d % 2 == 1 then -1 else 1
+	local step = (d + 1) // 2
+	return CFrame.new(side * (half.X - 4 - (step - 1) * 7), half.Y, half.Z - 4)
 end
 
 -- True when pos is over the plot's sand floor (inside the tank).

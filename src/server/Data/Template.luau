@@ -3,37 +3,50 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 5,
+	schemaVersion = 6,
 
 	coins = 0,
 	level = 1,
 	xp = 0,
 
-	-- Fished, unhatched eggs. [uid] = { egg, luck, depth, at }
+	-- Unhatched eggs left from old saves. [uid] = { egg, luck, depth, at }
 	eggs = {},
-	-- Hatched animals. [uid] = { species, rarity, mutation, size, shine, at, locked, favorite }
+	-- Every animal owned (placed or in the inventory). [uid] = { species, rarity, mutation, size, shine, at, locked, favorite }
 	animals = {},
-	-- Animal uids placed in pens, in slot order
+	-- Animal uids placed in the aquarium (the rest are the inventory)
 	pens = {},
+	-- Where each placed animal swims: [uid] = { x, z } studs from the aquarium floor's center
+	spots = {},
 
-	reach = 20, -- max cast depth (m), raised at training posts; = Economy.training.startReach
-	upgrades = { rod = 0, reel = 0, pens = 0, income = 0 }, -- rod = index into Economy.rods - 1
-	index = {}, -- [speciesId] = true
-	shinyIndex = {}, -- [speciesId] = best shine hatched ("Shiny" | "Prismatic"); each adds permanent luck
-	milestones = 0, -- fish milestones claimed (AnimalStats.milestoneAt)
+	reach = 20, -- max cast depth (m), raised at the fishing pond; = Economy.training.startReach. Unlocks regions.
+	upgrades = { rod = 0, reel = 0, pens = 0, income = 0 }, -- rod = index into Economy.rods - 1; pens = capacity upgrades
+	discovered = {}, -- ["<species>:<None|Shiny|Prismatic>"] = true: the index; each entry is permanent luck
+	milestones = {}, -- [tostring(k)] = true: collection milestones claimed (Config/Milestones)
+	achievements = {}, -- [achievementId] = true: claimed
 	pity = {}, -- [pityRuleId] = hatches since last hit
+
+	titles = {}, -- [titleId] = true (Config/Cosmetics)
+	decorations = {}, -- [decorationId] = true: shown in your aquarium
+	hooks = {}, -- [hookId] = true: lure skins
+	equipped = {}, -- { title = id?, hook = id? }
 
 	boosts = { luck = 0, coins = 0 }, -- os.time() each boost runs until
 	quests = { day = 0, base = {}, claimed = {} }, -- day = UTC day number; base = stats at day start
+	weekly = { week = 0, base = {}, claimed = {} }, -- week = UTC week number
 	daily = { day = 0, streak = 0 }, -- last claimed login-reward day and streak length
 	ftue = { step = 0 },
-	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false },
+	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false, screenShake = true },
 	stats = {
 		casts = 0,
-		hatches = 0,
+		hatches = 0, -- animals caught
+		discoveries = 0, -- unique species x variant
 		coinsEarned = 0,
 		bestDepth = 0,
 		rareHatches = 0,
+		shinyFinds = 0, -- Shiny or Prismatic caught
+		secretFinds = 0,
+		capacityUpgrades = 0,
+		bestIncome = 0, -- highest coins/s
 		trainSeconds = 0,
 		playSeconds = 0,
 	},

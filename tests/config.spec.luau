@@ -3,7 +3,10 @@ local Mutations = require("../src/shared/Config/Mutations")
 local Sizes = require("../src/shared/Config/Sizes")
 local Species = require("../src/shared/Config/Species")
 local Eggs = require("../src/shared/Config/Eggs")
-local SpeciesParts = require("../src/shared/Config/SpeciesParts")
+local Shines = require("../src/shared/Config/Shines")
+local Quests = require("../src/shared/Config/Quests")
+local Milestones = require("../src/shared/Config/Milestones")
+local Cosmetics = require("../src/shared/Config/Cosmetics")
 local Genetics = require("../src/shared/Util/Genetics")
 
 local function near(a: number, b: number): boolean
@@ -70,20 +73,133 @@ return function(test)
 		assert(Genetics.validate(Sizes))
 	end)
 
-	test("species: unique ids, parts exist, every species drops from some egg", function()
+	test("species: unique ids, a known body plan, every species drops from exactly one region", function()
+		local plans = {}
+		for _, p in
+			{
+				"fish",
+				"tang",
+				"lionfish",
+				"puffer",
+				"seahorse",
+				"shark",
+				"ray",
+				"eel",
+				"jelly",
+				"octopus",
+				"turtle",
+				"whale",
+				"squid",
+				"angler",
+				"serpent",
+			}
+		do
+			plans[p] = true
+		end
 		local seen, drops = {}, {}
 		for _, egg in Eggs do
 			for id in egg.species do
-				drops[id] = true
+				assert(not drops[id], `{id} is in two regions`)
+				drops[id] = egg.id
 			end
 		end
 		for _, s in Species do
 			assert(not seen[s.id], `duplicate species {s.id}`)
 			seen[s.id] = true
-			for _, part in { s.head, s.body, s.legs } do
-				assert(SpeciesParts.species[part], `{s.id}: no SpeciesParts model {part}`)
+			assert(plans[s.look.plan], `{s.id}: unknown plan {s.look.plan}`)
+			assert(s.baseIncome > 0, `{s.id}: no income`)
+			assert(drops[s.id], `{s.id} is in no region`)
+		end
+	end)
+
+	test("regions: 8 regions, each 2 Common + Uncommon..Secret", function()
+		assert(#Eggs == 8, "8 regions")
+		local rarityOf = {}
+		for _, s in Species do
+			rarityOf[s.id] = s.rarity
+		end
+		for _, egg in Eggs do
+			local n = {}
+			for id in egg.species do
+				n[rarityOf[id]] = (n[rarityOf[id]] or 0) + 1
 			end
-			assert(drops[s.id], `{s.id} is in no egg`)
+			assert(n.Common == 2, `{egg.id}: 2 Common`)
+			for _, r in { "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" } do
+				assert(n[r] == 1, `{egg.id}: one {r}`)
+			end
+		end
+	end)
+
+	test("Coral Cove matches the spec: chances and incomes", function()
+		local spec = {
+			Clownfish = { 40, 1 },
+			BlueTang = { 28, 2 },
+			Pufferfish = { 17, 4 },
+			Seahorse = { 9, 8 },
+			Lionfish = { 4, 18 },
+			ReefShark = { 1.7, 45 },
+			GoldenMantaRay = { 0.29, 120 },
+			CelestialLeviathan = { 0.01, 1000 },
+		}
+		local byId = {}
+		for _, s in Species do
+			byId[s.id] = s
+		end
+		local cove = Eggs[1]
+		assert(cove.id == "CoralCove", "first region is Coral Cove")
+		local total = 0
+		for _, w in cove.rarityWeights do
+			total += w
+		end
+		for id, v in spec do
+			local s = byId[id]
+			assert(s and cove.species[id], `{id} in Coral Cove`)
+			assert(s.baseIncome == v[2], `{id} income {s.baseIncome}`)
+			-- species chance = rarity share x species share within the rarity
+			local same = 0
+			for other in cove.species do
+				if byId[other].rarity == s.rarity then
+					same += cove.species[other]
+				end
+			end
+			local chance = cove.rarityWeights[s.rarity] / total * cove.species[id] / same * 100
+			assert(math.abs(chance - v[1]) < 1e-6, `{id} chance {chance}`)
+		end
+	end)
+
+	test("variants: Normal 98.9 / Shiny 1 / Prismatic 0.1, income x1 / x3 / x10", function()
+		local by = {}
+		for _, s in Shines do
+			by[s.id] = s
+		end
+		assert(by.Shiny.oneIn == 100 and by.Shiny.incomeMult == 3)
+		assert(by.Prismatic.oneIn == 1000 and by.Prismatic.incomeMult == 10)
+		assert(by.None.incomeMult == 1)
+		assert(by.None.discoverLuck == 0.0025 and by.Shiny.discoverLuck == 0.0075 and by.Prismatic.discoverLuck == 0.02)
+	end)
+
+	test("rewards reference real cosmetics and achievements have unique ids", function()
+		local ids = { titles = {}, decorations = {}, hooks = {} }
+		for kind, list in Cosmetics do
+			for _, c in list do
+				ids[kind][c.id] = true
+			end
+		end
+		local function check(r: any, where: string)
+			assert(r.title == nil or ids.titles[r.title], `{where}: title {r.title}`)
+			assert(r.decoration == nil or ids.decorations[r.decoration], `{where}: decoration {r.decoration}`)
+			assert(r.cosmetic == nil or ids.hooks[r.cosmetic], `{where}: hook {r.cosmetic}`)
+		end
+		for i, r in Milestones.rewards do
+			check(r, `milestone {i}`)
+		end
+		local seen = {}
+		for _, list in { Quests.daily, Quests.weekly, Quests.achievements } do
+			for _, q in list do
+				assert(not seen[q.id], `duplicate quest {q.id}`)
+				seen[q.id] = true
+				check(q, q.id)
+			end
 		end
 	end)
 end

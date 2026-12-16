@@ -15,9 +15,8 @@ local Analytics = require(script.Parent.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local WorldService = require(script.Parent.WorldService)
 local Net = require(script.Parent.Parent.Net)
-
-local PAD_UNLOCKED = Color3.fromHex("#36AE22")
-local PAD_LOCKED = Color3.fromHex("#6E7682")
+local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
+local Decorations = require(ReplicatedStorage.Shared.Visual.Decorations)
 
 local rates: { [Player]: number } = {}
 
@@ -47,23 +46,35 @@ local function refreshVisuals(player: Player, data: any)
 	plot.animals:ClearAllChildren()
 	WorldService.setPlotIncome(player, AnimalStats.playerRate(data))
 	local cap = AnimalStats.penCap(data)
-	for i, pad in plot.pads do
-		pad.Color = if i <= cap then PAD_UNLOCKED else PAD_LOCKED
-	end
 	local cost = AnimalStats.upgradeCost("pens", data.upgrades.pens)
-	plot.expandLabel.Text = `🐟 {#data.pens}/{cap} FISH\n`
-		.. (if cost then `Expand: 🪙 {NumberFormat.short(cost)}` else "MAX SIZE")
-	-- shortcut: only the first #pads pen animals are shown (20); more pens still earn. Add plot expansions later.
+	plot.expandLabel.Text = `🐟 {#data.pens}/{cap} SLOTS USED\n`
+		.. (if cost then `Next: {cap + 1} slots for 🪙 {NumberFormat.short(cost)}` else "MAX CAPACITY")
+	plot.expandPrompt.ObjectText = if cost
+		then `{cap} -> {cap + 1} slots: {NumberFormat.short(cost)} coins`
+		else "Max capacity"
+	plot.expandPrompt.Enabled = cost ~= nil
+
+	plot.decor:ClearAllChildren()
+	local d = 0
+	for _, dec in Cosmetics.decorations do
+		if data.decorations[dec.id] then
+			d += 1
+			local model = Decorations.build(dec)
+			model:PivotTo(plot.base.CFrame * WorldService.decorSpot(plot, d))
+			model.Parent = plot.decor
+		end
+	end
+
 	for i, uid in data.pens do
-		local pad = plot.pads[i]
 		local a = data.animals[uid]
-		if pad == nil or a == nil then
+		if a == nil then
 			continue
 		end
 		local model = AnimalBuilder.build(a.species, AnimalStats.size[a.size].scale, a.mutation)
 		model.Name = uid
 		AnimalBuilder.applyShine(model, a.shine)
-		model:PivotTo(pad.CFrame * CFrame.new(0, pad.Size.Y / 2, 0))
+		local spot = data.spots[uid] or WorldService.defaultSpot(plot, i)
+		model:PivotTo(plot.base.CFrame * CFrame.new(spot.x, plot.base.Size.Y / 2, spot.z))
 		local height = model:GetExtentsSize().Y
 
 		local gui = Instance.new("BillboardGui")
@@ -137,9 +148,10 @@ local function notify(player: Player, kind: string, text: string)
 	Net.fire(player, "Notify", { kind = kind, text = text })
 end
 
--- The player drops a fish they own into their tank while standing inside it. Full tank: it swaps
--- out the weakest fish if the new one earns more (the weaker one stays in My Aquarium).
-local function onPlace(player: Player, uid: string)
+-- The player drops an animal they own at (x, z) on their aquarium floor (studs from its center) while
+-- standing in their own aquarium. Full: replaceUid (a placed animal) goes back to the inventory, else
+-- the animal stays in the inventory. Nothing is ever deleted here.
+local function onPlace(player: Player, uid: string, x: number, z: number, replaceUid: string?)
 	local data = DataService.get(player)
 	local plot = WorldService.plotOf(player)
 	local character = player.Character
@@ -151,39 +163,76 @@ local function onPlace(player: Player, uid: string)
 		notify(player, "bad", "Walk into your aquarium to place it!")
 		return
 	end
+	-- the spot must be on your floor, inside the glass, and near you
+	local half = plot.base.Size / 2 - Vector3.new(2, 0, 2)
+	local world = plot.base.CFrame:PointToWorldSpace(Vector3.new(x, 0, z))
+	local flat = Vector3.new(world.X - hrp.Position.X, 0, world.Z - hrp.Position.Z)
+	if math.abs(x) > half.X or math.abs(z) > half.Z or flat.Magnitude > 16 then
+		notify(player, "bad", "Place it inside your aquarium, near you.")
+		return
+	end
 	ZooService.accrue(player)
 	data.pens = AnimalStats.cleanPens(data)
-	local a = data.animals[uid]
 	if #data.pens >= AnimalStats.penCap(data) then
-		local weakest, low = nil, math.huge
-		for i, other in data.pens do
-			local income = AnimalStats.income(data.animals[other])
-			if income < low then
-				weakest, low = i, income
-			end
-		end
-		if weakest == nil or AnimalStats.income(a) <= low then
-			notify(player, "bad", "Tank full! Expand it at the yellow stand out front.")
+		local i = replaceUid and table.find(data.pens, replaceUid)
+		if not i then
+			notify(player, "bad", "Aquarium full! Upgrade capacity, swap a fish, or keep it in your inventory.")
 			return
 		end
-		data.pens[weakest] = uid
-		notify(player, "info", "Tank full: your weakest fish moved to My Aquarium.")
+		data.pens[i] = uid
+		data.spots[replaceUid :: string] = nil
+		notify(player, "info", `{AnimalStats.name(data.animals[replaceUid :: string])} moved to your inventory.`)
 	else
 		table.insert(data.pens, uid)
 	end
+	data.spots[uid] = { x = math.floor(x * 10) / 10, z = math.floor(z * 10) / 10 }
+	local a = data.animals[uid]
 	rates[player] = AnimalStats.playerRate(data)
+	data.stats.bestIncome = math.max(data.stats.bestIncome, rates[player])
 	refreshVisuals(player, data)
 	DataService.markDirty(player)
 	notify(player, "good", `Placed {AnimalStats.name(a)}! +{NumberFormat.short(AnimalStats.income(a))}/s`)
 end
 
+-- Move a placed animal back to the inventory.
+local function onStore(player: Player, uid: string)
+	local data = DataService.get(player)
+	local i = data and table.find(data.pens, uid)
+	if data == nil or i == nil then
+		return
+	end
+	ZooService.accrue(player)
+	table.remove(data.pens, i)
+	data.spots[uid] = nil
+	ZooService.refresh(player)
+end
+
 function ZooService.start()
-	Net.on("PlaceFish", 4, function(uid)
-		return type(uid) == "string" and #uid <= 64
+	local function finite(n: any): boolean
+		return type(n) == "number" and n == n and math.abs(n) < 1e6
+	end
+	Net.on("PlaceFish", 4, function(uid, x, z, replaceUid)
+		return type(uid) == "string"
+			and #uid <= 64
+			and finite(x)
+			and finite(z)
+			and (replaceUid == nil or (type(replaceUid) == "string" and #replaceUid <= 64))
 	end, onPlace)
+	Net.on("StoreFish", 4, function(uid)
+		return type(uid) == "string" and #uid <= 64
+	end, onStore)
 	Net.on("PlaceBest", 1, function()
 		return true
 	end, function(player)
+		local data = DataService.get(player)
+		if data then
+			for i, uid in AnimalStats.bestPens(data) do
+				if not data.spots[uid] then
+					local plot = WorldService.plotOf(player)
+					data.spots[uid] = if plot then WorldService.defaultSpot(plot, i) else nil
+				end
+			end
+		end
 		ZooService.refresh(player, true)
 	end)
 

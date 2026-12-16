@@ -9,11 +9,30 @@ local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
 
 local DAY = 86400
+local WEEK = DAY * 7
 
 local Progress = {}
 
 function Progress.day(t: number): number
 	return t // DAY
+end
+
+-- UTC week number (weeks start on Thursday, the Unix epoch's weekday; fine for a weekly reset).
+function Progress.week(t: number): number
+	return t // WEEK
+end
+
+function Progress.secondsToNextWeek(t: number): number
+	return WEEK - t % WEEK
+end
+
+-- Base-speed seconds into the dive when swimmer i (of n) appears: 3 at once, the rest spread out.
+-- Server (FishingService) and client (DiveScene) both use it.
+function Progress.diveSpawnAt(i: number, n: number, duration: number): number
+	if i <= 3 then
+		return 0
+	end
+	return (i - 3) / math.max(1, n - 2) * math.max(0, duration - 1.2)
 end
 
 function Progress.secondsToNextDay(t: number): number
@@ -80,13 +99,33 @@ function Progress.shopPrice(data: any, item: any): number
 	return Progress.incomeCoins(data, item.incomeSeconds, item.minCoins)
 end
 
-function Progress.questProgress(data: any, q: any): number
-	local base = data.quests.base[q.stat] or 0
+-- period = data.quests (daily) or data.weekly: progress = stat growth since the period's base.
+function Progress.questProgress(data: any, q: any, period: any?): number
+	local p = period or data.quests
+	local base = p.base[q.stat] or 0
 	return math.clamp((data.stats[q.stat] or 0) - base, 0, q.goal)
 end
 
-function Progress.questClaimable(data: any, q: any): boolean
-	return Progress.questProgress(data, q) >= q.goal and not data.quests.claimed[q.id]
+function Progress.questClaimable(data: any, q: any, period: any?): boolean
+	local p = period or data.quests
+	return Progress.questProgress(data, q, p) >= q.goal and not p.claimed[q.id]
+end
+
+function Progress.achievementClaimable(data: any, q: any): boolean
+	return not data.achievements[q.id] and AnimalStats.achievementProgress(data, q) >= q.goal
+end
+
+-- Anything in the Rewards panel to claim (milestones, achievements).
+function Progress.anyReward(data: any): boolean
+	if #AnimalStats.claimableMilestones(data) > 0 then
+		return true
+	end
+	for _, q in Quests.achievements do
+		if Progress.achievementClaimable(data, q) then
+			return true
+		end
+	end
+	return false
 end
 
 -- Calendar day the next login reward is for (1..), or nil if today's is already claimed.
@@ -108,12 +147,17 @@ function Progress.anyClaimable(data: any, now: number): boolean
 	if Progress.dailyNext(data, now) ~= nil then
 		return true
 	end
-	if data.quests.day ~= Progress.day(now) then
-		return false
-	end
-	for _, q in Quests.daily do
+	local today = data.quests.day == Progress.day(now)
+	for _, q in if today then Quests.daily else {} do
 		if Progress.questClaimable(data, q) then
 			return true
+		end
+	end
+	if data.weekly.week == Progress.week(now) then
+		for _, q in Quests.weekly do
+			if Progress.questClaimable(data, q, data.weekly) then
+				return true
+			end
 		end
 	end
 	return false

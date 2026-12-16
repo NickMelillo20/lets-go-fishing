@@ -6,7 +6,7 @@ local Formulas = {}
 
 -- cost(n) = base * growth^n
 function Formulas.expCost(base: number, growth: number, level: number): number
-	return math.floor(base * growth ^ level)
+	return math.floor(base * growth ^ level + 0.5) -- round, e.g. aquarium slot = round(250 * 1.65^n)
 end
 
 -- Coins/s of one animal before player-wide multipliers.
@@ -64,7 +64,19 @@ function Formulas.sinkSeconds(
 	return math.min(fishing.sinkMax, fishing.sinkBase + depth * fishing.sinkPerMeter) * reelPerLevel ^ reelLevel
 end
 
--- Fish caught needed for milestone k: every m.every up to m.upTo, then every m.thenEvery.
+-- Reward of milestone k: the table entry, then alternating growing coins (odd) and luck (even).
+function Formulas.milestoneReward(k: number, m: any): any
+	if m.rewards[k] then
+		return m.rewards[k]
+	end
+	local j = k - #m.rewards
+	if j % 2 == 1 then
+		return { coins = math.floor(m.extra.coins * m.extra.growth ^ ((j - 1) / 2) + 0.5) }
+	end
+	return { luck = m.extra.luck }
+end
+
+-- Discoveries needed for milestone k: every m.every up to m.upTo, then every m.thenEvery.
 function Formulas.milestoneAt(k: number, m: { every: number, upTo: number, thenEvery: number }): number
 	local early = m.upTo // m.every
 	return if k <= early then k * m.every else m.upTo + (k - early) * m.thenEvery

@@ -34,13 +34,13 @@ return function(test)
 			stats = { captures = 5, splices = 7, coinsEarned = 99 },
 		})
 		assert(out and out.dna == nil and out.coins == 10)
-		assert(out.animals.u1.species == "Pig" and out.animals.u1.head == nil)
-		assert(out.index.Pig == true)
+		assert(out.animals.u1.species == "Pufferfish" and out.animals.u1.head == nil)
+		assert(out.discovered["Pufferfish:None"] == true and out.index == nil)
 		assert(
 			out.upgrades.pens == 2 and out.upgrades.income == 4 and out.upgrades.rod == 0 and out.upgrades.net == nil
 		)
 		assert(out.stats.hatches == 7 and out.stats.coinsEarned == 99 and out.stats.casts == 0)
-		assert(out.reach == 20 and out.schemaVersion == 5)
+		assert(out.reach == 20 and out.schemaVersion == 6)
 	end)
 
 	test("2 -> 3: line level becomes reach, Rod Luck becomes a rod", function()
@@ -64,7 +64,7 @@ return function(test)
 		assert(out.stats.playSeconds == 0)
 	end)
 
-	test("4 -> 5: shiny index keeps each species' best shine", function()
+	test("4 -> 6: owned shines become index entries", function()
 		local out = Migrations.run({
 			schemaVersion = 4,
 			animals = {
@@ -74,7 +74,43 @@ return function(test)
 				d = { species = "Pig", shine = "None" },
 			},
 		})
-		assert(out and out.shinyIndex.Cow == "Prismatic" and out.shinyIndex.Pig == nil)
-		assert(out.milestones == 0 and out.schemaVersion == 5)
+		assert(out and out.shinyIndex == nil and out.schemaVersion == 6)
+		assert(out.discovered["Clownfish:Shiny"] and out.discovered["Clownfish:Prismatic"])
+		assert(out.discovered["Pufferfish:None"] and not out.discovered["Pufferfish:Shiny"])
+		assert(out.animals.a.species == "Clownfish")
+	end)
+
+	test("5 -> 6: hybrids become ocean animals, index becomes discoveries, nothing lost", function()
+		local out = Migrations.run({
+			schemaVersion = 5,
+			coins = 1234,
+			animals = {
+				a = { species = "Neptunio", rarity = "Secret", shine = "None" },
+				b = { species = "Cow", rarity = "Common", shine = "Shiny" },
+			},
+			pens = { "a" },
+			eggs = { e = { egg = "ReefEgg", luck = 1, depth = 5, at = 1 } },
+			index = { Cow = true, Pig = true },
+			shinyIndex = { Cow = "Shiny" },
+			milestones = 2,
+			upgrades = { rod = 1, reel = 0, pens = 3, income = 0 },
+			stats = { hatches = 12, coinsEarned = 50 },
+			settings = { music = 0.5 },
+		})
+		assert(out and out.schemaVersion == 6 and out.coins == 1234)
+		assert(out.animals.a.species == "CelestialLeviathan" and out.animals.b.species == "Clownfish")
+		assert(out.pens[1] == "a" and out.eggs.e.egg == "SapphireReef")
+		assert(out.discovered["Clownfish:None"] and out.discovered["Pufferfish:None"])
+		assert(out.discovered["Clownfish:Shiny"] and out.discovered["CelestialLeviathan:None"])
+		assert(out.index == nil and out.shinyIndex == nil and next(out.milestones) == nil)
+		assert(out.stats.discoveries == 4 and out.stats.shinyFinds == 1 and out.stats.secretFinds == 1)
+		assert(out.stats.capacityUpgrades == 3 and out.settings.screenShake == true)
+		assert(out.weekly.week == 0 and next(out.achievements) == nil)
+	end)
+
+	test("migration is idempotent on a current save", function()
+		local once = Migrations.run({ schemaVersion = 5, animals = {}, index = {}, stats = {} })
+		local twice = Migrations.run(once)
+		assert(twice and twice.schemaVersion == 6)
 	end)
 end

@@ -1,15 +1,15 @@
 --!strict
--- Shine is rolled on every hatch, separately from rarity and mutation. chance = 1 in `oneIn`
--- before the cast's timing multiplier (a PERFECT cast doubles it). Checked rarest first.
--- Shine does not change income. The first Shiny / Prismatic of each species goes in the index and
--- adds luckBonus to every cast forever (AnimalStats.collectionLuck).
+-- Variant (Normal / Shiny / Prismatic), rolled on every catch independently of rarity. chance = 1 in
+-- `oneIn`, times the cast's timing multiplier (a PERFECT cast doubles it). Checked rarest first.
+-- incomeMult multiplies the animal's income. discoverLuck: permanent luck for the first catch of each
+-- species in this variant (its own index entry; AnimalStats.collectionLuck).
 
-export type Shine = { id: string, oneIn: number, luckBonus: number, color: string? }
+export type Shine = { id: string, oneIn: number, incomeMult: number, discoverLuck: number, color: string? }
 
 local Shines: { Shine } = {
-	{ id = "Prismatic", oneIn = 1000, luckBonus = 0.15, color = "#FF5CF0" },
-	{ id = "Shiny", oneIn = 40, luckBonus = 0.03, color = "#FFE45C" },
-	{ id = "None", oneIn = 1, luckBonus = 0 },
+	{ id = "Prismatic", oneIn = 1000, incomeMult = 10, discoverLuck = 0.02, color = "#FF5CF0" },
+	{ id = "Shiny", oneIn = 100, incomeMult = 3, discoverLuck = 0.0075, color = "#FFE45C" },
+	{ id = "None", oneIn = 1, incomeMult = 1, discoverLuck = 0.0025 }, -- "Normal" in the UI
 }
 
 return Shines

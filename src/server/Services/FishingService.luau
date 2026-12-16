@@ -1,11 +1,11 @@
 --!strict
--- Fishing for eggs:
+-- Fishing:
 --   on the dock, client sends FishStart() -> server notes the meter start time ->
 --   client sends FishCast(elapsed) when the player stops the meter -> server: meter value from
 --   elapsed sets depth (reach x minPower..1) and the timing grade (luck + shine multiplier) ->
---   FishDive: depth, egg and `targets` swimmers (each a rarity tier with a luck mult) ->
---   the player steers the lure and catches one -> FishPick(index) -> the egg hatches with
---   luck x tier mult (HatchService.roll) -> FishResult. No pick in time = auto pick 0 (no catch).
+--   FishDive: depth, region and `targets` swimmers, each a full server roll at the cast's luck
+--   (HatchService.candidate) -> the player steers the sinking hook into one -> FishPick(index) ->
+--   that exact animal is saved (HatchService.commit) -> FishResult. No pick in time = nothing caught.
 --   Cooldown covers the client's cast animation, dive and rarity climb.
 -- Training: standing at the training pond adds rod.train x perSecond to Reach every second.
 
@@ -16,7 +16,6 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
-local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Analytics = require(script.Parent.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local HatchService = require(script.Parent.HatchService)
@@ -31,13 +30,22 @@ local REEL_UP = 0.6 -- s after the reveal starts before the next cast
 -- Upgrade to a server-driven meter if timing exploits matter.
 local EARLY_SLACK, LATE_SLACK = 0.5, 0.3
 
--- shortcut: the client says which swimmer it caught; the server only checks the index and timing,
--- so a cheater can always pick the best tier (worst case x4.5 luck). Upgrade to server-simulated
--- swimmer paths + lure input if that matters.
+-- shortcut: the client says which swimmer it hooked; the server checks the index, the dive window and
+-- that the swimmer could have reached the lure by then (Progress.diveSpawnAt at full sink speed), so a
+-- cheater can still pick the best swimmer already on screen. Upgrade to server-simulated swimmer paths
+-- + lure input if that matters.
 local CATCH_MIN = 0.6 -- s into the dive before a catch counts
-local rng = Random.new()
 
-type Dive = { egg: any, depth: number, luck: number, grade: any, targets: { any }, opensAt: number, closesAt: number }
+type Dive = {
+	egg: any,
+	depth: number,
+	luck: number,
+	grade: any,
+	targets: { any },
+	diveSeconds: number,
+	opensAt: number,
+	closesAt: number,
+}
 local dives: { [Player]: Dive } = {}
 
 local meterStart: { [Player]: number } = {}
@@ -95,23 +103,12 @@ local function onCast(player: Player, elapsed: number)
 		* AnimalStats.collectionLuck(data)
 	local diveSeconds = Economy.fishing.dive.aimSeconds + AnimalStats.sinkSeconds(data, depth)
 
-	-- each swimmer shows a species of its own tier (any species if this egg has none of that tier)
-	local all, byTier = {}, {}
-	for id in egg.species do
-		table.insert(all, id)
-		local tier = AnimalStats.speciesRarity[id]
-		byTier[tier] = byTier[tier] or {}
-		table.insert(byTier[tier], id)
-	end
-	table.sort(all)
-	for _, list in byTier do
-		table.sort(list)
-	end
-	local targets = {}
+	-- every swimmer is a real roll at this cast's luck: the one you hook is the one you keep
+	local candidates, targets = {}, {}
 	for i = 1, Economy.fishing.dive.targets do
-		local tier = Genetics.pick(Economy.fishing.dive.tiers, rng:NextNumber())
-		local pool = byTier[tier] or all
-		targets[i] = { tier = tier, species = pool[rng:NextInteger(1, #pool)] }
+		local c = HatchService.candidate(data, egg.id, luck, grade.mult, i == 1)
+		candidates[i] = c
+		targets[i] = { species = c.animal.species, tier = c.animal.rarity, shine = c.animal.shine }
 	end
 	local started2 = os.clock()
 	dives[player] = {
@@ -119,7 +116,8 @@ local function onCast(player: Player, elapsed: number)
 		depth = depth,
 		luck = luck,
 		grade = grade,
-		targets = targets,
+		targets = candidates,
+		diveSeconds = diveSeconds,
 		opensAt = started2 + CAST_ANIM * 0.5 + CATCH_MIN,
 		closesAt = started2 + CAST_ANIM + diveSeconds + 2,
 	}
@@ -154,19 +152,24 @@ function onPick(player: Player, index: number)
 	if now < dive.opensAt or now > dive.closesAt then
 		index = 0 -- too early / too late: no catch
 	end
-	dives[player] = nil
+	-- a swimmer can't be hooked before it could have reached the lure at full sink speed
 	local target = dive.targets[index]
-	local tierMult = 1
-	if target then
-		for _, t in Economy.fishing.dive.tiers do
-			if t.id == target.tier then
-				tierMult = t.mult
-			end
-		end
+	if
+		target
+		and now
+			< dive.opensAt + Progress.diveSpawnAt(index, #dive.targets, dive.diveSeconds) / Economy.fishing.dive.boostSpeed
+	then
+		target = nil
 	end
-	local luck = dive.luck * tierMult
+	dives[player] = nil
+	if target == nil then
+		busyUntil[player] = os.clock() + REEL_UP
+		Net.fire(player, "FishResult", { egg = dive.egg.id, luck = dive.luck })
+		return
+	end
 	local firstCast = data.stats.hatches == 0
-	local result = HatchService.roll(data, dive.egg.id, luck, dive.grade.mult)
+	local result = HatchService.commit(data, target)
+	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
 	DataService.markDirty(player)
 
 	-- client: catch beat, rarity climbs one tier per climbStep, reveal
@@ -175,8 +178,8 @@ function onPick(player: Player, index: number)
 	busyUntil[player] = os.clock() + revealAt + REEL_UP
 	Net.fire(player, "FishResult", {
 		egg = dive.egg.id,
-		luck = luck,
-		tier = if target then target.tier else nil,
+		luck = dive.luck,
+		tier = result.animal.rarity,
 		result = result,
 	})
 	HatchService.finish(player, { result }, revealAt)

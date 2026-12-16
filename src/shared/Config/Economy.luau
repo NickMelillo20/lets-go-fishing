@@ -3,13 +3,14 @@
 
 return {
 	startingCoins = 0,
-	startingPens = 3,
+	startingPens = 5, -- aquarium slots before any capacity upgrade
 
 	-- cost(n) = base * growth^n, n = current level
 	upgrades = {
 		rod = { maxLevel = 6 }, -- level = index into `rods` - 1; prices live in `rods`
 		reel = { base = 200, growth = 2.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
-		pens = { base = 150, growth = 2.8, maxLevel = 17 }, -- +1 fish slot per level (Expand Tank stand); 3 + 17 = the 20 spots a tank shows
+		-- Aquarium capacity (station in front of each tank): +1 slot per level, cost = round(base * growth^n)
+		pens = { base = 250, growth = 1.65, maxLevel = 25 },
 		income = { base = 500, growth = 2.8, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
 	},
 
@@ -30,7 +31,6 @@ return {
 	boostMult = 2, -- every timed boost (luck, coins) doubles its stat
 
 	sellSeconds = 60, -- an animal sells for this many seconds of its income
-	zoneBonus = 0.1, -- +10% income per egg zone whose species are all in the index
 
 	fishing = {
 		minPower = 0.7, -- weakest cast still reaches 70% of reach; the timing meter sets the rest
@@ -46,21 +46,11 @@ return {
 				{ id = "OK", at = 0, mult = 1, color = "#AEB6CE" },
 			},
 		},
-		-- Dive: after the cast the player steers the lure for (aimSeconds + sink s) and catches one of
-		-- `targets` swimmers. Each swimmer has a tier (rarity id) whose mult multiplies the cast luck.
-		-- No catch = mult 1.
-		dive = {
-			aimSeconds = 3,
-			targets = 8,
-			tiers = {
-				{ id = "Common", mult = 1, weight = 46 },
-				{ id = "Uncommon", mult = 1.3, weight = 26 },
-				{ id = "Rare", mult = 1.7, weight = 15 },
-				{ id = "Epic", mult = 2.3, weight = 8 },
-				{ id = "Legendary", mult = 3.2, weight = 4 },
-				{ id = "Mythic", mult = 4.5, weight = 1 },
-			},
-		},
+		-- Dive: the hook sinks for (aimSeconds + sink s); hold S / Down to sink faster (boostSpeed x).
+		-- `targets` swimmers, each a full server roll at the cast's luck: the one you hook is the one you get.
+		-- spawnSpacing: swimmer i appears after i * spacing of base-speed travel (the server checks the
+		-- earliest possible catch time from it).
+		dive = { aimSeconds = 5, targets = 8, boostSpeed = 2.2 },
 		climbStep = 0.55, -- s per rarity tier in the hatch climb animation (server cooldown uses it too)
 		depthLuck = 1, -- luck x(1 + depthLuck * zoneFrac): deep in a zone = up to 2x luck
 		sinkBase = 1, -- hook travel seconds = min(sinkMax, sinkBase + depth * sinkPerMeter) * reel^level
@@ -74,10 +64,6 @@ return {
 	offline = { ratio = 0.5, capSeconds = 8 * 3600 },
 
 	luck = { cap = 15 },
-
-	-- Fish milestones (by fish caught = stats.hatches): every 5 up to 20, then every 10.
-	-- Milestone k pays coins * growth^(k-1) and +luckEach permanent luck (total capped at luckCap).
-	milestones = { every = 5, upTo = 20, thenEvery = 10, coins = 200, growth = 1.6, luckEach = 0.02, luckCap = 1 },
 
 	pity = {
 		{ id = "epic", minOrder = 4, after = 60 }, -- Epic+ guaranteed on hatch 60 without one

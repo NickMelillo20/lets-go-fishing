@@ -63,7 +63,7 @@ return function(test)
 
 	test("luck scales only luck-affected tiers", function()
 		local e = Genetics.rarityEntries(Rarities, Eggs[1].rarityWeights, 2, nil)
-		assert(e[1].weight == 55 and e[3].weight == 24)
+		assert(e[1].weight == 68 and e[3].weight == 18, `{e[1].weight} {e[3].weight}`)
 	end)
 
 	test("pity forces Epic+ on hatch 60 and resets", function()
@@ -106,8 +106,8 @@ return function(test)
 		end
 		local common = (counts.Common or 0) / n
 		local rare = (counts.Rare or 0) / n
-		assert(math.abs(common - 0.55) < 0.01, `Common {common}`)
-		assert(math.abs(rare - 0.12) < 0.01, `Rare {rare}`)
-		assert(math.abs((species.MooloClucky or 0) / n - 0.12) < 0.01, "the only Rare species")
+		assert(math.abs(common - 0.68) < 0.01, `Common {common}`)
+		assert(math.abs(rare - 0.09) < 0.01, `Rare {rare}`)
+		assert(math.abs((species.Seahorse or 0) / n - 0.09) < 0.01, "the only Rare species")
 	end)
 end

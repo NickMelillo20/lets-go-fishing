@@ -2,7 +2,67 @@
 -- steps[v] upgrades a save from schema v to v+1, in place on a copy. Append only; never edit old steps.
 -- Pure (no Roblox APIs) so tests/migrations.spec.luau can run it under Lune.
 
-local CURRENT = 5
+local CURRENT = 6
+
+-- Schema 5 hybrid species (6 zones x 8) -> v2 ocean animals in the same region and rarity slot.
+local SPECIES_V6: { [string]: string } = {
+	Cow = "Clownfish",
+	Chicken = "BlueTang",
+	Pig = "Pufferfish",
+	MooloClucky = "Seahorse",
+	Splashmoo = "Lionfish",
+	BarnacleOinker = "ReefShark",
+	Tidecluck = "GoldenMantaRay",
+	Neptunio = "CelestialLeviathan",
+	CluckoMoolini = "Garibaldi",
+	OinkoClucky = "KelpBass",
+	MooloPorkello = "MorayEel",
+	CluckoPorkello = "LeafySeaDragon",
+	Porkfin = "LeopardShark",
+	Cluckalagoon = "GiantOctopus",
+	Moorlock = "EmeraldSeaTurtle",
+	DeepBlueHog = "KelpKraken",
+	MooPorkchop = "YellowTang",
+	Chickaboom = "Parrotfish",
+	Featherfoot = "MoonJellyfish",
+	Hamhock = "HawksbillTurtle",
+	Coralmoo = "BlueRingedOctopus",
+	ReefcluckRoyale = "HammerheadShark",
+	PorkoralPrime = "SapphireManta",
+	KrakenMoo = "AzureReefDragon",
+	BessieTrotters = "Barracuda",
+	Moocluck = "Grouper",
+	Cluckington = "WolfEel",
+	PigmooRoyale = "ElectricRay",
+	KelpieOinkster = "TreasureEel",
+	SeaweedSultan = "BullShark",
+	MookelpTitan = "KrakenSquid",
+	Leviacluck = "PhantomGalleonWhale",
+	OinkoMoolini = "Lanternfish",
+	Tralalero = "Hatchetfish",
+	Porkus = "CombJelly",
+	Cluckus = "VampireSquid",
+	Gloomhoof = "FrilledShark",
+	Lanterncluck = "SpermWhale",
+	Voidporker = "GlowingMoonRay",
+	AbyssalOverlord = "EclipseSerpent",
+	Moolinator = "Anglerfish",
+	BovinusRex = "Viperfish",
+	Galliformus = "GulperEel",
+	PorcusProfundus = "DumboOctopus",
+	PressurePig = "GoblinShark",
+	TrenchmooEternal = "ColossalSquid",
+	BathycluckOmega = "AbyssalJellyQueen",
+	Moonfish = "MidnightSovereign",
+}
+local EGG_V6: { [string]: string } = {
+	GrassEgg = "CoralCove",
+	MurkyEgg = "KelpwoodForest",
+	ReefEgg = "SapphireReef",
+	KelpEgg = "SunkenShipwreck",
+	AbyssEgg = "TwilightWaters",
+	TrenchEgg = "MidnightTrench",
+}
 
 local steps: { [number]: (data: any) -> () } = {
 	-- 1 -> 2: splice prototype -> egg fishing. DNA has no egg equivalent and is dropped;
@@ -59,6 +119,55 @@ local steps: { [number]: (data: any) -> () } = {
 			end
 		end
 		data.milestones = 0
+	end,
+	-- 5 -> 6: v2 ocean aquarium. Hybrids become the ocean animal of the same region + rarity slot;
+	-- the per-variant index replaces index/shinyIndex (old index entries count as Normal discoveries);
+	-- milestones become a claimed set; placement spots, cosmetics, weekly quests and achievements added.
+	[5] = function(data)
+		for _, a in data.animals or {} do
+			a.species = SPECIES_V6[a.species] or a.species
+		end
+		for _, e in data.eggs or {} do
+			e.egg = EGG_V6[e.egg] or e.egg
+		end
+		data.discovered = {}
+		for id in data.index or {} do
+			local new = SPECIES_V6[id]
+			if new then
+				data.discovered[`{new}:None`] = true
+			end
+		end
+		for _, a in data.animals or {} do
+			data.discovered[`{a.species}:{a.shine or "None"}`] = true
+		end
+		data.index = nil
+		data.shinyIndex = nil
+		data.milestones = {}
+		data.spots = {}
+		data.titles = {}
+		data.decorations = {}
+		data.hooks = {}
+		data.equipped = {}
+		data.achievements = {}
+		data.weekly = { week = 0, base = {}, claimed = {} }
+		data.settings = data.settings or {}
+		data.settings.screenShake = true
+		data.stats = data.stats or {}
+		local n = 0
+		for _ in data.discovered do
+			n += 1
+		end
+		data.stats.discoveries = n
+		-- best guess for lifetime finds: the ones still owned
+		local shiny, secret = 0, 0
+		for _, a in data.animals or {} do
+			shiny += if (a.shine or "None") ~= "None" then 1 else 0
+			secret += if a.rarity == "Secret" then 1 else 0
+		end
+		data.stats.shinyFinds = data.stats.shinyFinds or shiny
+		data.stats.secretFinds = data.stats.secretFinds or secret
+		data.stats.capacityUpgrades = (data.upgrades and data.upgrades.pens) or 0
+		data.stats.bestIncome = data.stats.bestIncome or 0
 	end,
 }
 
