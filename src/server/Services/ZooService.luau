@@ -1,0 +1,239 @@
+--!strict
+-- Pens and income. Income is timestamp-based: one 1 s loop for all players adds
+-- rate * elapsed, and accrue() runs before any spend or rate change. No per-animal loops.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
+local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local Analytics = require(script.Parent.Parent.Analytics)
+local DataService = require(script.Parent.DataService)
+local WorldService = require(script.Parent.WorldService)
+local Net = require(script.Parent.Parent.Net)
+
+local PAD_UNLOCKED = Color3.fromHex("#36AE22")
+local PAD_LOCKED = Color3.fromHex("#6E7682")
+
+local rates: { [Player]: number } = {}
+
+local ZooService = {}
+
+local function label(parent: Instance, text: string, color: Color3, pos: UDim2, size: UDim2)
+	local l = Instance.new("TextLabel")
+	l.BackgroundTransparency = 1
+	l.Font = Enum.Font.FredokaOne
+	l.TextScaled = true
+	l.TextColor3 = color
+	l.Text = text
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 2
+	stroke.Color = Color3.fromHex("#14161F")
+	stroke.Parent = l
+	l.Position = pos
+	l.Size = size
+	l.Parent = parent
+end
+
+local function refreshVisuals(player: Player, data: any)
+	local plot = WorldService.plotOf(player)
+	if plot == nil then
+		return
+	end
+	plot.animals:ClearAllChildren()
+	WorldService.setPlotIncome(player, AnimalStats.playerRate(data))
+	local cap = AnimalStats.penCap(data)
+	for i, pad in plot.pads do
+		pad.Color = if i <= cap then PAD_UNLOCKED else PAD_LOCKED
+	end
+	local cost = AnimalStats.upgradeCost("pens", data.upgrades.pens)
+	plot.expandLabel.Text = `🐟 {#data.pens}/{cap} FISH\n`
+		.. (if cost then `Expand: 🪙 {NumberFormat.short(cost)}` else "MAX SIZE")
+	-- shortcut: only the first #pads pen animals are shown (20); more pens still earn. Add plot expansions later.
+	for i, uid in data.pens do
+		local pad = plot.pads[i]
+		local a = data.animals[uid]
+		if pad == nil or a == nil then
+			continue
+		end
+		local model = AnimalBuilder.build(a.species, AnimalStats.size[a.size].scale, a.mutation)
+		model.Name = uid
+		AnimalBuilder.applyShine(model, a.shine)
+		model:PivotTo(pad.CFrame * CFrame.new(0, pad.Size.Y / 2, 0))
+		local height = model:GetExtentsSize().Y
+
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromScale(7, 2.4)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, height + 1.4, 0)
+		gui.MaxDistance = 45
+		gui.Adornee = model.PrimaryPart
+		gui.Parent = model
+		local rarity = AnimalStats.rarity[a.rarity]
+		local tags = { a.rarity }
+		if a.shine ~= "None" then
+			table.insert(tags, 1, a.shine)
+		end
+		if a.mutation ~= "None" then
+			table.insert(tags, a.mutation)
+		end
+		if a.size ~= "Normal" then
+			table.insert(tags, a.size)
+		end
+		label(gui, AnimalStats.name(a), Color3.new(1, 1, 1), UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.4))
+		label(
+			gui,
+			table.concat(tags, " • "),
+			Color3.fromHex(rarity.color),
+			UDim2.fromScale(0, 0.4),
+			UDim2.fromScale(1, 0.3)
+		)
+		label(
+			gui,
+			`+{NumberFormat.short(AnimalStats.income(a))}/s`,
+			Color3.fromHex("#7CFF4F"),
+			UDim2.fromScale(0, 0.7),
+			UDim2.fromScale(1, 0.3)
+		)
+
+		model.Parent = plot.animals
+	end
+end
+
+-- Credit income earned since lastCollect at the current rate. Call before spending or changing the rate.
+function ZooService.accrue(player: Player)
+	local data = DataService.get(player)
+	if data == nil then
+		return
+	end
+	local now = os.time()
+	-- shortcut: the coin boost applies to the whole interval since lastCollect (at most ~1 s off at expiry)
+	local earned = Formulas.accrued(rates[player] or 0, data.lastCollect, now) * Progress.boostMult(data, "coins", now)
+	data.lastCollect = now
+	if earned > 0 then
+		data.coins += earned
+		data.stats.coinsEarned += earned
+		DataService.markDirty(player)
+	end
+end
+
+-- Recompute rate and visuals after pens, slots or multipliers change. bestFirst = "fill with best".
+function ZooService.refresh(player: Player, bestFirst: boolean?)
+	local data = DataService.get(player)
+	if data == nil then
+		return
+	end
+	ZooService.accrue(player)
+	data.pens = if bestFirst then AnimalStats.bestPens(data) else AnimalStats.cleanPens(data)
+	rates[player] = AnimalStats.playerRate(data)
+	refreshVisuals(player, data)
+	DataService.markDirty(player)
+end
+
+local function notify(player: Player, kind: string, text: string)
+	Net.fire(player, "Notify", { kind = kind, text = text })
+end
+
+-- The player drops a fish they own into their tank while standing inside it. Full tank: it swaps
+-- out the weakest fish if the new one earns more (the weaker one stays in My Aquarium).
+local function onPlace(player: Player, uid: string)
+	local data = DataService.get(player)
+	local plot = WorldService.plotOf(player)
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if data == nil or plot == nil or hrp == nil or data.animals[uid] == nil or table.find(data.pens, uid) then
+		return
+	end
+	if not WorldService.inPlot(plot, hrp.Position) then
+		notify(player, "bad", "Walk into your aquarium to place it!")
+		return
+	end
+	ZooService.accrue(player)
+	data.pens = AnimalStats.cleanPens(data)
+	local a = data.animals[uid]
+	if #data.pens >= AnimalStats.penCap(data) then
+		local weakest, low = nil, math.huge
+		for i, other in data.pens do
+			local income = AnimalStats.income(data.animals[other])
+			if income < low then
+				weakest, low = i, income
+			end
+		end
+		if weakest == nil or AnimalStats.income(a) <= low then
+			notify(player, "bad", "Tank full! Expand it at the yellow stand out front.")
+			return
+		end
+		data.pens[weakest] = uid
+		notify(player, "info", "Tank full: your weakest fish moved to My Aquarium.")
+	else
+		table.insert(data.pens, uid)
+	end
+	rates[player] = AnimalStats.playerRate(data)
+	refreshVisuals(player, data)
+	DataService.markDirty(player)
+	notify(player, "good", `Placed {AnimalStats.name(a)}! +{NumberFormat.short(AnimalStats.income(a))}/s`)
+end
+
+function ZooService.start()
+	Net.on("PlaceFish", 4, function(uid)
+		return type(uid) == "string" and #uid <= 64
+	end, onPlace)
+	Net.on("PlaceBest", 1, function()
+		return true
+	end, function(player)
+		ZooService.refresh(player, true)
+	end)
+
+	DataService.onLoaded(function(player, data)
+		local now = os.time()
+		data.pens = AnimalStats.cleanPens(data)
+		local rate = AnimalStats.playerRate(data)
+		rates[player] = rate
+		if data.lastLogout > 0 then
+			local earned = Formulas.offlineEarnings(rate, data.lastLogout, now, Economy.offline)
+			if earned >= 1 then
+				data.coins += earned
+				data.stats.coinsEarned += earned
+				Net.fire(
+					player,
+					"Notify",
+					{ kind = "info", text = `While you were away your zoo earned {NumberFormat.short(earned)} coins!` }
+				)
+			end
+		end
+		data.lastCollect = now
+		refreshVisuals(player, data)
+		DataService.markDirty(player)
+		if data.stats.casts == 0 and data.stats.hatches == 0 then
+			Analytics.onboarding(player, 1, "Joined")
+		end
+	end)
+
+	DataService.onRelease(function(player)
+		ZooService.accrue(player)
+		rates[player] = nil
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		task.defer(function() -- after DataService's release callback has accrued
+			rates[player] = nil
+		end)
+	end)
+
+	task.spawn(function()
+		while true do
+			task.wait(1)
+			for player in rates do
+				ZooService.accrue(player)
+				local data = DataService.get(player)
+				if data then
+					data.stats.playSeconds += 1 -- synced with the next change; gates the Robux shop
+				end
+			end
+		end
+	end)
+end
+
+return ZooService

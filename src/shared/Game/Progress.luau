@@ -1,0 +1,122 @@
+--!strict
+-- Boosts, cast timing, shop prices, daily quests and login streak. Shared so the client shows
+-- exactly what the server will do.
+
+local Shared = script.Parent.Parent
+local AnimalStats = require(script.Parent.AnimalStats)
+local Economy = require(Shared.Config.Economy)
+local Quests = require(Shared.Config.Quests)
+local Shop = require(Shared.Config.Shop)
+
+local DAY = 86400
+
+local Progress = {}
+
+function Progress.day(t: number): number
+	return t // DAY
+end
+
+function Progress.secondsToNextDay(t: number): number
+	return DAY - t % DAY
+end
+
+function Progress.boostLeft(data: any, id: string, now: number): number
+	return math.max(0, (data.boosts[id] or 0) - now)
+end
+
+function Progress.boostMult(data: any, id: string, now: number): number
+	return if Progress.boostLeft(data, id, now) > 0 then Economy.boostMult else 1
+end
+
+-- Adds each granted boost's seconds on top of any time left.
+function Progress.grant(data: any, grants: { [string]: number }, now: number)
+	for id, seconds in grants do
+		data.boosts[id] = math.max(data.boosts[id] or 0, now) + seconds
+	end
+end
+
+-- "2x Luck 1h + 2x Coins 15m" (sep joins the parts)
+function Progress.describeGrants(grants: { [string]: number }, sep: string?): string
+	local parts = {}
+	for _, id in { "luck", "coins" } do
+		local s = grants[id]
+		if s then
+			local time = if s >= 3600 then `{s // 3600}h` else `{s // 60}m`
+			table.insert(parts, `2x {if id == "luck" then "Luck" else "Coins"} {time}`)
+		end
+	end
+	return table.concat(parts, sep or " + ")
+end
+
+-- Meter value 0..1 at `elapsed` s after it starts: ping-pong 0 -> 1 -> 0.
+function Progress.meterValue(elapsed: number): number
+	local t = (elapsed / Economy.fishing.meter.period) % 1
+	return 1 - math.abs(1 - 2 * t)
+end
+
+function Progress.grade(value: number): any
+	for _, g in Economy.fishing.meter.grades do
+		if value >= g.at then
+			return g
+		end
+	end
+	return Economy.fishing.meter.grades[#Economy.fishing.meter.grades]
+end
+
+-- Coins worth `seconds` of the player's current income, at least `min`.
+function Progress.incomeCoins(data: any, seconds: number?, min: number?): number
+	return math.floor(math.max(min or 0, AnimalStats.playerRate(data) * (seconds or 0)))
+end
+
+local items: { [string]: any } = {}
+for _, list in { Shop.coin, Shop.robux, Shop.passes } do
+	for _, item in list do
+		items[item.id] = item
+	end
+end
+Progress.shopItem = items
+
+function Progress.shopPrice(data: any, item: any): number
+	return Progress.incomeCoins(data, item.incomeSeconds, item.minCoins)
+end
+
+function Progress.questProgress(data: any, q: any): number
+	local base = data.quests.base[q.stat] or 0
+	return math.clamp((data.stats[q.stat] or 0) - base, 0, q.goal)
+end
+
+function Progress.questClaimable(data: any, q: any): boolean
+	return Progress.questProgress(data, q) >= q.goal and not data.quests.claimed[q.id]
+end
+
+-- Calendar day the next login reward is for (1..), or nil if today's is already claimed.
+-- Missing a day resets the streak to day 1 (user call, 2026-12-16).
+function Progress.dailyNext(data: any, now: number): number?
+	local today = Progress.day(now)
+	if data.daily.day == today then
+		return nil
+	end
+	return if data.daily.day == today - 1 then data.daily.streak + 1 else 1
+end
+
+function Progress.dailyReward(streakDay: number): any
+	return Quests.streak[math.min(streakDay, #Quests.streak)]
+end
+
+-- Anything waiting to be claimed (drives the "!" badge).
+function Progress.anyClaimable(data: any, now: number): boolean
+	if Progress.dailyNext(data, now) ~= nil then
+		return true
+	end
+	if data.quests.day ~= Progress.day(now) then
+		return false
+	end
+	for _, q in Quests.daily do
+		if Progress.questClaimable(data, q) then
+			return true
+		end
+	end
+	return false
+end
+
+return Progress

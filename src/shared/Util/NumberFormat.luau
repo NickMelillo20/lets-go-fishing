@@ -1,0 +1,40 @@
+--!strict
+-- 1234 -> "1.23K". Floors (never rounds up) so a value never displays above what it is.
+-- Doubles are exact to 2^53 (~9e15); beyond that the low digits are noise, which this display hides.
+
+local SUFFIXES = { "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+
+local NumberFormat = {}
+
+function NumberFormat.short(n: number): string
+	if n ~= n then
+		return "NaN"
+	end
+	if n == math.huge then
+		return "inf"
+	elseif n == -math.huge then
+		return "-inf"
+	end
+	local sign = if n < 0 then "-" else ""
+	n = math.abs(n)
+	if n < 1000 then
+		return sign .. tostring(math.floor(n))
+	end
+	local tier = math.floor(math.log10(n) / 3)
+	local v = n / 10 ^ (tier * 3)
+	if v >= 1000 then -- log10 rounding at exact powers of 1000
+		tier += 1
+		v /= 1000
+	elseif v < 1 then
+		tier -= 1
+		v *= 1000
+	end
+	if tier >= #SUFFIXES then
+		return sign .. string.format("%.2e", n)
+	end
+	v = math.floor(v * 100) / 100
+	local s = (string.format("%.2f", v):gsub("%.?0+$", ""))
+	return sign .. s .. SUFFIXES[tier + 1]
+end
+
+return NumberFormat

@@ -1,0 +1,59 @@
+--!strict
+-- Stacked messages at the top of the screen (server Notify + local feedback).
+
+local TweenService = game:GetService("TweenService")
+
+local Ui = require(script.Parent.Ui)
+local Sfx = require(script.Parent.Sfx)
+
+local KIND_COLORS = {
+	info = Color3.new(1, 1, 1),
+	good = Color3.fromHex("#7CFF8A"),
+	bad = Color3.fromHex("#FF7A7A"),
+	announce = Color3.fromHex("#FFC83D"),
+	milestone = Color3.fromHex("#FFD23D"),
+}
+
+local screen = Ui.screen("Toasts", 20)
+local holder = Ui.make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	Position = UDim2.new(0.5, 0, 0, 70),
+	Size = UDim2.new(0.6, 0, 0, 200),
+	BackgroundTransparency = 1,
+	Parent = screen,
+}, {
+	Ui.make("UIListLayout", {
+		Padding = UDim.new(0, 4),
+		HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
+})
+
+local order = 0
+local Toasts = {}
+
+function Toasts.show(kind: string, text: string, color: string?)
+	order += 1
+	local big = kind == "announce" or kind == "milestone"
+	local l = Ui.label(text, {
+		Size = UDim2.new(1, 0, 0, if kind == "milestone" then 44 elseif big then 34 else 26),
+		TextColor3 = if color then Color3.fromHex(color) else (KIND_COLORS[kind] or KIND_COLORS.info),
+		LayoutOrder = order,
+		Parent = holder,
+	})
+	-- pop in
+	local scale = Ui.make("UIScale", { Scale = 0.3, Parent = l })
+	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
+		:Play()
+	if kind == "milestone" then
+		Sfx.play("boom", 1.4)
+	end
+	task.delay(if kind == "milestone" then 6 elseif big then 5 else 3, function()
+		local t = TweenService:Create(l, TweenInfo.new(0.4), { TextTransparency = 1 })
+		t:Play()
+		t.Completed:Wait()
+		l:Destroy()
+	end)
+end
+
+return Toasts

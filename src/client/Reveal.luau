@@ -1,0 +1,617 @@
+--!strict
+-- Hatch sequence: egg shake for hatchSeconds (skippable), flash, then the result:
+-- one hatch = big card with a spinning 3D preview; a batch = grid of small cards.
+-- Shows exactly the server result with its real odds ("1 in X"); no fake near-misses. Reduced motion: no shake, flash or confetti.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
+local State = require(script.Parent.State)
+local Ui = require(script.Parent.Ui)
+local preview = require(script.Parent.AnimalPreview)
+local Sfx = require(script.Parent.Sfx)
+
+local CARD_SECONDS = 10
+
+local function confetti(screen: ScreenGui, color: Color3)
+	local rng = Random.new()
+	for _ = 1, 50 do
+		local piece = Ui.make("Frame", {
+			BackgroundColor3 = if rng:NextNumber() < 0.5 then color else Color3.fromHSV(rng:NextNumber(), 0.7, 1),
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(rng:NextInteger(8, 14), rng:NextInteger(12, 20)),
+			Position = UDim2.new(rng:NextNumber(), 0, -0.05, 0),
+			Rotation = rng:NextNumber(0, 360),
+			ZIndex = 10,
+			Parent = screen,
+		})
+		local t = TweenService:Create(
+			piece,
+			TweenInfo.new(rng:NextNumber(1.5, 2.8), Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+			{
+				Position = UDim2.new(piece.Position.X.Scale + rng:NextNumber(-0.1, 0.1), 0, 1.05, 0),
+				Rotation = piece.Rotation + rng:NextNumber(-360, 360),
+			}
+		)
+		t.Completed:Connect(function()
+			piece:Destroy()
+		end)
+		t:Play()
+	end
+end
+
+-- Spinning light rays behind a reveal: spokes through the center, faded at both ends.
+local function rays(parent: Instance, color: Color3, position: UDim2, size: number): Frame
+	local holder = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = position,
+		Size = UDim2.fromOffset(size, size),
+		BackgroundTransparency = 1,
+		Parent = parent,
+	})
+	for i = 0, 11 do
+		Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(0, size * 0.09, 1, 0),
+			Rotation = i * 15,
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+			Parent = holder,
+		}, {
+			Ui.make("UIGradient", {
+				Rotation = 90,
+				Transparency = NumberSequence.new({
+					NumberSequenceKeypoint.new(0, 1),
+					NumberSequenceKeypoint.new(0.5, 0.35),
+					NumberSequenceKeypoint.new(1, 1),
+				}),
+			}),
+		})
+	end
+	return holder
+end
+
+-- Black bars that slide in at the top and bottom, like a cutscene.
+local function letterbox(screen: ScreenGui, reduced: boolean): TextLabel
+	local h = 0.1
+	for _, top in { true, false } do
+		local bar = Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0, if top then 0 else 1),
+			Position = UDim2.fromScale(0, if top then 0 else 1),
+			Size = UDim2.fromScale(1, if reduced then h else 0),
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BorderSizePixel = 0,
+			ZIndex = 4,
+			Parent = screen,
+		})
+		TweenService:Create(bar, TweenInfo.new(0.3), { Size = UDim2.fromScale(1, h) }):Play()
+	end
+	return Ui.label("CLICK TO CONTINUE", {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -14),
+		Size = UDim2.new(0.5, 0, 0.05, 0),
+		TextColor3 = Color3.fromRGB(200, 200, 200),
+		ZIndex = 5,
+		Parent = screen,
+	})
+end
+
+local function tween(
+	obj: Instance,
+	seconds: number,
+	props: { [string]: any },
+	style: Enum.EasingStyle?,
+	dir: Enum.EasingDirection?
+)
+	local t = TweenService:Create(
+		obj,
+		TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out),
+		props
+	)
+	t:Play()
+	return t
+end
+
+-- Expanding ring that fades out (shockwave).
+local function shockwave(parent: Instance, position: UDim2, color: Color3, size: number)
+	local ring = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = position,
+		Size = UDim2.fromOffset(40, 40),
+		BackgroundTransparency = 1,
+		ZIndex = 6,
+		Parent = parent,
+	}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }) })
+	local stroke = Ui.make("UIStroke", { Color = color, Thickness = 10, Parent = ring })
+	tween(ring, 0.5, { Size = UDim2.fromOffset(size, size) })
+	tween(stroke, 0.5, { Thickness = 0, Transparency = 1 })
+	task.delay(0.55, function()
+		ring:Destroy()
+	end)
+end
+
+-- Sparks flying out from a point.
+local function sparks(parent: Instance, position: UDim2, color: Color3, count: number, reach: number)
+	local rng = Random.new()
+	for i = 1, count do
+		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
+		local d = reach * rng:NextNumber(0.6, 1.1)
+		local size = rng:NextInteger(8, 16)
+		local spark = Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = position,
+			Size = UDim2.fromOffset(size, size),
+			Rotation = math.deg(a) + 45,
+			BackgroundColor3 = if rng:NextNumber() < 0.7 then color else Color3.new(1, 1, 1),
+			BorderSizePixel = 0,
+			ZIndex = 7,
+			Parent = parent,
+		})
+		tween(spark, rng:NextNumber(0.45, 0.7), {
+			Position = position + UDim2.fromOffset(math.cos(a) * d, math.sin(a) * d),
+			Size = UDim2.fromOffset(2, 2),
+			BackgroundTransparency = 1,
+		})
+		task.delay(0.75, function()
+			spark:Destroy()
+		end)
+	end
+end
+
+-- Shake a frame around its resting position for `seconds`.
+local function shakeFrame(frame: GuiObject, amp: number, seconds: number)
+	local home = frame.Position
+	local rng = Random.new()
+	task.spawn(function()
+		local t0 = os.clock()
+		while os.clock() - t0 < seconds and frame.Parent do
+			local k = 1 - (os.clock() - t0) / seconds
+			frame.Position = home + UDim2.fromOffset(rng:NextNumber(-amp, amp) * k, rng:NextNumber(-amp, amp) * k)
+			task.wait()
+		end
+		frame.Position = home
+	end)
+end
+
+local function tagLine(animal: any, oneIn: number?): string
+	local tags = {}
+	if animal.mutation ~= "None" then
+		table.insert(tags, animal.mutation)
+	end
+	if animal.size ~= "Normal" then
+		table.insert(tags, animal.size)
+	end
+	if oneIn then
+		table.insert(tags, `1 in {NumberFormat.short(oneIn)}`)
+	end
+	return if #tags > 0 then table.concat(tags, " • ") else "Normal"
+end
+
+local Reveal = {}
+
+-- climb: the cast flow (one result): the egg climbs rarity tiers instead of shaking, and the
+-- reveal closes itself sooner. onClose runs when the reveal is gone.
+function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, climb: boolean?, onClose: (() -> ())?)
+	Ui.closePanel()
+	local reduced = State.data ~= nil and State.data.settings.reducedMotion == true
+	local egg = AnimalStats.egg[eggId]
+	local best = results[1].animal
+	for _, r in results do
+		if AnimalStats.rarity[r.animal.rarity].order > AnimalStats.rarity[best.rarity].order then
+			best = r.animal
+		end
+	end
+	local bestRarity = AnimalStats.rarity[best.rarity]
+	local bestColor = Color3.fromHex(bestRarity.color)
+
+	local screen = Ui.screen("Reveal", 15)
+	screen.IgnoreGuiInset = true -- letterbox bars reach the very top
+	Ui.make("Frame", {
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.4,
+		Size = UDim2.fromScale(1, 1),
+		Parent = screen,
+	})
+	-- radial tint behind the egg that takes each tier's color
+	local tint = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.fromScale(1.6, 1.6),
+		SizeConstraint = Enum.SizeConstraint.RelativeXX,
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	}, {
+		Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }),
+		Ui.make("UIGradient", {
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.35),
+				NumberSequenceKeypoint.new(0.45, 0.85),
+				NumberSequenceKeypoint.new(1, 1),
+			}),
+		}),
+	})
+	local stage = Ui.make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = screen })
+
+	-- 1. egg: shakes (bag hatch) or climbs rarity tiers (cast hatch)
+	local eggFrame = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.45),
+		Size = UDim2.fromOffset(160, 210),
+		BackgroundColor3 = if egg then Color3.fromHex(egg.color) else Color3.new(1, 1, 1),
+		ZIndex = 2,
+		Parent = stage,
+	}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(Ui.colors.ink, 5), Ui.shine() })
+	local eggScale = Ui.make("UIScale", { Parent = eggFrame })
+	local eggRays = rays(stage, Color3.new(1, 1, 1), UDim2.fromScale(0.5, 0.45), 520)
+	local status = Ui.label(if #results > 1 then `Hatching {#results} eggs...` else "Hatching...", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.65, 28),
+		Size = UDim2.fromOffset(520, 64),
+		ZIndex = 4,
+		Parent = stage,
+	})
+	local statusScale = Ui.make("UIScale", { Parent = status })
+	local skipped = false
+	local skip = Ui.button("Skip", Ui.colors.panelLight, function()
+		skipped = true
+	end, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0.76),
+		Size = UDim2.fromOffset(120, 44),
+		Parent = screen,
+	})
+
+	local start = os.clock()
+	local intensity = 0
+	local shake = RunService.RenderStepped:Connect(function()
+		if not reduced then
+			local t = os.clock() - start
+			local amp = if climb then 4 + 14 * intensity else 4 + 18 * math.min(1, t / hatchSeconds)
+			eggFrame.Rotation = math.sin(t * 28) * amp
+			eggRays.Rotation = t * 30
+		end
+	end)
+	local function waitFor(seconds: number)
+		local t0 = os.clock()
+		while not skipped and os.clock() - t0 < seconds do
+			task.wait()
+		end
+	end
+	if climb then
+		-- The animal is already rolled; this reveals its rarity one tier at a time from Common.
+		-- Every step up punches: slam text, egg pop, shockwave, sparks, shake and a rising tick.
+		-- The last tier stamps in ("LOCKED IN") - no fake attempt at the next tier.
+		local final = bestRarity.order
+		local eggPos = UDim2.fromScale(0.5, 0.45)
+		for _, tier in Rarities do
+			if tier.order > final or skipped then
+				break
+			end
+			local color = Color3.fromHex(tier.color)
+			local up = tier.order > 1
+			local last = tier.order == final
+			eggFrame.BackgroundColor3 = color
+			for _, ray in eggRays:GetChildren() do
+				(ray :: Frame).BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.4)
+			end
+			tint.BackgroundColor3 = color
+			tint.BackgroundTransparency = 0
+			status.Text = if last and up
+				then `{tier.id:upper()}!!`
+				elseif up then `{tier.id:upper()}!  ⬆`
+				else tier.id:upper()
+			status.TextColor3 = color
+			intensity = (tier.order - 1) / math.max(1, #Rarities - 1)
+			Sfx.play("tick", 0.8 + tier.order * 0.14)
+			if not reduced then
+				statusScale.Scale = if up then 2.2 else 1.4
+				tween(statusScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+				if up then
+					eggScale.Scale = 1.5 + tier.order * 0.05
+					tween(eggScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+					shockwave(stage, eggPos, color, 360 + tier.order * 60)
+					sparks(stage, eggPos, color, 10 + tier.order * 3, 180 + tier.order * 25)
+					shakeFrame(stage, 4 + tier.order * 2.5, 0.25)
+					if tier.order >= 4 then
+						Sfx.play("pop", 0.9 + tier.order * 0.05)
+					end
+				end
+			end
+			if last then
+				-- stamp: the result locks in
+				task.wait(0.15)
+				Sfx.play(if tier.order >= 4 then "boom" else "pop")
+				if not reduced then
+					local stamp = Ui.label("LOCKED IN!", {
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.new(0.5, 0, 0.65, 84),
+						Size = UDim2.fromOffset(360, 44),
+						Rotation = -6,
+						TextColor3 = Color3.new(1, 1, 1),
+						ZIndex = 5,
+						Parent = stage,
+					})
+					local stampScale = Ui.make("UIScale", { Scale = 3, Parent = stamp })
+					tween(stampScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+					task.delay(0.2, function()
+						shakeFrame(stage, 10 + tier.order * 3, 0.3)
+						shockwave(stage, eggPos, Color3.new(1, 1, 1), 900)
+					end)
+				end
+			end
+			tween(tint, 0.5, { BackgroundTransparency = 0.6 })
+			waitFor(if tier.order < final then Economy.fishing.climbStep else 0.6)
+		end
+	else
+		waitFor(hatchSeconds)
+	end
+	shake:Disconnect()
+	if not reduced then
+		-- the egg cracks: two halves fly apart
+		local eggColor = eggFrame.BackgroundColor3
+		for _, side in { -1, 1 } do
+			local half = Ui.make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, side * 40, 0.45, 0),
+				Size = UDim2.fromOffset(80, 210),
+				BackgroundColor3 = eggColor,
+				Rotation = side * 6,
+				ZIndex = 3,
+				Parent = screen,
+			}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(Ui.colors.ink, 5) })
+			tween(half, 0.5, {
+				Position = UDim2.new(0.5, side * 420, 0.75, 0),
+				Rotation = side * 120,
+				BackgroundTransparency = 1,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(0.55, function()
+				half:Destroy()
+			end)
+		end
+		sparks(screen, UDim2.fromScale(0.5, 0.45), bestColor, 26, 380)
+		shockwave(screen, UDim2.fromScale(0.5, 0.45), bestColor, 1200)
+	end
+	tint:Destroy()
+	eggFrame:Destroy()
+	eggRays:Destroy()
+	status:Destroy()
+	skip:Destroy()
+
+	-- 2. flash
+	if not reduced then
+		local flash = Ui.make("Frame", {
+			BackgroundColor3 = bestColor:Lerp(Color3.new(1, 1, 1), 0.6),
+			Size = UDim2.fromScale(1, 1),
+			ZIndex = 5,
+			Parent = screen,
+		})
+		TweenService:Create(flash, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+		task.delay(0.6, function()
+			flash:Destroy()
+		end)
+	end
+
+	-- 3. result
+	local conns: { RBXScriptConnection } = {}
+	local hint = letterbox(screen, reduced)
+	local card
+	if #results == 1 then
+		local animal = results[1].animal
+		local shine = AnimalStats.shine[animal.shine or "None"]
+		local prismatic = shine.id == "Prismatic"
+		local color = if shine.color
+			then Color3.fromHex(shine.color)
+			else Color3.fromHex(AnimalStats.rarity[animal.rarity].color)
+		card = Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5), -- so the pop-in scales from the center
+			Position = UDim2.fromScale(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Parent = screen,
+		})
+		local glow = rays(card, color:Lerp(Color3.new(1, 1, 1), 0.5), UDim2.fromScale(0.5, 0.52), 760)
+		local _, model = preview(card, animal, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.52),
+			Size = UDim2.fromScale(0.42, 0.5),
+			ZIndex = 2,
+		})
+		local angle = 0
+		table.insert(
+			conns,
+			RunService.RenderStepped:Connect(function(dt)
+				angle += dt * 0.9
+				model:PivotTo(CFrame.Angles(0, angle, 0)) -- ViewportFrame has no physics, so pivot moves every part
+				if not reduced then
+					glow.Rotation += dt * (if shine.id ~= "None" then 45 else 20)
+					if prismatic then
+						for i, ray in glow:GetChildren() do
+							if ray:IsA("Frame") then
+								ray.BackgroundColor3 = Color3.fromHSV((os.clock() * 0.4 + i / 12) % 1, 0.6, 1)
+							end
+						end
+					end
+				end
+			end)
+		)
+		if shine.id ~= "None" then
+			local banner = Ui.label(if prismatic then "🌈 PRISMATIC! 🌈" else "✨ SHINY! ✨", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.31),
+				Size = UDim2.fromScale(0.6, 0.08),
+				TextColor3 = color,
+				ZIndex = 4,
+				Parent = card,
+			})
+			local bannerScale = Ui.make("UIScale", { Parent = banner })
+			if results[1].newShine then
+				Ui.label(`NEW IN INDEX! +{math.floor(shine.luckBonus * 100 + 0.5)}% luck forever`, {
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.375),
+					Size = UDim2.fromScale(0.7, 0.05),
+					TextColor3 = Color3.fromHex("#7CFFB0"),
+					ZIndex = 4,
+					Parent = card,
+				})
+			end
+			table.insert(
+				conns,
+				RunService.RenderStepped:Connect(function()
+					bannerScale.Scale = 1 + 0.08 * math.sin(os.clock() * 7)
+					if prismatic then
+						banner.TextColor3 = Color3.fromHSV((os.clock() * 0.5) % 1, 0.55, 1)
+					end
+				end)
+			)
+		end
+		Ui.label(AnimalStats.fullName(animal):upper(), {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.12),
+			Size = UDim2.fromScale(0.8, 0.11),
+			ZIndex = 3,
+			Parent = card,
+		})
+		Ui.label(animal.rarity, {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.23),
+			Size = UDim2.fromScale(0.5, 0.06),
+			TextColor3 = color,
+			ZIndex = 3,
+			Parent = card,
+		})
+		Ui.label(`+{NumberFormat.short(AnimalStats.income(animal))}/s`, {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.71),
+			Size = UDim2.fromScale(0.5, 0.075),
+			TextColor3 = Ui.colors.money,
+			ZIndex = 3,
+			Parent = card,
+		})
+		Ui.label(tagLine(animal, results[1].oneIn):upper(), {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.79),
+			Size = UDim2.fromScale(0.5, 0.055),
+			TextColor3 = if AnimalStats.size[animal.size].scale > 1 then Ui.colors.money else Ui.colors.muted,
+			ZIndex = 3,
+			Parent = card,
+		})
+	else
+		card = Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(0.9, 0, 0.72, 0),
+			BackgroundTransparency = 1,
+			Parent = screen,
+		}, { Ui.make("UISizeConstraint", { MaxSize = Vector2.new(760, 520) }) })
+		Ui.label(`{#results} HATCHED!`, {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0),
+			Size = UDim2.new(1, 0, 0, 56),
+			Parent = card,
+		})
+		local grid = Ui.make("Frame", {
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(0, 66),
+			Size = UDim2.new(1, 0, 1, -66),
+			Parent = card,
+		}, {
+			Ui.make("UIGridLayout", {
+				CellSize = UDim2.new(0.2, -10, 0.5, -10),
+				CellPadding = UDim2.fromOffset(10, 10),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+				HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			}),
+		})
+		for i, r in results do
+			local a = r.animal
+			local color = Color3.fromHex(AnimalStats.rarity[a.rarity].color)
+			local cell = Ui.make(
+				"Frame",
+				{ BackgroundColor3 = color:Lerp(Ui.colors.panel, 0.45), LayoutOrder = i, Parent = grid },
+				{ Ui.corner(14), Ui.stroke(Ui.colors.ink, 3), Ui.shine() }
+			)
+			preview(cell, a, { Size = UDim2.fromScale(1, 0.58) })
+			Ui.label(a.rarity, {
+				Position = UDim2.fromScale(0.05, 0.58),
+				Size = UDim2.fromScale(0.9, 0.14),
+				TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.3),
+				Parent = cell,
+			})
+			Ui.label(
+				AnimalStats.name(a),
+				{ Position = UDim2.fromScale(0.05, 0.72), Size = UDim2.fromScale(0.9, 0.13), Parent = cell }
+			)
+			Ui.label(`+{NumberFormat.short(AnimalStats.income(a))}/s`, {
+				Position = UDim2.fromScale(0.05, 0.85),
+				Size = UDim2.fromScale(0.9, 0.12),
+				TextColor3 = Ui.colors.money,
+				Parent = cell,
+			})
+		end
+	end
+
+	local closed = false
+	local function close()
+		if closed then
+			return
+		end
+		closed = true
+		for _, c in conns do
+			c:Disconnect()
+		end
+		screen:Destroy()
+		if onClose then
+			onClose()
+		end
+	end
+	-- click anywhere to continue (after a beat, so the hatch click doesn't skip the reveal)
+	local shownAt = os.clock()
+	Ui.make("TextButton", {
+		BackgroundTransparency = 1,
+		Text = "",
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 10,
+		Parent = screen,
+	}).Activated
+		:Connect(function()
+			if os.clock() - shownAt > 0.5 then
+				close()
+			end
+		end)
+	table.insert(
+		conns,
+		RunService.RenderStepped:Connect(function()
+			hint.TextTransparency = 0.25 + 0.25 * math.sin(os.clock() * 4)
+		end)
+	)
+
+	if not reduced then
+		local scale = Ui.make("UIScale", { Scale = 0.2, Parent = card })
+		tween(scale, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+		if bestRarity.order >= 3 then
+			confetti(screen, bestColor)
+		end
+		if bestRarity.order >= 5 then
+			task.delay(0.4, confetti, screen, Color3.new(1, 1, 1))
+		end
+		-- idle breathing on the result card
+		table.insert(
+			conns,
+			RunService.RenderStepped:Connect(function()
+				if os.clock() - shownAt > 0.45 then
+					scale.Scale = 1 + 0.015 * math.sin(os.clock() * 3)
+				end
+			end)
+		)
+	end
+	task.delay(if climb then 3 else CARD_SECONDS, close)
+end
+
+return Reveal

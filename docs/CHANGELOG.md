@@ -1,0 +1,68 @@
+# Changelog
+
+## Unreleased
+- Place it yourself, ocean zones, collection luck (2026-12-16, save schema 5):
+  - After the reveal you teleport to your tank carrying the catch; walk in and press PLACE / E (server checks you
+    stand in your plot). Full tank swaps out the weakest fish. Aquarium panel: "Fill tank with my best fish".
+  - Expand Tank stand (yellow, in front of each tank): +1 fish slot, 150 x 2.8^level, max 20 slots. Removed from
+    Upgrades.
+  - 6 ocean zones renamed (Tide Pool, Lagoon, Coral Reef, Kelp Forest, Midnight Zone, Abyssal Trench), 8 species
+    each (48). Species tied to rarity: 2 Common, Uncommon, Rare, Epic, Legendary, Mythic, 1 Secret (OP income).
+    Dive swimmers show a species of their tier.
+  - Shiny/Prismatic give no income bonus; the first of each species goes in the Index (shinyIndex) for +3% /
+    +15% luck forever.
+  - Fish milestones: every 5 fish to 20, then every 10: coins 200 x 1.6^(k-1) + 2% luck forever (cap +100%).
+  - HUD: jumping "!" badges (quests, affordable rod), bobbing tile icons, milestone bar, luck stat; toasts pop.
+  - Dive background fish removed; panel open no longer plays the water sound.
+  - Agents: bigwabbit + 6 rabbits in `.claude/agents/` (see CLAUDE.md).
+- Aim, aquarium, juice (2026-12-16):
+  - Dive: steer the lure into one of 8 rarity-tagged swimmers; the tier multiplies egg luck (server picks the
+    targets, validates index + timing).
+  - Fish hybrids: every species gets a fish type (tail + fins, "Moolini Goldfish"). Plots are glass aquariums
+    with water, coral, seaweed, bubbles; fish swim around.
+  - Smooth terrain grass replaces the studded ground and checkerboard.
+  - Hatch climb: each tier step slams text, pops the egg, shockwave + sparks + shake + rising tick; the last tier
+    stamps "LOCKED IN"; the egg cracks open. Buttons tilt/bounce/tick, panels pop and shrink, coins punch on change.
+- Pond, dive, charms (2026-12-16):
+  - AFK fishing pond replaces the training circle: the character auto-casts into the pond; reach 4x slower
+    (`rod.train x 0.5`/s).
+  - Cast: the depth bar is now a full-screen underwater dive (lure sinks past fish and the egg's own animals,
+    zone bands, the egg lands on the hook).
+  - Shop: luck charms (game passes, x1.5 / x2 forever), everything buyable from the start; rods and upgrades moved
+    to their own stall next to spawn.
+  - Login streak resets to Day 1 on a missed day. Zoo plots moved next to spawn.
+- Shop, quests, shiny, AFK training, cinematic cast (2026-12-16, save schema 4):
+  - Cast: E walks you to the dock end, the camera swings over the lake, a timing meter sets depth and a luck /
+    shine multiplier (PERFECT x2). Rod swing, bobber with trail, splash, then the depth gauge and rarity climb.
+  - Shiny (1/40, x3 income) and Prismatic (1/1000, x10) on every hatch: glow + sparkles in pens, banner on reveal.
+  - AFK training circle replaces the training posts (+rod.train x 2 m per second inside).
+  - Shop: coin potions (10 min 2x luck / 2x coins) and Robux boosts + bundles (unlock after 10 min of play;
+    product ids still 0, Studio grants them free). Boost timers on the HUD.
+  - Daily quests (cast, Rare+ hatches, training time) and a 7-day login calendar that never resets.
+  - Wayfinding: blue-grey paths with running yellow (dock) / white (other) chevrons, a bouncing arrow over the
+    current goal, signs moved off the paths. HUD tiles in a 2x3 grid with an animated Shop tile and a Quests badge.
+- One-button loop (2026-12-16): standing on the dock shows a big CAST button (E / gamepad X). The server
+  rolls the cast depth and hatches the egg at once; the client sinks the hook down a depth gauge, then the
+  egg climbs rarity tiers (Common -> Uncommon -> ...) to the rolled rarity before the reveal. Removed the
+  power meter, per-spot prompts, egg bag cap and FishStart remote. Old saved eggs still hatch from the
+  Eggs panel. No save shape change.
+- Bright simulator restyle: neon studded grass with checker tiles, yellow/white fences, bloom + saturated
+  lighting, chunky outlined UI (left icon tiles, bottom-left currency, coloured panel headers, red X),
+  letterboxed reveal with light rays, Index panel with silhouettes and zone %, owner avatar badges with
+  income, rod shop stall (opens Upgrades), "+N m / hit" hints on training posts.
+- First Studio playtest (2026-12-16): train, cast, hatch (single + batch), pens, income, upgrade, sell all
+  ran with no script errors. Fixes from it: casts at 90%+ power count as full Reach ("PERFECT CAST!" was
+  landing short of the next zone); odds panel hides tiers an egg can't roll; Secret rarity color readable;
+  zone list moved from a billboard (covered the HUD on the dock) to a board at the dock end; training sign
+  split in two so it no longer overlaps the dock sign; lake basin walled with sand terrain.
+- Genre pass: Reach trained at training posts replaces the line upgrade; 7 rods (luck + training speed)
+  replace Lucky Rod; 6 egg zones (0 m to 600K m) with rarity caps; 24 species; sell spares; +10% coins per
+  completed zone; reveal shows "1 in X". Save schema 3 (line level -> reach, Rod Luck -> rod).
+- Pivot: splicing removed. Egg fishing: cast from the dock, depth sets egg zone and luck, hatch eggs
+  (single or batch of 10), animals fill pens. 12 species, 3 eggs (0/40/120 m), 5 upgrades.
+  Save schema 2 with migration from splice saves.
+- Playable demo: code-built map, wild animals + ring catch, splicing with hatch reveal, pens with
+  passive + offline income, upgrades, HUD with objective tracker. Not yet playtested in Studio.
+- Blender pipeline: swappable Head/Body/Legs parts, FBX export, generated in-game primitive config, preview render.
+- Phase 0/1: design docs, Rojo project, config modules, Genetics/Formulas/NumberFormat, DataService (ProfileStore),
+  Net, client State, Lune tests, economy sim.
