@@ -82,4 +82,27 @@ function Formulas.milestoneAt(k: number, m: { every: number, upTo: number, thenE
 	return if k <= early then k * m.every else m.upTo + (k - early) * m.thenEvery
 end
 
+-- `count` items of `pool` (all when nil), a seeded shuffle: the same seed gives the same picks everywhere.
+function Formulas.seededPick<T>(pool: { T }, count: number?, seed: number): { T }
+	-- Park-Miller LCG (exact in doubles): Lune has no Random, and the client must get the same picks
+	local state = math.floor(seed) % 2147483646 + 1
+	local function nextInt(n: number): number
+		state = state * 48271 % 2147483647
+		return state % n + 1
+	end
+	for _ = 1, 3 do
+		nextInt(1)
+	end
+	local list = table.clone(pool)
+	for i = #list, 2, -1 do
+		local j = nextInt(i)
+		list[i], list[j] = list[j], list[i]
+	end
+	local out = {}
+	for i = 1, math.min(count or #list, #list) do
+		out[i] = list[i]
+	end
+	return out
+end
+
 return Formulas

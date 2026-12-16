@@ -170,6 +170,7 @@ function Ui.tile(icon: string, caption: string, color: Color3, onClick: () -> ()
 end
 
 local closeCurrent: (() -> ())? = nil
+local openScreen: ScreenGui? = nil -- screen of the open panel (menu tiles toggle it closed)
 
 -- Centered panel: colored header band with title + close button over a dark body.
 -- Returns (frame, content, close).
@@ -223,6 +224,7 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 		closed = true
 		if closeCurrent == close then
 			closeCurrent = nil
+			openScreen = nil
 		end
 		if onClose then
 			onClose()
@@ -246,10 +248,15 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 		Parent = frame,
 	})
 	closeCurrent = close
+	openScreen = screen
 
 	local scale = Ui.make("UIScale", { Scale = 0.5, Parent = frame })
 	TweenService:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	return frame, content, close
+end
+
+function Ui.openScreen(): ScreenGui?
+	return openScreen
 end
 
 function Ui.closePanel()

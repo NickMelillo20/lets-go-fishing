@@ -1,4 +1,5 @@
 local Formulas = require("../src/shared/Util/Formulas")
+local Quests = require("../src/shared/Config/Quests")
 
 return function(test)
 	test("milestoneAt: every 5 to 20, then every 10", function()
@@ -46,5 +47,28 @@ return function(test)
 		assert(Formulas.sinkSeconds(0, f, 0, 0.9) == 1)
 		assert(Formulas.sinkSeconds(10000, f, 0, 0.9) == 5)
 		assert(math.abs(Formulas.sinkSeconds(10000, f, 1, 0.9) - 4.5) < 1e-9)
+	end)
+
+	test("seededPick: quest picks stable for a day, differ across days", function()
+		local count = Quests.dailyCount or #Quests.daily
+		local function ids(day)
+			local out = {}
+			for _, q in Formulas.seededPick(Quests.daily, count, day) do
+				table.insert(out, q.id)
+			end
+			return table.concat(out, ",")
+		end
+		assert(#Formulas.seededPick(Quests.daily, count, 1) == math.min(count, #Quests.daily))
+		assert(ids(20000) == ids(20000))
+		local differs = false
+		for day = 20001, 20010 do
+			differs = differs or ids(day) ~= ids(20000)
+		end
+		assert(differs, "picks never change across days")
+		local seen = {}
+		for _, q in Formulas.seededPick(Quests.daily, nil, 7) do
+			assert(not seen[q.id], "duplicate pick")
+			seen[q.id] = true
+		end
 	end)
 end

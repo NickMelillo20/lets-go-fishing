@@ -7,7 +7,6 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
-local Quests = require(ReplicatedStorage.Shared.Config.Quests)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
@@ -92,13 +91,13 @@ local function onClaimQuest(player: Player, id: string)
 	end
 	rollover(data, os.time())
 	rolloverWeek(data, os.time())
-	for _, q in Quests.daily do
+	for _, q in Progress.dailyQuests(data.quests.day) do
 		if q.id == id and Progress.questClaimable(data, q) then
 			data.quests.claimed[id] = true
 			give(player, data, q, "Quest complete")
 		end
 	end
-	for _, q in Quests.weekly do
+	for _, q in Progress.weeklyQuests(data.weekly.week) do
 		if q.id == id and Progress.questClaimable(data, q, data.weekly) then
 			data.weekly.claimed[id] = true
 			give(player, data, q, "Weekly quest complete")

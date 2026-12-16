@@ -101,14 +101,34 @@ function HatchService.commit(data: any, c: any): any
 	if order >= 3 then
 		data.stats.rareHatches += 1
 	end
+	data.stats.epicHatches += if order >= 4 then 1 else 0
+	data.stats.legendaryHatches += if order >= 5 then 1 else 0
+	data.stats.mythicHatches += if order >= 6 then 1 else 0
 	if animal.rarity == "Secret" then
 		data.stats.secretFinds += 1
 	end
 	if animal.shine ~= "None" then
 		data.stats.shinyFinds += 1
 	end
+	local region = AnimalStats.speciesRegion[animal.species]
+	local before = AnimalStats.regionStatus(data, region.id)
+	local bonusBefore = AnimalStats.regionBonus(data)
 	local new = AnimalStats.recordDiscovery(data, animal)
-	return { uid = uid, animal = animal, oneIn = c.oneIn, newShine = new, newDiscovery = new }
+	local after = AnimalStats.regionStatus(data, region.id)
+	local regionAward = nil
+	if after ~= before then
+		data.stats.regionsCompleted = AnimalStats.regionsCompleted(data)
+		local bonus = AnimalStats.regionBonus(data)
+		regionAward = { egg = region.id, status = after, gain = bonus - bonusBefore }
+	end
+	return {
+		uid = uid,
+		animal = animal,
+		oneIn = c.oneIn,
+		newShine = new,
+		newDiscovery = new,
+		regionAward = regionAward,
+	}
 end
 
 -- Roll and save in one step (eggs left in old saves).
@@ -132,6 +152,17 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 			)
 		end
 		for _, res in results do
+			local award = res.regionAward
+			if award then
+				local name = AnimalStats.egg[award.egg].name
+				local pct = math.floor(award.gain * 1000 + 0.5) / 10
+				Net.fire(player, "Notify", {
+					kind = "milestone",
+					text = if award.status == "secret"
+						then `🌌 {name} Secret found! +{pct}% coins forever`
+						else `🌊 {name} complete! +{pct}% coins forever`,
+				})
+			end
 			local rarity = AnimalStats.rarity[res.animal.rarity]
 			local shine = AnimalStats.shine[res.animal.shine]
 			if rarity.announce ~= "none" or shine.id == "Prismatic" then

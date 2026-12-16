@@ -8,7 +8,9 @@
 --   * gains rod.train x Economy.training.perSecond each second while in the training circle
 --   * cast strength rolled like the server: 1 - u^2 (mostly near full)
 --   * hatches every egg right away; best animals fill the pens
---   * buys the cheapest affordable upgrade whenever it can
+--   * buys the cheapest affordable upgrade whenever it can (rod, reel, capacity, ads, water, plants)
+--   * water adds to the coin multiplier, plants multiply cast luck, completed regions add Aquarium.regionBonus
+--     (shines are not rolled here: every catch counts as a Normal discovery)
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -19,6 +21,7 @@ local Species = require("../src/shared/Config/Species")
 local Rarities = require("../src/shared/Config/Rarities")
 local Mutations = require("../src/shared/Config/Mutations")
 local Sizes = require("../src/shared/Config/Sizes")
+local Aquarium = require("../src/shared/Config/Aquarium")
 local Formulas = require("../src/shared/Util/Formulas")
 local Genetics = require("../src/shared/Util/Genetics")
 local NumberFormat = require("../src/shared/Util/NumberFormat")
@@ -42,7 +45,7 @@ local rarityById, mutationById, sizeById, speciesById = byId(Rarities), byId(Mut
 local s = {
 	coins = Economy.startingCoins,
 	pens = {} :: { number }, -- incomes, sorted descending
-	levels = { rod = 0, reel = 0, pens = 0, income = 0 },
+	levels = { rod = 0, reel = 0, pens = 0, income = 0, water = 0, plants = 0 },
 	reach = Economy.training.startReach,
 	pity = {},
 	hatches = 0,
@@ -50,7 +53,33 @@ local s = {
 	best = 1,
 	bestEgg = 1,
 	species = {} :: { [string]: boolean },
+	t = 0,
 }
+
+-- region index -> { left = non-Secret species not yet found, secret = Secret id, done = bool }
+local regions = {}
+for i, egg in Eggs do
+	local r = { left = {}, secret = nil, done = false, secretFound = false }
+	for id in egg.species do
+		if speciesById[id].rarity == "Secret" then
+			r.secret = id
+		else
+			r.left[id] = true
+		end
+	end
+	regions[i] = r
+end
+local regionDoneAt = {} -- region index -> seconds when completed
+
+local function regionBonus()
+	local b = 0
+	for _, r in regions do
+		if r.done then
+			b += Aquarium.regionBonus.complete + (if r.secretFound then Aquarium.regionBonus.secret else 0)
+		end
+	end
+	return b
+end
 
 local function penCap()
 	return Economy.startingPens + s.levels.pens
@@ -61,7 +90,9 @@ local function incomePerSecond()
 	for _, v in s.pens do
 		t += v
 	end
-	return t * Formulas.incomeMultiplier(s.levels.income, Economy.upgrades.income.perLevel)
+	return t
+		* Formulas.incomeMultiplier(s.levels.income, Economy.upgrades.income.perLevel)
+		* (1 + Aquarium.water[s.levels.water + 1].coins + regionBonus())
 end
 
 local function upgradeCost(name)
@@ -109,7 +140,11 @@ local function castAndHatch(): number
 	s.bestEgg = math.max(s.bestEgg, eggIndex)
 	local nextDepth = if Eggs[eggIndex + 1] then Eggs[eggIndex + 1].minDepth else egg.minDepth * 2
 	local frac = (depth - egg.minDepth) / (nextDepth - egg.minDepth)
-	local luck = Formulas.castLuck(frac, f.depthLuck, Economy.rods[s.levels.rod + 1].luck, Economy.luck.cap)
+	local luck = math.min(
+		Formulas.castLuck(frac, f.depthLuck, Economy.rods[s.levels.rod + 1].luck, Economy.luck.cap)
+			* (1 + Aquarium.plants[s.levels.plants + 1].luck),
+		Economy.luck.cap
+	)
 	local r = Genetics.rollHatch({
 		speciesWeights = egg.species,
 		rarityWeights = egg.rarityWeights,
@@ -125,6 +160,13 @@ local function castAndHatch(): number
 	s.pity = r.pity
 	s.hatches += 1
 	s.species[r.species] = true
+	local reg = regions[eggIndex]
+	reg.left[r.species] = nil
+	reg.secretFound = reg.secretFound or r.species == reg.secret
+	if not reg.done and next(reg.left) == nil then
+		reg.done = true
+		regionDoneAt[eggIndex] = s.t
+	end
 	s.best = math.max(s.best, rarityById[r.rarity].order)
 	place(
 		Formulas.animalIncome(
@@ -148,6 +190,23 @@ local function shop()
 	if cheapest and s.coins >= cost then
 		s.coins -= cost
 		s.levels[cheapest] += 1
+		if
+			cheapest == "rod"
+			or cheapest == "water"
+			or cheapest == "plants"
+			or (cheapest == "pens" and s.levels.pens % 5 == 0)
+		then
+			print(
+				string.format(
+					"%6.2fh  bought %s %d (%s, %.0f min of income)",
+					s.t / 3600,
+					cheapest,
+					s.levels[cheapest],
+					NumberFormat.short(cost),
+					cost / math.max(incomePerSecond(), 1e-9) / 60
+				)
+			)
+		end
 	end
 end
 
@@ -159,11 +218,13 @@ local function count(t)
 	return n
 end
 
-local rows = { "seconds,coins,income_per_s,reach,best_egg,rod,reel,pens,income_lvl,hatches,species,best_rarity" }
+local rows =
+	{ "seconds,coins,income_per_s,reach,best_egg,rod,reel,pens,income_lvl,water,plants,hatches,species,best_rarity" }
 local checkpoint = 1
 local firstSeen = {} -- egg id -> seconds when first caught
 
 for t = 0, CHECKPOINTS[#CHECKPOINTS] do
+	s.t = t
 	local inc = incomePerSecond()
 	s.coins += inc
 	local nextZone = Eggs[eggIndexAt(s.reach) + 1]
@@ -189,13 +250,15 @@ for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 			s.levels.reel,
 			penCap(),
 			s.levels.income,
+			s.levels.water,
+			s.levels.plants,
 			s.hatches,
 			count(s.species),
 			Rarities[s.best].id,
 		}
 		print(
 			string.format(
-				"%6.2fh  coins %-8s inc/s %-8s reach %-7s egg %-10s rod %-10s pens %2d inc %2d  hatches %5d  species %2d/%d  best %s",
+				"%6.2fh  coins %-8s inc/s %-8s reach %-7s egg %-10s rod %-10s pens %2d inc %2d w%d p%d  hatches %5d  species %2d/%d  best %s",
 				t / 3600,
 				NumberFormat.short(s.coins),
 				NumberFormat.short(inc),
@@ -204,6 +267,8 @@ for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 				Economy.rods[s.levels.rod + 1].id,
 				penCap(),
 				s.levels.income,
+				s.levels.water,
+				s.levels.plants,
 				s.hatches,
 				count(s.species),
 				#Species,
@@ -217,7 +282,16 @@ end
 
 for _, egg in Eggs do
 	local at = firstSeen[egg.id]
-	print(string.format("first %-10s %s", egg.id, if at then string.format("%.2fh", at / 3600) else "never"))
+	local i = table.find(Eggs, egg)
+	print(
+		string.format(
+			"region %d %-16s first %-7s complete %s",
+			i,
+			egg.id,
+			if at then string.format("%.2fh", at / 3600) else "never",
+			if regionDoneAt[i] then string.format("%.2fh", regionDoneAt[i] / 3600) else "never"
+		)
+	)
 end
 
 if not fs.isDir("out") then

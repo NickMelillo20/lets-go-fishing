@@ -4,7 +4,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
-local Quests = require(ReplicatedStorage.Shared.Config.Quests)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -38,11 +37,13 @@ local function render(force: boolean?)
 		return
 	end
 	local now = os.time()
+	-- today's / this week's picks from the rotating pools
+	local daily, weekly = Progress.dailyQuests(Progress.day(now)), Progress.weeklyQuests(Progress.week(now))
 	local parts = { tostring(Progress.dailyNext(data, now)), tostring(data.quests.day) }
-	for _, q in Quests.daily do
+	for _, q in daily do
 		table.insert(parts, `{Progress.questProgress(data, q)}{data.quests.claimed[q.id]}`)
 	end
-	for _, q in Quests.weekly do
+	for _, q in weekly do
 		table.insert(parts, `{Progress.questProgress(data, q, data.weekly)}{data.weekly.claimed[q.id]}`)
 	end
 	local sig = table.concat(parts, "|")
@@ -184,9 +185,9 @@ local function render(force: boolean?)
 			)
 		end
 	end
-	section("📜 Daily quests", Quests.daily, data.quests, Progress.secondsToNextDay(now))
+	section(`📜 Daily quests ({#daily})`, daily, data.quests, Progress.secondsToNextDay(now))
 	if data.weekly.week == Progress.week(now) then
-		section("📅 Weekly quests", Quests.weekly, data.weekly, Progress.secondsToNextWeek(now))
+		section(`📅 Weekly quests ({#weekly})`, weekly, data.weekly, Progress.secondsToNextWeek(now))
 	end
 end
 

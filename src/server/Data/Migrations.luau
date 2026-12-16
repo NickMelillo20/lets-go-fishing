@@ -2,7 +2,27 @@
 -- steps[v] upgrades a save from schema v to v+1, in place on a copy. Append only; never edit old steps.
 -- Pure (no Roblox APIs) so tests/migrations.spec.luau can run it under Lune.
 
-local CURRENT = 6
+local CURRENT = 7
+
+-- Schema 7 snapshot: Normal non-Secret species per region (Config/Eggs at the time), to count completed regions.
+local REGIONS_V7: { { string } } = {
+	{ "BlueTang", "Clownfish", "GoldenMantaRay", "Lionfish", "Pufferfish", "ReefShark", "Seahorse" },
+	{ "EmeraldSeaTurtle", "Garibaldi", "GiantOctopus", "KelpBass", "LeafySeaDragon", "LeopardShark", "MorayEel" },
+	{
+		"BlueRingedOctopus",
+		"HammerheadShark",
+		"HawksbillTurtle",
+		"MoonJellyfish",
+		"Parrotfish",
+		"SapphireManta",
+		"YellowTang",
+	},
+	{ "Barracuda", "BullShark", "ElectricRay", "Grouper", "KrakenSquid", "TreasureEel", "WolfEel" },
+	{ "CombJelly", "FrilledShark", "GlowingMoonRay", "Hatchetfish", "Lanternfish", "SpermWhale", "VampireSquid" },
+	{ "AbyssalJellyQueen", "Anglerfish", "ColossalSquid", "DumboOctopus", "GoblinShark", "GulperEel", "Viperfish" },
+	{ "AbyssalTurtleKing", "Barreleye", "BlueWhale", "CrownJellyfish", "CrystalKraken", "Fangtooth", "GhostShark" },
+	{ "AncientWhale", "Bonefish", "FossilTurtle", "GhostEel", "Megalodon", "PrimordialSquid", "VoidJelly" },
+}
 
 -- Schema 5 hybrid species (6 zones x 8) -> v2 ocean animals in the same region and rarity slot.
 local SPECIES_V6: { [string]: string } = {
@@ -168,6 +188,37 @@ local steps: { [number]: (data: any) -> () } = {
 		data.stats.secretFinds = data.stats.secretFinds or secret
 		data.stats.capacityUpgrades = (data.upgrades and data.upgrades.pens) or 0
 		data.stats.bestIncome = data.stats.bestIncome or 0
+	end,
+
+	-- 6 -> 7: aquarium water/plants upgrades, region completion and rare-catch stats.
+	[6] = function(data)
+		data.upgrades = data.upgrades or {}
+		data.upgrades.water = data.upgrades.water or 0
+		data.upgrades.plants = data.upgrades.plants or 0
+		data.stats = data.stats or {}
+		local discovered = data.discovered or {}
+		local done = 0
+		for _, region in REGIONS_V7 do
+			local all = true
+			for _, id in region do
+				all = all and discovered[`{id}:None`] == true
+			end
+			done += if all then 1 else 0
+		end
+		data.stats.regionsCompleted = done
+		data.stats.aquariumUpgrades = data.stats.aquariumUpgrades or 0
+		-- best guess for lifetime rare catches: the ones still owned
+		local order = { Epic = 4, Legendary = 5, Mythic = 6, Secret = 7 }
+		local epic, legendary, mythic = 0, 0, 0
+		for _, a in data.animals or {} do
+			local o = order[a.rarity] or 0
+			epic += if o >= 4 then 1 else 0
+			legendary += if o >= 5 then 1 else 0
+			mythic += if o >= 6 then 1 else 0
+		end
+		data.stats.epicHatches = data.stats.epicHatches or epic
+		data.stats.legendaryHatches = data.stats.legendaryHatches or legendary
+		data.stats.mythicHatches = data.stats.mythicHatches or mythic
 	end,
 }
 

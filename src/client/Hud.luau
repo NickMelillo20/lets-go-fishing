@@ -7,7 +7,7 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
-local EggPanel = require(script.Parent.EggPanel)
+local AquariumPanel = require(script.Parent.AquariumPanel)
 local UpgradePanel = require(script.Parent.UpgradePanel)
 local ZooPanel = require(script.Parent.ZooPanel)
 local IndexPanel = require(script.Parent.IndexPanel)
@@ -87,18 +87,59 @@ end
 fitMenu()
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitMenu)
 
-local shopTile = Ui.tile("🛒", "Shop", Ui.colors.accent, ShopPanel.open, { LayoutOrder = 1, Parent = buttons })
-local questTile = Ui.tile("📜", "Quests", Ui.colors.orange, QuestPanel.open, { LayoutOrder = 2, Parent = buttons })
-local indexTile = Ui.tile("📖", "Index", Ui.colors.purple, function()
-	seenDiscoveries = State.data and AnimalStats.discoveries(State.data) or seenDiscoveries
-	IndexPanel.open()
-end, { LayoutOrder = 3, Parent = buttons })
-local bagTile = Ui.tile("🎒", "Inventory", Ui.colors.blue, ZooPanel.open, { LayoutOrder = 4, Parent = buttons })
-local rewardTile =
-	Ui.tile("🏆", "Rewards", Color3.fromHex("#FF6FB5"), RewardsPanel.open, { LayoutOrder = 5, Parent = buttons })
-local upgradeTile = Ui.tile("⭐", "Upgrade", Ui.colors.good, UpgradePanel.open, { LayoutOrder = 6, Parent = buttons })
-Ui.tile("🎲", "Odds", Color3.fromHex("#36C5C5"), EggPanel.open, { LayoutOrder = 7, Parent = buttons })
-Ui.tile("⚙️", "Settings", Color3.fromHex("#7A8299"), SettingsPanel.open, { LayoutOrder = 8, Parent = buttons })
+-- Tile click opens its panel, or closes it when that panel is already the open one.
+local function toggle(open: () -> ()): () -> ()
+	local mine: ScreenGui? = nil
+	return function()
+		if mine and Ui.openScreen() == mine then
+			Ui.closePanel()
+			return
+		end
+		open()
+		mine = Ui.openScreen()
+	end
+end
+
+local shopTile =
+	Ui.tile("🛒", "Shop", Ui.colors.accent, toggle(ShopPanel.open), { LayoutOrder = 1, Parent = buttons })
+local questTile =
+	Ui.tile("📜", "Quests", Ui.colors.orange, toggle(QuestPanel.open), { LayoutOrder = 2, Parent = buttons })
+local indexTile = Ui.tile(
+	"📖",
+	"Index",
+	Ui.colors.purple,
+	toggle(function()
+		seenDiscoveries = State.data and AnimalStats.discoveries(State.data) or seenDiscoveries
+		IndexPanel.open()
+	end),
+	{ LayoutOrder = 3, Parent = buttons }
+)
+local bagTile =
+	Ui.tile("🎒", "Inventory", Ui.colors.blue, toggle(ZooPanel.open), { LayoutOrder = 4, Parent = buttons })
+local rewardTile = Ui.tile(
+	"🏆",
+	"Rewards",
+	Color3.fromHex("#FF6FB5"),
+	toggle(RewardsPanel.open),
+	{ LayoutOrder = 5, Parent = buttons }
+)
+local upgradeTile =
+	Ui.tile("⭐", "Upgrade", Ui.colors.good, toggle(UpgradePanel.open), { LayoutOrder = 6, Parent = buttons })
+-- catch odds moved into the Aquarium panel (keeps the menu at 8 tiles)
+Ui.tile(
+	"🐠",
+	"Aquarium",
+	Color3.fromHex("#36C5C5"),
+	toggle(AquariumPanel.open),
+	{ LayoutOrder = 7, Parent = buttons }
+)
+Ui.tile(
+	"⚙️",
+	"Settings",
+	Color3.fromHex("#7A8299"),
+	toggle(SettingsPanel.open),
+	{ LayoutOrder = 8, Parent = buttons }
+)
 local _ = bagTile
 
 -- Shop tile: slow gold/pink outline sweep (the one always-on accent; everything else moves only when
@@ -244,7 +285,11 @@ local function onData(d: any)
 	incomeLabel.Text = `+{NumberFormat.short(rate)}/s`
 	reachLabel.Text = `🎯 {NumberFormat.short(AnimalStats.maxDepth(d))}m reach`
 	eggLabel.Text = `🐠 {#d.pens}/{AnimalStats.penCap(d)} in aquarium`
-	luckLabel.Text = `🍀 +{string.format("%.2f", (AnimalStats.collectionLuck(d) - 1) * 100)}% collection luck`
+	luckLabel.Text =
+		`🍀 +{string.format("%.2f", (AnimalStats.collectionLuck(d) - 1) * 100)}% collection +{string.format(
+			"%g",
+			(AnimalStats.plantLuck(d) - 1) * 100
+		)}% plants`
 	local found = AnimalStats.discoveries(d)
 	local k = 1
 	while AnimalStats.milestoneAt(k) <= found do

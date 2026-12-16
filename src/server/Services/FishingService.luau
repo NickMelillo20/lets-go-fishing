@@ -101,6 +101,7 @@ local function onCast(player: Player, elapsed: number)
 		* Progress.boostMult(data, "luck", now)
 		* passLuck
 		* AnimalStats.collectionLuck(data)
+		* AnimalStats.plantLuck(data)
 	local diveSeconds = Economy.fishing.dive.aimSeconds + AnimalStats.sinkSeconds(data, depth)
 
 	-- every swimmer is a real roll at this cast's luck: the one you hook is the one you keep

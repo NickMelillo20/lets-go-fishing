@@ -3,30 +3,33 @@
 
 return {
 	startingCoins = 0,
-	startingPens = 5, -- aquarium slots before any capacity upgrade
+	startingPens = 3, -- aquarium slots before any capacity upgrade
 
 	-- cost(n) = base * growth^n, n = current level
 	upgrades = {
 		rod = { maxLevel = 6 }, -- level = index into `rods` - 1; prices live in `rods`
 		reel = { base = 200, growth = 2.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
 		-- Aquarium capacity (station in front of each tank): +1 slot per level, cost = round(base * growth^n)
-		pens = { base = 250, growth = 1.65, maxLevel = 25 },
+		pens = { base = 1500, growth = 2.4, maxLevel = 25 },
 		income = { base = 500, growth = 2.8, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
+		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
+		water = { base = 2000000, growth = 7, maxLevel = 7 },
+		plants = { base = 3000000, growth = 7, maxLevel = 6 },
 	},
 
 	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per training hit.
 	rods = {
 		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 300, luck = 1.3, train = 2 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 25000, luck = 1.7, train = 6 },
-		{ id = "Carbon", name = "Carbon Rod", price = 2000000, luck = 2.2, train = 20 },
-		{ id = "Storm", name = "Storm Rod", price = 250000000, luck = 3, train = 70 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 40000000000, luck = 4, train = 250 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 8000000000000, luck = 5.5, train = 900 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 1500, luck = 1.3, train = 2 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 300000, luck = 1.7, train = 6 },
+		{ id = "Carbon", name = "Carbon Rod", price = 30000000, luck = 2.2, train = 20 },
+		{ id = "Storm", name = "Storm Rod", price = 3000000000, luck = 3, train = 70 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 300000000000, luck = 4, train = 250 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 20000000000000, luck = 5.5, train = 900 },
 	},
 
 	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second.
-	training = { startReach = 20, perSecond = 0.5, radius = 10 },
+	training = { startReach = 20, perSecond = 0.07, radius = 10 },
 
 	boostMult = 2, -- every timed boost (luck, coins) doubles its stat
 

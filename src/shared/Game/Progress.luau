@@ -7,6 +7,7 @@ local AnimalStats = require(script.Parent.AnimalStats)
 local Economy = require(Shared.Config.Economy)
 local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
+local Formulas = require(Shared.Util.Formulas)
 
 local DAY = 86400
 local WEEK = DAY * 7
@@ -99,6 +100,21 @@ function Progress.shopPrice(data: any, item: any): number
 	return Progress.incomeCoins(data, item.incomeSeconds, item.minCoins)
 end
 
+-- Today's / this week's quests from the pools: the same picks on server and client.
+function Progress.dailyQuests(day: number): { any }
+	return Formulas.seededPick(Quests.daily, (Quests :: any).dailyCount, day)
+end
+
+function Progress.weeklyQuests(week: number): { any }
+	-- offset so a week's picks don't mirror the daily picks of day == week
+	return Formulas.seededPick(Quests.weekly, (Quests :: any).weeklyCount, week + 1e6)
+end
+
+-- Active quests of a period (data.quests or data.weekly).
+function Progress.periodQuests(data: any, period: any): { any }
+	return if period == data.weekly then Progress.weeklyQuests(period.week) else Progress.dailyQuests(period.day)
+end
+
 -- period = data.quests (daily) or data.weekly: progress = stat growth since the period's base.
 function Progress.questProgress(data: any, q: any, period: any?): number
 	local p = period or data.quests
@@ -108,7 +124,15 @@ end
 
 function Progress.questClaimable(data: any, q: any, period: any?): boolean
 	local p = period or data.quests
-	return Progress.questProgress(data, q, p) >= q.goal and not p.claimed[q.id]
+	if Progress.questProgress(data, q, p) < q.goal or p.claimed[q.id] then
+		return false
+	end
+	for _, active in Progress.periodQuests(data, p) do
+		if active.id == q.id then
+			return true
+		end
+	end
+	return false
 end
 
 function Progress.achievementClaimable(data: any, q: any): boolean
@@ -148,13 +172,13 @@ function Progress.anyClaimable(data: any, now: number): boolean
 		return true
 	end
 	local today = data.quests.day == Progress.day(now)
-	for _, q in if today then Quests.daily else {} do
+	for _, q in if today then Progress.dailyQuests(data.quests.day) else {} do
 		if Progress.questClaimable(data, q) then
 			return true
 		end
 	end
 	if data.weekly.week == Progress.week(now) then
-		for _, q in Quests.weekly do
+		for _, q in Progress.weeklyQuests(data.weekly.week) do
 			if Progress.questClaimable(data, q, data.weekly) then
 				return true
 			end

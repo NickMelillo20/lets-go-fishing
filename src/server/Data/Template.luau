@@ -3,7 +3,7 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 6,
+	schemaVersion = 7,
 
 	coins = 0,
 	level = 1,
@@ -19,7 +19,7 @@ return {
 	spots = {},
 
 	reach = 20, -- max cast depth (m), raised at the fishing pond; = Economy.training.startReach. Unlocks regions.
-	upgrades = { rod = 0, reel = 0, pens = 0, income = 0 }, -- rod = index into Economy.rods - 1; pens = capacity upgrades
+	upgrades = { rod = 0, reel = 0, pens = 0, income = 0, water = 0, plants = 0 }, -- rod = index into Economy.rods - 1; pens = capacity upgrades; water/plants = Config/Aquarium tier - 1
 	discovered = {}, -- ["<species>:<None|Shiny|Prismatic>"] = true: the index; each entry is permanent luck
 	milestones = {}, -- [tostring(k)] = true: collection milestones claimed (Config/Milestones)
 	achievements = {}, -- [achievementId] = true: claimed
@@ -46,6 +46,11 @@ return {
 		shinyFinds = 0, -- Shiny or Prismatic caught
 		secretFinds = 0,
 		capacityUpgrades = 0,
+		aquariumUpgrades = 0, -- water + plants levels bought
+		regionsCompleted = 0, -- regions with every Normal non-Secret species found
+		epicHatches = 0, -- Epic or better caught
+		legendaryHatches = 0,
+		mythicHatches = 0,
 		bestIncome = 0, -- highest coins/s
 		trainSeconds = 0,
 		playSeconds = 0,

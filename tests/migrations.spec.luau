@@ -40,7 +40,7 @@ return function(test)
 			out.upgrades.pens == 2 and out.upgrades.income == 4 and out.upgrades.rod == 0 and out.upgrades.net == nil
 		)
 		assert(out.stats.hatches == 7 and out.stats.coinsEarned == 99 and out.stats.casts == 0)
-		assert(out.reach == 20 and out.schemaVersion == 6)
+		assert(out.reach == 20 and out.schemaVersion == Migrations.CURRENT)
 	end)
 
 	test("2 -> 3: line level becomes reach, Rod Luck becomes a rod", function()
@@ -74,7 +74,7 @@ return function(test)
 				d = { species = "Pig", shine = "None" },
 			},
 		})
-		assert(out and out.shinyIndex == nil and out.schemaVersion == 6)
+		assert(out and out.shinyIndex == nil and out.schemaVersion == Migrations.CURRENT)
 		assert(out.discovered["Clownfish:Shiny"] and out.discovered["Clownfish:Prismatic"])
 		assert(out.discovered["Pufferfish:None"] and not out.discovered["Pufferfish:Shiny"])
 		assert(out.animals.a.species == "Clownfish")
@@ -97,7 +97,7 @@ return function(test)
 			stats = { hatches = 12, coinsEarned = 50 },
 			settings = { music = 0.5 },
 		})
-		assert(out and out.schemaVersion == 6 and out.coins == 1234)
+		assert(out and out.schemaVersion == Migrations.CURRENT and out.coins == 1234)
 		assert(out.animals.a.species == "CelestialLeviathan" and out.animals.b.species == "Clownfish")
 		assert(out.pens[1] == "a" and out.eggs.e.egg == "SapphireReef")
 		assert(out.discovered["Clownfish:None"] and out.discovered["Pufferfish:None"])
@@ -111,6 +111,24 @@ return function(test)
 	test("migration is idempotent on a current save", function()
 		local once = Migrations.run({ schemaVersion = 5, animals = {}, index = {}, stats = {} })
 		local twice = Migrations.run(once)
-		assert(twice and twice.schemaVersion == 6)
+		assert(twice and twice.schemaVersion == Migrations.CURRENT)
+	end)
+
+	test("6 -> 7 adds aquarium upgrades and counts completed regions", function()
+		local discovered = { ["CelestialLeviathan:Shiny"] = true, ["Garibaldi:None"] = true }
+		for _, id in { "BlueTang", "Clownfish", "GoldenMantaRay", "Lionfish", "Pufferfish", "ReefShark", "Seahorse" } do
+			discovered[`{id}:None`] = true
+		end
+		local out = Migrations.run({
+			schemaVersion = 6,
+			discovered = discovered,
+			upgrades = { rod = 2, reel = 0, pens = 1, income = 3 },
+			animals = { a = { rarity = "Legendary" }, b = { rarity = "Common" }, c = { rarity = "Secret" } },
+			stats = { hatches = 3 },
+		})
+		assert(out and out.schemaVersion == 7)
+		assert(out.upgrades.water == 0 and out.upgrades.plants == 0 and out.upgrades.rod == 2)
+		assert(out.stats.regionsCompleted == 1 and out.stats.aquariumUpgrades == 0)
+		assert(out.stats.epicHatches == 2 and out.stats.legendaryHatches == 2 and out.stats.mythicHatches == 1)
 	end)
 end

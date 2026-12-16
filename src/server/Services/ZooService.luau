@@ -17,6 +17,8 @@ local WorldService = require(script.Parent.WorldService)
 local Net = require(script.Parent.Parent.Net)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local Decorations = require(ReplicatedStorage.Shared.Visual.Decorations)
+local Plants = require(ReplicatedStorage.Shared.Visual.Plants)
+local Aquarium = require(ReplicatedStorage.Shared.Config.Aquarium)
 
 local rates: { [Player]: number } = {}
 
@@ -36,6 +38,30 @@ local function label(parent: Instance, text: string, color: Color3, pos: UDim2, 
 	l.Position = pos
 	l.Size = size
 	l.Parent = parent
+end
+
+-- Water tint and plants from the owner's aquarium upgrades (Config/Aquarium).
+local function refreshTank(plot: WorldService.Plot, data: any)
+	local upgrades = data.upgrades or {}
+	local water = Aquarium.water[math.clamp((upgrades.water or 0) + 1, 1, #Aquarium.water)]
+	WorldService.tintWater(plot, Color3.fromHex(water.color))
+
+	local level = math.clamp(upgrades.plants or 0, 0, #Aquarium.plants - 1)
+	if plot.plants:GetAttribute("Level") == level then
+		return -- unchanged: don't rebuild (refresh runs on every placement)
+	end
+	plot.plants:ClearAllChildren()
+	plot.plants:SetAttribute("Level", level)
+	local kinds = Aquarium.plants[level + 1].kinds
+	if #kinds == 0 then
+		return
+	end
+	local rng = Random.new(plot.index) -- same plants every rebuild of this plot
+	for _, spot in WorldService.plantSpots(plot, math.min(6 + level * 2, 14)) do
+		local model = Plants.build(kinds[rng:NextInteger(1, #kinds)], rng)
+		model:PivotTo(plot.base.CFrame * spot)
+		model.Parent = plot.plants
+	end
 end
 
 local function refreshVisuals(player: Player, data: any)
@@ -64,6 +90,8 @@ local function refreshVisuals(player: Player, data: any)
 			model.Parent = plot.decor
 		end
 	end
+
+	refreshTank(plot, data)
 
 	for i, uid in data.pens do
 		local a = data.animals[uid]

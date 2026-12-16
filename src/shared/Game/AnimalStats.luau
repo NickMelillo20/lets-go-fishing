@@ -12,6 +12,7 @@ local Eggs = require(Shared.Config.Eggs)
 local Economy = require(Shared.Config.Economy)
 local Milestones = require(Shared.Config.Milestones)
 local Quests = require(Shared.Config.Quests)
+local Aquarium = require(Shared.Config.Aquarium)
 local Formulas = require(Shared.Util.Formulas)
 
 local function byId<T>(list: { T }): { [string]: T }
@@ -175,7 +176,61 @@ function AnimalStats.playerRate(data: any): number
 			sum += AnimalStats.income(a)
 		end
 	end
-	return sum * Formulas.incomeMultiplier(data.upgrades.income, Economy.upgrades.income.perLevel)
+	return sum * AnimalStats.coinMult(data)
+end
+
+-- Aquarium tiers for the bought levels (level 0 = first tier).
+function AnimalStats.water(data: any): any
+	return Aquarium.water[data.upgrades.water + 1]
+end
+
+function AnimalStats.plants(data: any): any
+	return Aquarium.plants[data.upgrades.plants + 1]
+end
+
+-- "none" | "complete" (every Normal non-Secret species found) | "secret" (complete + its Secret in any variant).
+function AnimalStats.regionStatus(data: any, eggId: string): string
+	local egg = AnimalStats.egg[eggId]
+	local secretFound = false
+	for id in egg.species do
+		if AnimalStats.speciesRarity[id] == "Secret" then
+			for _, sh in Shines do
+				secretFound = secretFound or data.discovered[AnimalStats.discoveryKey(id, sh.id)] == true
+			end
+		elseif not data.discovered[AnimalStats.discoveryKey(id, "None")] then
+			return "none"
+		end
+	end
+	return if secretFound then "secret" else "complete"
+end
+
+-- Permanent coin bonus (fraction) from completed regions.
+function AnimalStats.regionBonus(data: any): number
+	local bonus = 0
+	for _, egg in Eggs do
+		local status = AnimalStats.regionStatus(data, egg.id)
+		if status ~= "none" then
+			bonus += Aquarium.regionBonus.complete + (if status == "secret" then Aquarium.regionBonus.secret else 0)
+		end
+	end
+	return bonus
+end
+
+function AnimalStats.coinMult(data: any): number
+	return Formulas.incomeMultiplier(data.upgrades.income, Economy.upgrades.income.perLevel)
+		* (1 + AnimalStats.water(data).coins + AnimalStats.regionBonus(data))
+end
+
+function AnimalStats.plantLuck(data: any): number
+	return 1 + AnimalStats.plants(data).luck
+end
+
+function AnimalStats.regionsCompleted(data: any): number
+	local n = 0
+	for _, egg in Eggs do
+		n += if AnimalStats.regionStatus(data, egg.id) ~= "none" then 1 else 0
+	end
+	return n
 end
 
 function AnimalStats.sellValue(a: any): number

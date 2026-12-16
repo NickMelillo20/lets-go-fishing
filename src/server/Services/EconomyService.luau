@@ -42,15 +42,22 @@ local function onBuy(player: Player, id: string)
 			(burst :: ParticleEmitter):Emit(40)
 		end
 	end
-	if id == "pens" or id == "income" then
-		ZooService.refresh(player) -- new slot / new multiplier changes the rate
+	local aquarium = id == "water" or id == "plants"
+	if aquarium then
+		data.stats.aquariumUpgrades += 1
+	end
+	if id == "pens" or id == "income" or aquarium then
+		ZooService.refresh(player) -- new slot / multiplier / tank look changes the rate or visuals
 	end
 	DataService.markDirty(player)
+	local water, plants = AnimalStats.water(data), AnimalStats.plants(data)
 	local text = if id == "rod"
 		then `Equipped the {AnimalStats.rod(data).name}!`
 		elseif id == "pens" then `🐟 Aquarium upgraded! {AnimalStats.penCap(data)} slots`
+		elseif id == "water" then `💧 New water: {water.name}! +{math.floor(water.coins * 100 + 0.5)}% coins`
+		elseif id == "plants" then `🌿 New plants: {plants.name}! +{math.floor(plants.luck * 100 + 0.5)}% luck`
 		else `Upgraded {id} to level {level + 1}!`
-	Net.fire(player, "Notify", { kind = if id == "pens" then "milestone" else "good", text = text })
+	Net.fire(player, "Notify", { kind = if id == "pens" or aquarium then "milestone" else "good", text = text })
 	if firstUpgrade then
 		Analytics.onboarding(player, 4, "FirstUpgrade")
 	end
@@ -99,14 +106,8 @@ function EconomyService.start()
 	Net.on("SellExtras", 1, function()
 		return true
 	end, onSell)
-	-- Expand Tank stand in front of each aquarium: only its owner can buy
-	for _, plot in WorldService.allPlots() do
-		plot.expandPrompt.Triggered:Connect(function(player)
-			if plot.owner == player then
-				onBuy(player, "pens")
-			end
-		end)
-	end
+	-- The stand in front of each aquarium opens the client's Aquarium Upgrades panel, which buys
+	-- through BuyUpgrade: onBuy only ever touches the caller's own data.
 end
 
 return EconomyService

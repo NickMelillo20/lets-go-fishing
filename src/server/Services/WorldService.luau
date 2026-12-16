@@ -30,6 +30,8 @@ export type Plot = {
 	pads: { BasePart },
 	animals: Folder,
 	decor: Folder, -- owner's decorations (ZooService)
+	plants: Folder, -- owner's Plants upgrade tier (ZooService; client AquariumLife sways them)
+	water: BasePart, -- tinted per owner by the Water upgrade (ZooService)
 	signText: TextLabel,
 	signIncome: TextLabel,
 	signAvatar: ImageLabel,
@@ -455,7 +457,8 @@ end
 -- Aquarium tank: glass walls (the front wall has a doorway so the owner can walk in among the fish),
 -- a translucent water volume, a glowing rim, sand floor, coral, rocks, seaweed and bubble vents.
 local TANK_H = 13
-local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz: number, gap: number)
+local WATER_COLOR = Color3.fromHex("#1E90FF") -- empty plot; owners get Config/Aquarium.water colors
+local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz: number, gap: number): BasePart
 	local y0 = PLOT_SIZE.Y
 	local rim = Color3.fromHex("#4FD8FF")
 	local function wall(a: Vector3, b: Vector3)
@@ -506,7 +509,7 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 		Name = "Water",
 		Size = Vector3.new(sx - 0.8, TANK_H - 0.6, sz - 0.8),
 		Position = Vector3.new(cx, y0 + (TANK_H - 0.6) / 2, cz),
-		Color = Color3.fromHex("#1E90FF"),
+		Color = WATER_COLOR,
 		Material = Enum.Material.SmoothPlastic,
 		Transparency = 0.72,
 		CanCollide = false,
@@ -591,6 +594,7 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 		bubbles.SpreadAngle = Vector2.new(8, 8)
 		bubbles.Parent = vent
 	end
+	return water
 end
 
 -- Owner badge over a plot: round avatar headshot, name, coins per second.
@@ -650,7 +654,7 @@ local function buildPlots()
 			Material = Enum.Material.Sand,
 			Parent = model,
 		})
-		aquarium(model, x, PLOT_Z, PLOT_SIZE.X, PLOT_SIZE.Z, 8)
+		local water = aquarium(model, x, PLOT_Z, PLOT_SIZE.X, PLOT_SIZE.Z, 8)
 
 		local frontZ = PLOT_Z - PLOT_SIZE.Z / 2 + 3
 		local signPost = part({
@@ -737,6 +741,9 @@ local function buildPlots()
 		local decor = Instance.new("Folder")
 		decor.Name = "Decor"
 		decor.Parent = model
+		local plants = Instance.new("Folder")
+		plants.Name = "Plants"
+		plants.Parent = model
 
 		table.insert(plots, {
 			index = i,
@@ -744,6 +751,8 @@ local function buildPlots()
 			pads = pads,
 			animals = animals,
 			decor = decor,
+			plants = plants,
+			water = water,
 			signText = signText,
 			signIncome = signIncome,
 			signAvatar = signAvatar,
@@ -770,6 +779,15 @@ local function assign(player: Player)
 	warn(`[WorldService] no free plot for {player.UserId}`)
 end
 
+-- Water volume and its light take the owner's Water upgrade color.
+local function tintWater(plot: Plot, color: Color3)
+	plot.water.Color = color
+	local light = plot.water:FindFirstChildOfClass("PointLight")
+	if light then
+		light.Color = color:Lerp(Color3.new(1, 1, 1), 0.5)
+	end
+end
+
 local function release(player: Player)
 	local plot = byPlayer[player]
 	if plot == nil then
@@ -784,9 +802,14 @@ local function release(player: Player)
 	plot.expandLabel.Text = "🐟 EXPAND TANK"
 	plot.animals:ClearAllChildren()
 	plot.decor:ClearAllChildren()
+	plot.plants:ClearAllChildren()
+	plot.plants:SetAttribute("Level", nil)
+	tintWater(plot, WATER_COLOR)
 end
 
 local WorldService = {}
+
+WorldService.tintWater = tintWater
 
 function WorldService.plotOf(player: Player): Plot?
 	return byPlayer[player]
@@ -810,6 +833,25 @@ function WorldService.decorSpot(plot: Plot, d: number): CFrame
 	local side = if d % 2 == 1 then -1 else 1
 	local step = (d + 1) // 2
 	return CFrame.new(side * (half.X - 4 - (step - 1) * 7), half.Y, half.Z - 4)
+end
+
+-- Floor offsets for up to 14 plants, the same every call for a plot (seeded by its index).
+-- Two side bands, clear of the doorway, the centre walking lane and the back-wall decorations.
+local PLANT_BANDS = { 1, 5, 3, 7, 2, 6, 4 } -- spread order: the first few already cover the floor
+function WorldService.plantSpots(plot: Plot, n: number): { CFrame }
+	local rng = Random.new(plot.index * 7919)
+	local half = plot.base.Size / 2
+	local zMin, zMax = -half.Z + 7, half.Z - 8
+	local bandH = (zMax - zMin) / #PLANT_BANDS
+	local spots = {}
+	for i = 1, math.min(n, #PLANT_BANDS * 2) do
+		local side = if i % 2 == 1 then -1 else 1
+		local band = PLANT_BANDS[(i + 1) // 2]
+		local x = side * rng:NextNumber(5.5, half.X - 3)
+		local z = zMin + (band - rng:NextNumber(0.2, 0.8)) * bandH
+		table.insert(spots, CFrame.new(x, half.Y, z) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+	end
+	return spots
 end
 
 -- True when pos is over the plot's sand floor (inside the tank).

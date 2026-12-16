@@ -1,14 +1,26 @@
 --!strict
 -- Quests: progress = growth of a data.stats field since the period started (UTC day / UTC week).
+-- Daily/weekly are pools: Game/Progress picks dailyCount / weeklyCount per period.
 -- Achievements: lifetime; progress = the stat itself (or, kind "region", normal discoveries in a region;
 -- kind "collection", all normal discoveries). Rewards: coins (seconds of current income, at least
 -- minCoins), boost seconds, permanent luck, a title or a decoration (Config/Cosmetics).
 -- Login streak: day n gets streak[min(n, #streak)]; missing a day resets to day 1.
 
+-- Daily pool: dailyCount of these are picked per UTC day (Game/Progress). Each takes about 5-10 minutes.
 local daily = {
 	{ id = "cast", text = "Cast 25 times", stat = "casts", goal = 25, coinSeconds = 300, minCoins = 300 },
+	{ id = "cast60", text = "Cast 60 times", stat = "casts", goal = 60, coinSeconds = 600, minCoins = 600 },
 	{ id = "catch", text = "Catch 10 animals", stat = "hatches", goal = 10, coinSeconds = 300, minCoins = 300 },
+	{ id = "catch25", text = "Catch 25 animals", stat = "hatches", goal = 25, boost = { coins = 900 } },
 	{ id = "discover", text = "Discover 3 new animals", stat = "discoveries", goal = 3, boost = { luck = 900 } },
+	{
+		id = "discover1",
+		text = "Discover a new animal",
+		stat = "discoveries",
+		goal = 1,
+		coinSeconds = 300,
+		minCoins = 300,
+	},
 	{
 		id = "rare",
 		text = "Catch a Rare or better animal",
@@ -17,11 +29,67 @@ local daily = {
 		coinSeconds = 600,
 		minCoins = 500,
 	},
+	{ id = "rare5", text = "Catch 5 Rare or better animals", stat = "rareHatches", goal = 5, boost = { luck = 900 } },
+	{
+		id = "epic",
+		text = "Catch an Epic or better animal",
+		stat = "epicHatches",
+		goal = 1,
+		coinSeconds = 900,
+		minCoins = 800,
+	},
 	{ id = "earn", text = "Earn 5,000 coins", stat = "coinsEarned", goal = 5000, boost = { coins = 900 } },
+	{
+		id = "earn50k",
+		text = "Earn 50,000 coins",
+		stat = "coinsEarned",
+		goal = 50000,
+		coinSeconds = 600,
+		minCoins = 2000,
+	},
+	{
+		id = "train",
+		text = "Fish at the pond for 5 minutes",
+		stat = "trainSeconds",
+		goal = 300,
+		boost = { luck = 600 },
+	},
+	{
+		id = "train10",
+		text = "Fish at the pond for 10 minutes",
+		stat = "trainSeconds",
+		goal = 600,
+		coinSeconds = 600,
+		minCoins = 600,
+	},
+	{
+		id = "play15",
+		text = "Play for 15 minutes",
+		stat = "playSeconds",
+		goal = 900,
+		coinSeconds = 450,
+		minCoins = 400,
+	},
+	{
+		id = "play30",
+		text = "Play for 30 minutes",
+		stat = "playSeconds",
+		goal = 1800,
+		boost = { luck = 900, coins = 900 },
+	},
+	{ id = "catch40", text = "Catch 40 animals", stat = "hatches", goal = 40, coinSeconds = 900, minCoins = 1000 },
 }
 
+-- Weekly pool: weeklyCount of these are picked per UTC week. One long goal each.
 local weekly = {
 	{ id = "wcatch", text = "Catch 150 animals", stat = "hatches", goal = 150, coinSeconds = 3600, minCoins = 5000 },
+	{
+		id = "wcatch400",
+		text = "Catch 400 animals",
+		stat = "hatches",
+		goal = 400,
+		boost = { luck = 7200, coins = 7200 },
+	},
 	{ id = "wdiscover", text = "Discover 15 new animals", stat = "discoveries", goal = 15, boost = { luck = 7200 } },
 	{ id = "wshiny", text = "Discover a Shiny animal", stat = "shinyFinds", goal = 1, boost = { luck = 3600 } },
 	{
@@ -38,6 +106,46 @@ local weekly = {
 		stat = "trainSeconds",
 		goal = 900,
 		boost = { coins = 3600 },
+	},
+	{ id = "wcast", text = "Cast 300 times", stat = "casts", goal = 300, coinSeconds = 2400, minCoins = 4000 },
+	{
+		id = "wepic",
+		text = "Catch 10 Epic or better animals",
+		stat = "epicHatches",
+		goal = 10,
+		boost = { luck = 5400 },
+	},
+	{
+		id = "wlegend",
+		text = "Catch a Legendary or better animal",
+		stat = "legendaryHatches",
+		goal = 1,
+		coinSeconds = 3600,
+		minCoins = 5000,
+	},
+	{
+		id = "wmythic",
+		text = "Catch a Mythic or better animal",
+		stat = "mythicHatches",
+		goal = 1,
+		boost = { luck = 10800 },
+	},
+	{
+		id = "wdecor",
+		text = "Buy new water or plants",
+		stat = "aquariumUpgrades",
+		goal = 1,
+		coinSeconds = 2700,
+		minCoins = 4000,
+	},
+	{ id = "wearn", text = "Earn 1M coins", stat = "coinsEarned", goal = 1000000, boost = { coins = 7200 } },
+	{
+		id = "wplay",
+		text = "Play for 3 hours",
+		stat = "playSeconds",
+		goal = 10800,
+		coinSeconds = 3600,
+		minCoins = 5000,
 	},
 }
 
@@ -59,15 +167,153 @@ local achievements = {
 	{ id = "income10k", text = "Reach 10K coins/s income", stat = "bestIncome", goal = 10000, coinSeconds = 600 },
 	{ id = "income1m", text = "Reach 1M coins/s income", stat = "bestIncome", goal = 1000000, title = "Tycoon" },
 	{ id = "slots5", text = "Upgrade your aquarium 5 times", stat = "capacityUpgrades", goal = 5, coinSeconds = 900 },
+	{ id = "catch5000", text = "Catch 5,000 animals", stat = "hatches", goal = 5000, luck = 0.05 },
 	{
-		id = "all",
-		text = "Discover every animal (Normal)",
-		kind = "collection",
-		goal = 64,
-		title = "Completionist",
-		luck = 0.1,
+		id = "catch25k",
+		text = "Catch 25,000 animals",
+		stat = "hatches",
+		goal = 25000,
+		luck = 0.05,
+		title = "MasterAngler",
 	},
+	{ id = "cast100", text = "Cast 100 times", stat = "casts", goal = 100, coinSeconds = 600, minCoins = 1000 },
+	{ id = "cast2500", text = "Cast 2,500 times", stat = "casts", goal = 2500, luck = 0.02 },
+	{ id = "cast20k", text = "Cast 20,000 times", stat = "casts", goal = 20000, luck = 0.03 },
+	{
+		id = "rare10",
+		text = "Catch 10 Rare or better",
+		stat = "rareHatches",
+		goal = 10,
+		coinSeconds = 900,
+		minCoins = 1000,
+	},
+	{ id = "rare250", text = "Catch 250 Rare or better", stat = "rareHatches", goal = 250, luck = 0.02 },
+	{
+		id = "epic1",
+		text = "Catch an Epic or better",
+		stat = "epicHatches",
+		goal = 1,
+		coinSeconds = 900,
+		minCoins = 1000,
+	},
+	{ id = "epic50", text = "Catch 50 Epic or better", stat = "epicHatches", goal = 50, luck = 0.02 },
+	{ id = "epic500", text = "Catch 500 Epic or better", stat = "epicHatches", goal = 500, luck = 0.03 },
+	{
+		id = "legend1",
+		text = "Catch a Legendary or better",
+		stat = "legendaryHatches",
+		goal = 1,
+		coinSeconds = 1800,
+		minCoins = 2000,
+	},
+	{ id = "legend25", text = "Catch 25 Legendary or better", stat = "legendaryHatches", goal = 25, luck = 0.03 },
+	{
+		id = "legend200",
+		text = "Catch 200 Legendary or better",
+		stat = "legendaryHatches",
+		goal = 200,
+		luck = 0.03,
+		title = "LegendHunter",
+	},
+	{
+		id = "mythic1",
+		text = "Catch a Mythic or better",
+		stat = "mythicHatches",
+		goal = 1,
+		coinSeconds = 3600,
+		minCoins = 5000,
+	},
+	{ id = "mythic10", text = "Catch 10 Mythic or better", stat = "mythicHatches", goal = 10, luck = 0.03 },
+	{
+		id = "mythic50",
+		text = "Catch 50 Mythic or better",
+		stat = "mythicHatches",
+		goal = 50,
+		luck = 0.05,
+		title = "MythSeeker",
+	},
+	{ id = "secret3", text = "Catch 3 Secret animals", stat = "secretFinds", goal = 3, luck = 0.05 },
+	{
+		id = "shiny50",
+		text = "Catch 50 Shiny or Prismatic",
+		stat = "shinyFinds",
+		goal = 50,
+		luck = 0.05,
+		title = "ShinyMaster",
+	},
+	{ id = "disc10", text = "Discover 10 animals", stat = "discoveries", goal = 10, coinSeconds = 600, minCoins = 500 },
+	{ id = "disc40", text = "Discover 40 animals", stat = "discoveries", goal = 40, luck = 0.02 },
+	{ id = "disc80", text = "Discover 80 animals (any variant)", stat = "discoveries", goal = 80, luck = 0.03 },
+	{ id = "disc120", text = "Discover 120 animals (any variant)", stat = "discoveries", goal = 120, luck = 0.05 },
+	{ id = "income1k", text = "Reach 1K coins/s income", stat = "bestIncome", goal = 1000, coinSeconds = 600 },
+	{ id = "income100k", text = "Reach 100K coins/s income", stat = "bestIncome", goal = 100000, coinSeconds = 600 },
+	{ id = "income100m", text = "Reach 100M coins/s income", stat = "bestIncome", goal = 100000000, luck = 0.03 },
+	{ id = "income1b", text = "Reach 1B coins/s income", stat = "bestIncome", goal = 1000000000, luck = 0.05 },
+	{ id = "earn1m", text = "Earn 1M coins in total", stat = "coinsEarned", goal = 1000000, coinSeconds = 900 },
+	{ id = "earn1b", text = "Earn 1B coins in total", stat = "coinsEarned", goal = 1000000000, luck = 0.02 },
+	{ id = "earn1t", text = "Earn 1T coins in total", stat = "coinsEarned", goal = 1000000000000, luck = 0.05 },
+	{
+		id = "slots10",
+		text = "Upgrade your aquarium 10 times",
+		stat = "capacityUpgrades",
+		goal = 10,
+		coinSeconds = 1800,
+	},
+	{ id = "slots25", text = "Max out your aquarium capacity", stat = "capacityUpgrades", goal = 25, luck = 0.05 },
+	{ id = "aqua1", text = "Buy new water or plants", stat = "aquariumUpgrades", goal = 1, coinSeconds = 900 },
+	{ id = "aqua6", text = "Upgrade water or plants 6 times", stat = "aquariumUpgrades", goal = 6, luck = 0.02 },
+	{
+		id = "aqua13",
+		text = "Max out water and plants",
+		stat = "aquariumUpgrades",
+		goal = 13,
+		luck = 0.05,
+		title = "Aquascaper",
+	},
+	{ id = "regions1", text = "Complete a region", stat = "regionsCompleted", goal = 1, boost = { luck = 1800 } },
+	{ id = "regions4", text = "Complete 4 regions", stat = "regionsCompleted", goal = 4, luck = 0.03 },
+	{
+		id = "regions8",
+		text = "Complete all 8 regions",
+		stat = "regionsCompleted",
+		goal = 8,
+		luck = 0.05,
+		title = "OceanExplorer",
+	},
+	{ id = "train1h", text = "Fish at the pond for 1 hour", stat = "trainSeconds", goal = 3600, coinSeconds = 1800 },
+	{ id = "train10h", text = "Fish at the pond for 10 hours", stat = "trainSeconds", goal = 36000, luck = 0.03 },
+	{ id = "play10h", text = "Play for 10 hours", stat = "playSeconds", goal = 36000, luck = 0.03 },
 }
+-- one "reach the region" achievement per region depth (bestDepth = deepest cast, m)
+for _, d in
+	{
+		{ 50, "Kelpwood Forest" },
+		{ 300, "Sapphire Reef" },
+		{ 2000, "Sunken Shipwreck" },
+		{ 12000, "Twilight Waters" },
+		{ 80000, "Midnight Trench" },
+		{ 500000, "Abyssal Kingdom" },
+		{ 3000000, "The Forgotten Deep" },
+	}
+do
+	table.insert(achievements, {
+		id = `depth{d[1]}`,
+		text = `Cast down to {d[2]}`,
+		stat = "bestDepth",
+		goal = d[1],
+		coinSeconds = 900,
+		minCoins = 500,
+		title = if d[1] == 3000000 then "DeepDiver" else nil,
+	})
+end
+table.insert(achievements, {
+	id = "all",
+	text = "Discover every animal (Normal)",
+	kind = "collection",
+	goal = 64,
+	title = "Completionist",
+	luck = 0.1,
+})
 -- one "complete the region" achievement per region: coins + luck + that region's decoration
 for _, r in
 	{
@@ -96,6 +342,8 @@ end
 
 return {
 	daily = daily,
+	dailyCount = 4, -- picked from `daily` each UTC day
+	weeklyCount = 4, -- picked from `weekly` each UTC week
 	weekly = weekly,
 	achievements = achievements,
 	streak = {

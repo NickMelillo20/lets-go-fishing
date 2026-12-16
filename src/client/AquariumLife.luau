@@ -1,6 +1,7 @@
 --!strict
--- Makes every aquarium feel alive, client-side only: fish swim loops around their home spot
--- (the spot where the player placed them), bob, wiggle and face where they swim; seaweed sways.
+-- Makes every aquarium feel alive, client-side only: fish roam the whole tank (starting from the spot
+-- where the player placed them), gliding between random points with eased turns, bobbing, wiggling and
+-- facing where they swim; seaweed and upgrade plants sway.
 -- Prismatic animals cycle their colors through the rainbow (only near the camera, to save mobile).
 -- Moving anchored parts locally is visual only; the server never reads these positions.
 
@@ -8,19 +9,41 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local STEP = 1 / 30 -- update rate (s)
+local TANK_TOP = 12 -- swim ceiling above the sand (WorldService TANK_H 13, water 12.4)
+local MARGIN = 2.5 -- keep fish this far from the glass
+local FAR = 150 -- beyond this from the camera, keep simulating but skip PivotTo / sway
 
 type Swimmer = {
 	model: Model,
-	home: Vector3,
-	radius: number,
+	lo: Vector3, -- swim box for the model pivot (world space; tanks are axis-aligned)
+	hi: Vector3,
+	pos: Vector3,
+	dir: Vector3, -- unit heading, eased toward the target
+	face: Vector3, -- last flat heading, so a steep climb never flips the model
 	speed: number,
+	cruise: number,
+	target: Vector3,
 	phase: number,
-	height: number,
 	hues: { { part: BasePart, h: number, s: number, v: number } },
 }
 local swimmers: { [Model]: Swimmer } = {}
 local weeds: { { part: BasePart, base: CFrame, phase: number, len: number } } = {}
+local plants: { [Model]: { base: CFrame, phase: number, amp: number } } = {}
 local rng = Random.new()
+
+local function randomPoint(s: Swimmer): Vector3
+	return Vector3.new(rng:NextNumber(s.lo.X, s.hi.X), rng:NextNumber(s.lo.Y, s.hi.Y), rng:NextNumber(s.lo.Z, s.hi.Z))
+end
+
+local function pickTarget(s: Swimmer): Vector3
+	for _ = 1, 6 do -- prefer a point well across the tank so fish cover all of it
+		local p = randomPoint(s)
+		if Vector3.new(p.X - s.pos.X, 0, p.Z - s.pos.Z).Magnitude > 8 then
+			return p
+		end
+	end
+	return randomPoint(s)
+end
 
 local function addFish(model: Instance)
 	if not model:IsA("Model") then
@@ -29,6 +52,11 @@ local function addFish(model: Instance)
 	-- wait a frame so the server's PivotTo has replicated
 	task.defer(function()
 		if model.Parent == nil then
+			return
+		end
+		local plot = model.Parent.Parent
+		local base = plot and plot:FindFirstChild("Base")
+		if not (base and base:IsA("BasePart")) then
 			return
 		end
 		local hues = {}
@@ -40,15 +68,32 @@ local function addFish(model: Instance)
 				end
 			end
 		end
-		swimmers[model] = {
+		-- swim box: the floor minus a margin (wider for big fish), from the sand to just under the surface
+		local ext = model:GetExtentsSize()
+		local m = MARGIN + math.max(ext.X, ext.Z) / 2
+		local half, top = base.Size / 2, base.Position.Y + base.Size.Y / 2
+		local hx, hz = math.max(half.X - m, 1), math.max(half.Z - m, 1)
+		local yLo = top + 1 + ext.Y * 0.5
+		local lo = Vector3.new(base.Position.X - hx, yLo, base.Position.Z - hz)
+		local hi = Vector3.new(base.Position.X + hx, math.max(top + TANK_TOP - ext.Y, yLo), base.Position.Z + hz)
+		local start = model:GetPivot() -- the server-placed spot is just the start point
+		local look = start.LookVector
+		local flat = Vector3.new(look.X, 0, look.Z)
+		local s: Swimmer = {
 			hues = hues,
 			model = model,
-			home = model:GetPivot().Position,
-			radius = rng:NextNumber(1.5, 3.2),
-			speed = rng:NextNumber(0.5, 0.9) * (if rng:NextNumber() < 0.5 then -1 else 1),
+			lo = lo,
+			hi = hi,
+			pos = start.Position:Max(lo):Min(hi),
+			dir = look,
+			face = if flat.Magnitude > 0.1 then flat.Unit else -Vector3.zAxis,
+			speed = 0,
+			cruise = rng:NextNumber(2.5, 4.5),
+			target = Vector3.zero,
 			phase = rng:NextNumber(0, math.pi * 2),
-			height = rng:NextNumber(2.5, 7.5),
 		}
+		s.target = pickTarget(s)
+		swimmers[model] = s
 	end)
 end
 
@@ -72,6 +117,23 @@ local function watchPlot(plot: Instance)
 	for _, child in plot:GetChildren() do
 		addWeed(child)
 	end
+	-- upgrade plants (ZooService rebuilds the folder): a "Sway" attribute = sway amplitude in degrees
+	local plantFolder = plot:WaitForChild("Plants", 10)
+	if plantFolder then
+		local function addPlant(child: Instance)
+			local amp = child:GetAttribute("Sway")
+			if child:IsA("Model") and type(amp) == "number" then
+				plants[child] = { base = child:GetPivot(), phase = rng:NextNumber(0, 6), amp = math.rad(amp) }
+			end
+		end
+		plantFolder.ChildAdded:Connect(addPlant)
+		plantFolder.ChildRemoved:Connect(function(child)
+			plants[child :: Model] = nil
+		end)
+		for _, child in plantFolder:GetChildren() do
+			addPlant(child)
+		end
+	end
 end
 
 task.spawn(function()
@@ -88,21 +150,43 @@ RunService.Heartbeat:Connect(function(dt)
 	if acc < STEP then
 		return
 	end
+	local step = math.min(acc, 0.1) -- a hitch never teleports a fish
 	acc = 0
 	local t = os.clock()
 	local camPos = Workspace.CurrentCamera.CFrame.Position
+	local turn = 1 - math.exp(-1.6 * step) -- eased steering
+	local ease = 1 - math.exp(-1.2 * step) -- eased speed changes
 	for model, s in swimmers do
 		if model.Parent == nil then
 			swimmers[model] = nil
 			continue
 		end
-		local a = s.phase + t * s.speed
-		local pos = s.home
-			+ Vector3.new(math.cos(a) * s.radius, s.height + math.sin(t * 1.7 + s.phase) * 0.6, math.sin(a) * s.radius)
-		-- tangent of the loop; models face -Z
-		local dir = Vector3.new(-math.sin(a), 0, math.cos(a)) * math.sign(s.speed)
+		local to = s.target - s.pos
+		local dist = to.Magnitude
+		if dist < 1.5 then
+			s.target = pickTarget(s)
+			to = s.target - s.pos
+			dist = to.Magnitude
+		end
+		local want = to / math.max(dist, 1e-3)
+		local dir = s.dir:Lerp(want, turn)
+		s.dir = if dir.Magnitude > 1e-3 then dir.Unit else s.face
+		-- slow down while arriving and while turning hard, cruise otherwise
+		local speed = s.cruise * math.clamp(dist / 5, 0.35, 1) * (0.55 + 0.45 * math.max(s.dir:Dot(want), 0))
+		s.speed += (speed - s.speed) * ease
+		s.pos = (s.pos + s.dir * s.speed * step):Max(s.lo):Min(s.hi)
+		local flat = Vector3.new(s.dir.X, 0, s.dir.Z)
+		if flat.Magnitude > 0.2 then
+			s.face = flat.Unit
+		end
+		local pos = s.pos + Vector3.new(0, math.sin(t * 1.7 + s.phase) * 0.3, 0)
+		if (pos - camPos).Magnitude > FAR then
+			continue
+		end
+		-- models face -Z; tilt gently with climbs and dives, wiggle the tail
+		local look = s.face + Vector3.new(0, math.clamp(s.dir.Y, -0.4, 0.4), 0)
 		local wiggle = math.sin(t * 9 + s.phase) * math.rad(7)
-		model:PivotTo(CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, wiggle, 0))
+		model:PivotTo(CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, wiggle, 0))
 		if #s.hues > 0 and (pos - camPos).Magnitude < 80 then
 			for _, p in s.hues do
 				p.part.Color = Color3.fromHSV((p.h + t * 0.25) % 1, p.s, p.v)
@@ -114,6 +198,12 @@ RunService.Heartbeat:Connect(function(dt)
 		-- rotate around the stalk's base (cylinder runs along its X axis, base at -X)
 		local pivot = w.base * CFrame.new(-w.len / 2, 0, 0)
 		w.part.CFrame = pivot * CFrame.Angles(0, 0, tilt) * CFrame.new(w.len / 2, 0, 0)
+	end
+	for model, p in plants do
+		if (p.base.Position - camPos).Magnitude < FAR then
+			local a = t * 1.1 + p.phase
+			model:PivotTo(p.base * CFrame.Angles(math.sin(a * 0.7) * p.amp * 0.5, 0, math.sin(a) * p.amp))
+		end
 	end
 end)
 

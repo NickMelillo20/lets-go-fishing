@@ -10,6 +10,13 @@ return {
 		{ id = "ShinyHunter", text = "Shiny Hunter", color = "#FFE45C" },
 		{ id = "Completionist", text = "Completionist", color = "#FF5CF0" },
 		{ id = "Tycoon", text = "Aquarium Tycoon", color = "#7CFF4F" },
+		{ id = "MasterAngler", text = "Master Angler", color = "#2F9BFF" },
+		{ id = "LegendHunter", text = "Legend Hunter", color = "#FFB020" },
+		{ id = "MythSeeker", text = "Myth Seeker", color = "#FF3D6E" },
+		{ id = "ShinyMaster", text = "Shiny Master", color = "#FFE45C" },
+		{ id = "Aquascaper", text = "Aquascaper", color = "#26C6B0" },
+		{ id = "OceanExplorer", text = "Ocean Explorer", color = "#4FC3F7" },
+		{ id = "DeepDiver", text = "Deep Diver", color = "#8A4FFF" },
 	},
 	-- plan: Visual/Decorations builder; region: the ocean region whose completion unlocks it
 	decorations = {

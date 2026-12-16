@@ -7,6 +7,8 @@ local Shines = require("../src/shared/Config/Shines")
 local Quests = require("../src/shared/Config/Quests")
 local Milestones = require("../src/shared/Config/Milestones")
 local Cosmetics = require("../src/shared/Config/Cosmetics")
+local Economy = require("../src/shared/Config/Economy")
+local Aquarium = require("../src/shared/Config/Aquarium")
 local Genetics = require("../src/shared/Util/Genetics")
 
 local function near(a: number, b: number): boolean
@@ -133,13 +135,13 @@ return function(test)
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
 			Clownfish = { 40, 1 },
-			BlueTang = { 28, 2 },
-			Pufferfish = { 17, 4 },
-			Seahorse = { 9, 8 },
-			Lionfish = { 4, 18 },
-			ReefShark = { 1.7, 45 },
-			GoldenMantaRay = { 0.29, 120 },
-			CelestialLeviathan = { 0.01, 1000 },
+			BlueTang = { 28, 1.5 },
+			Pufferfish = { 17, 3 },
+			Seahorse = { 9, 6 },
+			Lionfish = { 4, 12 },
+			ReefShark = { 1.7, 25 },
+			GoldenMantaRay = { 0.29, 60 },
+			CelestialLeviathan = { 0.01, 200 },
 		}
 		local byId = {}
 		for _, s in Species do
@@ -165,6 +167,34 @@ return function(test)
 			local chance = cove.rarityWeights[s.rarity] / total * cove.species[id] / same * 100
 			assert(math.abs(chance - v[1]) < 1e-6, `{id} chance {chance}`)
 		end
+	end)
+
+	test("a region's Secret is out-earned by an Epic 3 regions and a Common 4 regions deeper", function()
+		local function base(region: number, rarity: string): number
+			local best = 0
+			for id in Eggs[region].species do
+				for _, s in Species do
+					if s.id == id and s.rarity == rarity then
+						best = math.max(best, s.baseIncome)
+					end
+				end
+			end
+			return best
+		end
+		for r = 1, #Eggs - 3 do
+			assert(base(r + 3, "Epic") > base(r, "Secret"), `region {r} Secret vs region {r + 3} Epic`)
+			if Eggs[r + 4] then
+				assert(base(r + 4, "Common") > base(r, "Secret"), `region {r} Secret vs region {r + 4} Common`)
+			end
+		end
+	end)
+
+	test("quest pools and aquarium tiers", function()
+		assert(#Quests.daily >= 14 and Quests.dailyCount == 4, "daily pool")
+		assert(#Quests.weekly >= 10 and Quests.weeklyCount == 4, "weekly pool")
+		assert(Economy.upgrades.water.maxLevel == #Aquarium.water - 1, "water maxLevel")
+		assert(Economy.upgrades.plants.maxLevel == #Aquarium.plants - 1, "plants maxLevel")
+		assert(Economy.startingPens == 3, "aquarium starts at 3 slots")
 	end)
 
 	test("variants: Normal 98.9 / Shiny 1 / Prismatic 0.1, income x1 / x3 / x10", function()
