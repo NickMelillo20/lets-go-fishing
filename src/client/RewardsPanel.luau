@@ -286,7 +286,7 @@ local function render(force: boolean?)
 			`🌌 Secrets caught: {s.secretFinds}`,
 			`💰 Best income: {NumberFormat.short(s.bestIncome)}/s`,
 			`🎯 Deepest cast: {NumberFormat.short(s.bestDepth)} m`,
-			`🪙 Coins earned: {NumberFormat.short(s.coinsEarned)}`,
+			`💰 Coins earned: {NumberFormat.short(s.coinsEarned)}`,
 		}
 	do
 		Ui.label(line, {

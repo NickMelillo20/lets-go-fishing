@@ -132,9 +132,9 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 			then "👆 Drag to steer  •  hold SINK to dive faster  •  the animal you hook is yours!"
 			else "🖱️ Steer: mouse or A / D  •  hold S to sink faster  •  the animal you hook is yours!",
 		{
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, -30),
-			Size = UDim2.fromOffset(900, 36),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0, 204),
+			Size = UDim2.fromOffset(900, 32),
 			TextColor3 = Ui.colors.accent,
 			ZIndex = 30,
 			Parent = root,

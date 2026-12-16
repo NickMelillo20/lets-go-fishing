@@ -48,7 +48,7 @@ local function refreshVisuals(player: Player, data: any)
 	local cap = AnimalStats.penCap(data)
 	local cost = AnimalStats.upgradeCost("pens", data.upgrades.pens)
 	plot.expandLabel.Text = `🐟 {#data.pens}/{cap} SLOTS USED\n`
-		.. (if cost then `Next: {cap + 1} slots for 🪙 {NumberFormat.short(cost)}` else "MAX CAPACITY")
+		.. (if cost then `Next: {cap + 1} slots for 💰 {NumberFormat.short(cost)}` else "MAX CAPACITY")
 	plot.expandPrompt.ObjectText = if cost
 		then `{cap} -> {cap + 1} slots: {NumberFormat.short(cost)} coins`
 		else "Max capacity"

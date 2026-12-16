@@ -29,7 +29,7 @@ local screen = Ui.screen("Hud", 1)
 local stats = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.new(0, 16, 1, -14),
-	Size = UDim2.fromOffset(300, 200),
+	Size = UDim2.fromOffset(300, 250),
 	BackgroundTransparency = 1,
 	Parent = screen,
 }, {
@@ -68,7 +68,7 @@ local objectiveScale = Ui.make("UIScale", { Parent = objectiveLabel })
 -- left: 2-column grid of square menu tiles (8), scaled down on small screens
 local buttons = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(0, 14, 0.45, 0),
+	Position = UDim2.new(0, 14, 0.4, 0),
 	Size = UDim2.fromOffset(2 * 84 + 10, 4 * 84 + 3 * 10),
 	BackgroundTransparency = 1,
 	Parent = screen,
@@ -166,13 +166,12 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- under the tiles: progress to the next collection milestone (unique discoveries)
+-- progress to the next collection milestone (unique discoveries)
 local milestone = Ui.make("Frame", {
-	AnchorPoint = Vector2.new(0, 0),
-	Position = UDim2.new(0, 14, 0.45, (4 * 84 + 3 * 10) / 2 + 12),
-	Size = UDim2.fromOffset(2 * 84 + 10, 46),
+	Size = UDim2.fromOffset(2 * 84 + 10, 40),
 	BackgroundColor3 = Ui.colors.panel,
-	Parent = screen,
+	LayoutOrder = -1, -- top of the bottom-left stat stack
+	Parent = stats,
 }, { Ui.corner(12), Ui.stroke(Ui.colors.ink, 3) })
 local milestoneFill = Ui.make("Frame", {
 	Size = UDim2.fromScale(0, 1),

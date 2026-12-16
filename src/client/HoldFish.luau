@@ -28,7 +28,7 @@ local player = Players.LocalPlayer
 local REACH = 7 -- studs in front of you where the ring sits
 local MARGIN = 2 -- keep off the glass (matches ZooService)
 
-local screen = Ui.screen("HoldFish", 8)
+local screen = Ui.screen("HoldFish", 3) -- under panels (5) so open menus cover the carry hint
 local held: { uid: string, model: Model, conn: RBXScriptConnection }? = nil
 local spot: Vector3? = nil -- floor-space (x, 0, z) of the ring when valid
 
@@ -253,7 +253,7 @@ State.Changed:Connect(function(data)
 		drop()
 	end
 	if held and full() then
-		hint.Text = `Aquarium full ({#data.pens}/{AnimalStats.penCap(data)}). Next slot: 🪙 {NumberFormat.short(
+		hint.Text = `Aquarium full ({#data.pens}/{AnimalStats.penCap(data)}). Next slot: 💰 {NumberFormat.short(
 			AnimalStats.upgradeCost("pens", data.upgrades.pens) or 0
 		)}`
 	end

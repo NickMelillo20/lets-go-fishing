@@ -33,6 +33,8 @@ Read `CLAUDE.md` first every time. Its "Rabbit crew" and "Lessons" sections are 
    - they copy patterns only, never other games' names, branding or assets;
    - they read their Playbook before each task.
 
+7. **Baby rabbits (user rule, 2026-12-16).** Split big jobs into small tasks and hand them to `baby-rabbit` agents (several at once when their files don't overlap). Each gets one task, its files, and what "done" means. Rabbits review their output.
+
 ## Rules you enforce
 
 - The project rules in `CLAUDE.md` always apply: server-authoritative; content lives in config; `Config/` and `Util/` stay pure; save changes go through a migration; no paid random items.
