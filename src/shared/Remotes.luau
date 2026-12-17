@@ -23,5 +23,7 @@ return {
 	ClaimAchievement = "ClaimAchievement", -- client -> server: (achievementId)
 	ClaimMilestone = "ClaimMilestone", -- client -> server: (k) collection milestone k, 0 = all reached
 	Equip = "Equip", -- client -> server: ("title" | "hook", id) "" unequips a title
+	Announce = "Announce", -- server -> other clients: { userId, name, species, rarity, shine } on an Epic+ catch
+	VisitPlot = "VisitPlot", -- client -> server: (userId) teleport to just outside that player's tank entrance
 	SetSetting = "SetSetting", -- client -> server: (key, value) music, sfx, reducedMotion, screenShake, skipHatch, region ("" = auto or an unlocked Eggs id)
 }

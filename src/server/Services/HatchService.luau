@@ -175,6 +175,20 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 						else `{player.DisplayName} caught a {res.animal.rarity} {AnimalStats.fullName(res.animal)}!`,
 				})
 			end
+			-- banner + Visit button for everyone else (client)
+			if rarity.order >= 4 then
+				for _, other in Players:GetPlayers() do
+					if other ~= player then
+						Net.fire(other, "Announce", {
+							userId = player.UserId,
+							name = player.DisplayName,
+							species = res.animal.species,
+							rarity = res.animal.rarity,
+							shine = res.animal.shine,
+						})
+					end
+				end
+			end
 		end
 	end)
 end

@@ -124,6 +124,11 @@ return {
 
 	luck = { cap = 15 },
 
+	-- server-wide timed events from os.time, same on every server (Formulas.eventWindow)
+	events = {
+		lucky = { period = 600, duration = 120, luck = 2 }, -- Lucky Waters: 2 min of x2 cast luck every 10 min
+	},
+
 	pity = {
 		{ id = "epic", minOrder = 4, after = 60 }, -- Epic+ guaranteed on hatch 60 without one
 		{ id = "legendary", minOrder = 5, after = 500 },

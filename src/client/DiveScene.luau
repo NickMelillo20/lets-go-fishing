@@ -51,6 +51,11 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 	local egg = AnimalStats.egg[dive.egg]
 	local eggColor = Color3.fromHex(egg.color)
 	local waterTop, waterBottom = Color3.fromHex(egg.water), Color3.fromHex(egg.deep)
+	-- Lucky Waters: the water reads slightly greener while the server event runs
+	if (workspace:GetAttribute("LuckyUntil") or 0) > workspace:GetServerTimeNow() then
+		local lucky = Color3.fromHex("#3DDC84")
+		waterTop, waterBottom = waterTop:Lerp(lucky, 0.25), waterBottom:Lerp(lucky, 0.2)
+	end
 	local settings = State.data and State.data.settings or {}
 	local calm = settings.reducedMotion == true
 	local shake = settings.screenShake ~= false and not calm

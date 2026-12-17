@@ -133,4 +133,13 @@ return function(test)
 		lo, hi = Formulas.regionRange(R, "B", 50)
 		assert(lo == 50 and hi == 50, "just unlocked")
 	end)
+
+	test("eventWindow: first duration s of every period", function()
+		local a, u, n = Formulas.eventWindow(1200, 600, 120)
+		assert(a and u == 1320 and n == 1800, "starts on the boundary")
+		a, u, n = Formulas.eventWindow(1319, 600, 120)
+		assert(a and u == 1320 and n == 1800)
+		a, u, n = Formulas.eventWindow(1320, 600, 120)
+		assert(not a and u == 1320 and n == 1800, "ends after duration")
+	end)
 end

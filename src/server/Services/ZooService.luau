@@ -110,6 +110,7 @@ local function refreshVisuals(player: Player, data: any)
 
 	refreshTank(plot, data)
 
+	local best: any, bestIncome = nil, 0
 	for i, uid in data.pens do
 		local a = data.animals[uid]
 		if a == nil then
@@ -123,9 +124,9 @@ local function refreshVisuals(player: Player, data: any)
 		local height = model:GetExtentsSize().Y
 
 		local gui = Instance.new("BillboardGui")
-		gui.Size = UDim2.fromScale(7, 2.4)
-		gui.StudsOffsetWorldSpace = Vector3.new(0, height + 1.4, 0)
-		gui.MaxDistance = 45
+		gui.Size = UDim2.fromScale(8, 3.2)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, height + 1.8, 0)
+		gui.MaxDistance = 120 -- readable from the plot road
 		gui.Adornee = model.PrimaryPart
 		gui.Parent = model
 		local rarity = AnimalStats.rarity[a.rarity]
@@ -139,24 +140,48 @@ local function refreshVisuals(player: Player, data: any)
 		if a.size ~= "Normal" then
 			table.insert(tags, a.size)
 		end
-		label(gui, AnimalStats.name(a), Color3.new(1, 1, 1), UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.4))
+		local rarityColor = Color3.fromHex(rarity.color)
+		label(gui, AnimalStats.name(a), rarityColor, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.3))
+		label(gui, table.concat(tags, " • "), rarityColor, UDim2.fromScale(0, 0.3), UDim2.fromScale(1, 0.22))
+		-- $/s is the line players compare across plots: biggest line
+		local income = AnimalStats.income(a)
 		label(
 			gui,
-			table.concat(tags, " • "),
-			Color3.fromHex(rarity.color),
-			UDim2.fromScale(0, 0.4),
-			UDim2.fromScale(1, 0.3)
-		)
-		label(
-			gui,
-			`+{NumberFormat.short(AnimalStats.income(a))}/s`,
+			`+{NumberFormat.short(income)}/s`,
 			Color3.fromHex("#7CFF4F"),
-			UDim2.fromScale(0, 0.7),
-			UDim2.fromScale(1, 0.3)
+			UDim2.fromScale(0, 0.52),
+			UDim2.fromScale(1, 0.48)
 		)
 
 		model.Parent = plot.animals
+		if best == nil or income > bestIncome then
+			best, bestIncome = a, income
+		end
 	end
+
+	-- hero stand: a still copy of the top earner on the glowing pedestal at the tank front
+	plot.heroModel:ClearAllChildren()
+	if best == nil then
+		plot.heroName.Text = "Place a fish!"
+		plot.heroName.TextColor3 = Color3.new(1, 1, 1)
+		plot.heroRate.Text = ""
+		plot.heroTop.Color = Color3.fromHex("#B0B4C8")
+		return
+	end
+	local color = Color3.fromHex(AnimalStats.rarity[best.rarity].color)
+	plot.heroTop.Color = color
+	plot.heroName.Text = AnimalStats.name(best)
+	plot.heroName.TextColor3 = color
+	plot.heroRate.Text = `+{NumberFormat.short(bestIncome)}/s`
+	local hero = AnimalBuilder.build(best.species, 1, best.mutation)
+	AnimalBuilder.applyShine(hero, best.shine)
+	hero:ScaleTo(hero:GetScale() * 5.5 / math.max(hero:GetExtentsSize().Magnitude, 0.1)) -- every hero fits the pedestal
+	-- side-on 3/4 view toward the road (heads point -Z), bottom resting on the pedestal top
+	local top = plot.heroAnchor.Position - Vector3.new(0, 0.1, 0)
+	hero:PivotTo(CFrame.new(top) * CFrame.Angles(0, math.rad(-60), 0))
+	local box, size = hero:GetBoundingBox()
+	hero:PivotTo(hero:GetPivot() + top - (box.Position - Vector3.new(0, size.Y / 2, 0)))
+	hero.Parent = plot.heroModel
 end
 
 -- Credit income earned since lastCollect at the current rate. Call before spending or changing the rate.

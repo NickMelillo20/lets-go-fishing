@@ -145,4 +145,11 @@ function Formulas.seededPick<T>(pool: { T }, count: number?, seed: number): { T 
 	return out
 end
 
+-- Timed server event (Lucky Waters): a window of `duration` s at the start of every `period` s of
+-- os.time, so every server agrees without messaging. Returns active, window end, next window start.
+function Formulas.eventWindow(now: number, period: number, duration: number): (boolean, number, number)
+	local start = now // period * period
+	return now < start + duration, start + duration, start + period
+end
+
 return Formulas

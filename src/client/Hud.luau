@@ -31,7 +31,7 @@ local screen = Ui.screen("Hud", 1)
 local topRight = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -10, 0, 6),
-	Size = UDim2.fromOffset(264 + 8 + 76, 84 + 6 + 42),
+	Size = UDim2.fromOffset(264 + 8 + 76, 84 + 6 + 42 + 6 + 40),
 	BackgroundTransparency = 1,
 	Parent = screen,
 })
@@ -94,6 +94,25 @@ local reachLabel = Ui.label("", {
 	TextXAlignment = Enum.TextXAlignment.Left,
 	Parent = reachChip,
 })
+
+-- Lucky Waters chip under the reach chip: glowing green countdown while the server event runs,
+-- dim "in m:ss" otherwise. Times come from workspace attributes LuckyUntil / LuckyNext.
+local luckyChip = Ui.make("Frame", {
+	Position = UDim2.fromOffset(24, 84 + 6 + 42 + 6),
+	Size = UDim2.fromOffset(240, 40),
+	BackgroundColor3 = Ui.colors.panel,
+	Visible = false,
+	Parent = topRight,
+}, { Ui.corner(20), Ui.shine() })
+local luckyStroke = Ui.stroke(Ui.colors.ink, 3)
+luckyStroke.Parent = luckyChip
+local luckyScale = Ui.make("UIScale", { Parent = luckyChip })
+local luckyLabel = Ui.label("", {
+	Position = UDim2.fromOffset(10, 4),
+	Size = UDim2.new(1, -20, 1, -8),
+	Parent = luckyChip,
+})
+local luckyActive = false
 
 -- top center: the current goal in big outlined text
 local objectiveLabel = Ui.label("", {
@@ -173,6 +192,8 @@ RunService.RenderStepped:Connect(function()
 	if not Ui.calm() then
 		shopSpin.Rotation = (os.clock() * 60) % 360
 	end
+	-- gentle 2 s pulse on the Lucky chip while the event is live
+	luckyScale.Scale = if luckyActive and not Ui.calm() then 1 + 0.04 * math.sin(os.clock() * math.pi) else 1
 end)
 
 -- red dot per tile, only while that menu has something to claim. Pops in, then sits still.
@@ -203,7 +224,7 @@ local questBadge = badge(questTile) -- login streak day, daily/weekly quests
 -- under the pill: active boost timers
 local boostList = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -16, 0, 146),
+	Position = UDim2.new(1, -16, 0, 192),
 	Size = UDim2.fromOffset(240, 90),
 	BackgroundTransparency = 1,
 	Parent = screen,
@@ -231,7 +252,7 @@ Ui.onInput(function(input)
 	objectiveLabel.Position = if touch then UDim2.new(0.45, 0, 0, 10) else UDim2.new(0.5, 0, 0, 10)
 	objectiveLabel.Size = if touch then UDim2.new(0.36, 0, 0, 40) else UDim2.new(0.46, 0, 0, 46)
 	tracker.Position = if touch then UDim2.new(0.45, 0, 0, 52) else UDim2.new(0.5, 0, 0, 60)
-	boostList.Position = UDim2.new(1, -10, 0, 6 + 138 * Ui.scaleFactor())
+	boostList.Position = UDim2.new(1, -10, 0, 6 + 184 * Ui.scaleFactor())
 end)
 
 local function clock(seconds: number): string
@@ -385,6 +406,17 @@ task.spawn(function()
 				else `{NumberFormat.short(d.reach)}m reach`
 			reachLabel.TextColor3 = if training then Ui.colors.money else Ui.colors.text
 		end
+		local serverNow = workspace:GetServerTimeNow()
+		local untilT, nextT = workspace:GetAttribute("LuckyUntil") or 0, workspace:GetAttribute("LuckyNext") or 0
+		luckyActive = untilT > serverNow
+		luckyChip.Visible = luckyActive or nextT > serverNow
+		luckyLabel.Text = if luckyActive
+			then `🍀 x2 LUCK {clock(math.ceil(untilT - serverNow))}`
+			else `🍀 Lucky Waters in {clock(math.max(0, math.ceil(nextT - serverNow)))}`
+		luckyChip.BackgroundColor3 = if luckyActive then Ui.colors.good else Ui.colors.panel
+		luckyChip.BackgroundTransparency = if luckyActive then 0 else 0.35
+		luckyStroke.Color = if luckyActive then Color3.fromHex("#B8FFC8") else Ui.colors.ink
+		luckyLabel.TextColor3 = if luckyActive then Ui.colors.text else Ui.colors.muted
 		task.wait(0.1)
 	end
 end)

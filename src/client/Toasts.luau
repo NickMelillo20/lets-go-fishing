@@ -12,6 +12,7 @@ local KIND_COLORS = {
 	bad = Color3.fromHex("#FF7A7A"),
 	announce = Color3.fromHex("#FFC83D"),
 	milestone = Color3.fromHex("#FFD23D"),
+	event = Color3.fromHex("#5CFF7A"), -- Lucky Waters start
 }
 
 local screen = Ui.screen("Toasts", 20)
@@ -66,9 +67,10 @@ function Toasts.show(kind: string, text: string, color: string?)
 		shown[i]:Destroy()
 	end
 	order += 1
-	local big = kind == "announce" or kind == "milestone"
+	local huge = kind == "milestone" or kind == "event"
+	local big = huge or kind == "announce"
 	local l = Ui.label(text, {
-		Size = UDim2.new(1, 0, 0, if kind == "milestone" then 44 elseif big then 34 else 26),
+		Size = UDim2.new(1, 0, 0, if huge then 44 elseif big then 34 else 26),
 		TextColor3 = if color then Color3.fromHex(color) else (KIND_COLORS[kind] or KIND_COLORS.info),
 		LayoutOrder = order,
 		Parent = holder,
@@ -79,8 +81,10 @@ function Toasts.show(kind: string, text: string, color: string?)
 		:Play()
 	if kind == "milestone" then
 		Sfx.play("boom", 1.4)
+	elseif kind == "event" then
+		Sfx.play("tick", 1.6)
 	end
-	task.delay(if kind == "milestone" then 6 elseif big then 5 else 3, function()
+	task.delay(if huge then 6 elseif big then 5 else 3, function()
 		if l.Parent == nil then
 			return
 		end

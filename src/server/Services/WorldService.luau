@@ -38,6 +38,12 @@ export type Plot = {
 	base: BasePart,
 	expandLabel: TextLabel, -- set per owner by ZooService
 	expandPrompt: ProximityPrompt, -- handled by EconomyService
+	-- hero stand: the owner's top earner (ZooService)
+	heroTop: BasePart,
+	heroAnchor: BasePart,
+	heroName: TextLabel,
+	heroRate: TextLabel,
+	heroModel: Folder,
 	owner: Player?,
 }
 
@@ -361,11 +367,17 @@ local function buildMap()
 	Lighting.ClockTime = 13
 	Lighting.GeographicLatitude = 20
 	Lighting.Brightness = 3
-	Lighting.Ambient = Color3.fromRGB(70, 70, 80)
-	Lighting.OutdoorAmbient = Color3.fromRGB(170, 170, 180)
+	-- cartoon preset: dark sides stay light grey-blue, soft shadows, mobile keeps view distance
+	Lighting.Ambient = Color3.fromRGB(140, 145, 160)
+	Lighting.OutdoorAmbient = Color3.fromRGB(160, 165, 180)
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 0.5
-	Lighting.ShadowSoftness = 0.25
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.4
+	pcall(function() -- newer Lighting properties; not settable on every engine build
+		(Lighting :: any).LightingStyle = (Enum :: any).LightingStyle.Soft;
+		(Lighting :: any).PrioritizeLightingQuality = false
+	end)
 	local function effect(className: string, props: { [string]: any })
 		local e = Instance.new(className)
 		for k, v in props do
@@ -374,8 +386,7 @@ local function buildMap()
 		e.Parent = Lighting
 	end
 	effect("ColorCorrectionEffect", { Saturation = 0.3, Contrast = 0.08, Brightness = 0.03 })
-	effect("BloomEffect", { Intensity = 0.5, Size = 24, Threshold = 1.6 })
-	effect("SunRaysEffect", { Intensity = 0.04, Spread = 0.6 })
+	effect("BloomEffect", { Intensity = 0.4, Size = 24, Threshold = 0.95 }) -- only Neon glows
 	effect("Atmosphere", {
 		Density = 0.22,
 		Offset = 0.1,
@@ -730,6 +741,65 @@ local function buildPlots()
 		expandPrompt.RequiresLineOfSight = false
 		expandPrompt.Parent = stand
 
+		-- Hero stand (mirror of the Expand stand): the owner's top earner on a glowing pedestal, with a
+		-- big rarity-colored tag readable from the road. ZooService fills it per owner.
+		local heroPos = Vector3.new(x - 10, 0, frontZ - 9)
+		part({
+			Name = "HeroBase",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(2, 5.5, 5.5),
+			CFrame = CFrame.new(heroPos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromHex("#F4F1FF"),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = model,
+		})
+		local heroTop = part({
+			Name = "HeroTop",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.4, 4.6, 4.6),
+			CFrame = CFrame.new(heroPos + Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromHex("#B0B4C8"),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = model,
+		})
+		-- the top is rotated, so the tag hangs off an invisible unrotated anchor
+		local heroAnchor = part({
+			Name = "HeroAnchor",
+			Size = Vector3.new(1, 1, 1),
+			Transparency = 1,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			Position = heroPos + Vector3.new(0, 2.4, 0),
+			Parent = model,
+		})
+		local heroGui = Instance.new("BillboardGui")
+		heroGui.Size = UDim2.fromScale(11, 4)
+		heroGui.StudsOffsetWorldSpace = Vector3.new(0, 7.5, 0)
+		heroGui.MaxDistance = 200
+		heroGui.Adornee = heroAnchor
+		heroGui.Parent = heroAnchor
+		local function heroLine(y: number, h: number): TextLabel
+			local l = billboard(heroAnchor, "", 0, UDim2.fromScale(1, 1))
+			local tmp = l.Parent :: Instance
+			l.Parent = heroGui
+			tmp:Destroy()
+			l.Position = UDim2.fromScale(0, y)
+			l.Size = UDim2.fromScale(1, h)
+			return l
+		end
+		local heroTitle = heroLine(0, 0.22)
+		heroTitle.Text = "👑 TOP EARNER"
+		heroTitle.TextColor3 = Color3.fromHex("#FFD23D")
+		local heroName = heroLine(0.22, 0.4)
+		local heroRate = heroLine(0.62, 0.38)
+		heroRate.TextColor3 = Color3.fromHex("#7CFF4F")
+		local heroModel = Instance.new("Folder")
+		heroModel.Name = "Hero"
+		heroModel.Parent = model
+
 		local pads = {}
 		for row = 1, PAD_ROWS do
 			for col = 1, PAD_COLUMNS do
@@ -773,6 +843,11 @@ local function buildPlots()
 			base = base,
 			expandLabel = expandLabel,
 			expandPrompt = expandPrompt,
+			heroTop = heroTop,
+			heroAnchor = heroAnchor,
+			heroName = heroName,
+			heroRate = heroRate,
+			heroModel = heroModel,
 			owner = nil,
 		})
 	end
@@ -833,6 +908,10 @@ local function release(player: Player)
 	plot.signIncome.Text = ""
 	plot.signAvatar.Visible = false
 	plot.expandLabel.Text = "🐟 EXPAND TANK"
+	plot.heroName.Text = ""
+	plot.heroRate.Text = ""
+	plot.heroTop.Color = Color3.fromHex("#B0B4C8")
+	plot.heroModel:ClearAllChildren()
 	plot.animals:ClearAllChildren()
 	plot.decor:ClearAllChildren()
 	plot.plants:ClearAllChildren()

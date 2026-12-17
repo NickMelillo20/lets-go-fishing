@@ -15,6 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
 local Analytics = require(script.Parent.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local HatchService = require(script.Parent.HatchService)
@@ -50,6 +51,30 @@ local dives: { [Player]: Dive } = {}
 
 local meterStart: { [Player]: number } = {}
 local busyUntil: { [Player]: number } = {}
+
+local LUCKY = Economy.events.lucky
+
+-- Lucky Waters: x LUCKY.luck cast luck during the event window (same on every server).
+local function eventLuck(now: number): number
+	local active = Formulas.eventWindow(now, LUCKY.period, LUCKY.duration)
+	return if active then LUCKY.luck else 1
+end
+
+-- 1 s tick: publish the window for client countdowns and announce each start.
+local wasLucky = false
+local function eventTick()
+	local active, untilT, nextT = Formulas.eventWindow(os.time(), LUCKY.period, LUCKY.duration)
+	workspace:SetAttribute("LuckyUntil", if active then untilT else 0)
+	workspace:SetAttribute("LuckyNext", nextT)
+	if active and not wasLucky then
+		local secs = LUCKY.duration
+		Net.fireAll("Notify", {
+			kind = "event",
+			text = `🍀 LUCKY WATERS! x{LUCKY.luck} luck for {secs // 60}:{string.format("%02d", secs % 60)}`,
+		})
+	end
+	wasLucky = active
+end
 
 local function notify(player: Player, kind: string, text: string)
 	Net.fire(player, "Notify", { kind = kind, text = text })
@@ -101,6 +126,7 @@ local function onCast(player: Player, elapsed: number)
 		* passLuck
 		* AnimalStats.collectionLuck(data)
 		* AnimalStats.plantLuck(data)
+		* eventLuck(now)
 	local diveSeconds = Economy.fishing.dive.aimSeconds + AnimalStats.sinkSeconds(data, depth)
 
 	-- every swimmer is a real roll at this cast's luck: the one you hook is the one you keep
@@ -230,6 +256,7 @@ function FishingService.start()
 		while true do
 			task.wait(1)
 			trainTick()
+			eventTick()
 		end
 	end)
 
