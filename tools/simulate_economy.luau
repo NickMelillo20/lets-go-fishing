@@ -4,7 +4,7 @@
 --
 -- Player model (assumptions, tune here, documented in docs/ECONOMY.md):
 --   * always active; in each 2-minute cycle fishes first, then trains the last TRAIN_SHARE of it (only while a zone is
---     still out of reach), fishes the rest; each cast = CAST_OVERHEAD s (prompt + meter) + hook sink + reel up
+--     still out of reach), fishes the rest; each cast = CAST_OVERHEAD s (meter, reveal, carry + place, walk back) + hook sink + reel up
 --   * gains rod.train x Economy.training.perSecond each second while in the training circle
 --   * cast strength rolled like the server: 1 - u^2 (mostly near full)
 --   * hatches every egg right away; best animals fill the pens
@@ -30,7 +30,7 @@ local Formulas = require("../src/shared/Util/Formulas")
 local Genetics = require("../src/shared/Util/Genetics")
 local NumberFormat = require("../src/shared/Util/NumberFormat")
 
-local CAST_OVERHEAD = 2
+local CAST_OVERHEAD = 12 + Economy.fishing.dive.aimSeconds * Economy.fishing.dive.pace -- meter 2, reveal 3, carry + place 4, walk back 3, plus the on-screen aim window
 local REEL_UP = 0.6 -- matches FishingService
 local TRAIN_SHARE = 0.4
 local BACKFILL_EVERY = 4
@@ -122,6 +122,9 @@ local function upgradeCost(name)
 	end
 	if name == "rod" then
 		return Economy.rods[s.levels.rod + 2].price
+	end
+	if name == "pens" then
+		return Formulas.slotCost(s.levels.pens, u)
 	end
 	return Formulas.niceRound(Formulas.expCost(u.base, u.growth, s.levels[name]))
 end
@@ -259,8 +262,12 @@ local firstSeen = {} -- egg id -> seconds when first caught
 for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 	s.t = t
 	local inc = incomePerSecond()
+	local before = s.earned
 	s.coins += inc
 	s.earned += inc
+	if before < 1e6 and s.earned >= 1e6 then
+		print(string.format("%5.1fm  earned 1M total", t / 60))
+	end
 	local nextZone = Eggs[eggIndexAt(s.reach) + 1]
 	local training = nextZone ~= nil and (t % 120) >= 120 * (1 - TRAIN_SHARE)
 	if training then

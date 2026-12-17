@@ -1,10 +1,15 @@
 --!strict
 -- Settings: ambience and effects volume, reduced motion, screen shake, fast reveal. Saved on the server.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
+local ShopPanel = require(script.Parent.ShopPanel)
+
+local fastReveal = Progress.shopItem.fastReveal
 
 local setSetting = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SetSetting") :: RemoteEvent
 
@@ -66,7 +71,15 @@ local function render()
 	volume("music", "🌊 Ambience")
 	toggle("screenShake", "📳 Screen shake")
 	toggle("reducedMotion", "🧘 Reduced motion")
-	toggle("skipHatch", "⏩ Fast reveal")
+	if Players.LocalPlayer:GetAttribute("FastReveal") then
+		toggle("skipHatch", "⏩ Fast reveal")
+	else
+		-- locked: a player click opens the Shop (passes are its first section); never prompts by itself
+		order += 1
+		Ui.button(`🔒 ⏩ Fast reveal: Unlock (R$ {fastReveal.robux})`, Ui.colors.panelLight, function()
+			ShopPanel.open()
+		end, { Size = UDim2.new(1, -10, 0, 56), LayoutOrder = order, Parent = list })
+	end
 end
 
 local SettingsPanel = {}
@@ -80,5 +93,6 @@ function SettingsPanel.open()
 end
 
 State.Changed:Connect(render)
+Players.LocalPlayer:GetAttributeChangedSignal("FastReveal"):Connect(render)
 
 return SettingsPanel

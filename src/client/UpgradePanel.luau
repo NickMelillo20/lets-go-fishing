@@ -4,7 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
-local RodPanel = require(script.Parent.RodPanel)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
@@ -19,11 +18,11 @@ local screen = Ui.screen("UpgradePanel", 5)
 local openContent: Frame? = nil
 
 local lastSig = ""
-local rodsButton: TextButton? = nil
+local rodsButton: TextLabel? = nil
 
--- rod name plus current reach (reach grows every second at the pond, so this updates in place)
+-- current reach (grows every second at the pond, so this updates in place); rods are sold at the Rod Shop stand
 local function rodsText(data: any): string
-	return `🎣 Rods: {AnimalStats.rod(data).name}  •  🎯 {NumberFormat.short(AnimalStats.maxDepth(data))}m reach  >`
+	return `🎯 {NumberFormat.short(AnimalStats.maxDepth(data))}m reach  •  rods: see the 🎣 Rod Shop stand`
 end
 
 local function render(force: boolean?)
@@ -44,8 +43,7 @@ local function render(force: boolean?)
 	lastSig = sig
 	content:ClearAllChildren()
 	local list = Ui.list(content, 8)
-	-- rods have their own shop; this stall links to it
-	rodsButton = Ui.button(rodsText(data), Ui.colors.orange, RodPanel.open, {
+	rodsButton = Ui.label(rodsText(data), {
 		Size = UDim2.new(1, -10, 0, 52),
 		LayoutOrder = 0,
 		Parent = list,

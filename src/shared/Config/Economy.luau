@@ -6,42 +6,51 @@ return {
 	startingPens = 3, -- aquarium slots before any capacity upgrade
 
 	-- Species.baseIncome = rarity[r] x region[i] coins/s, whole numbers (tests/config.spec.luau checks every
-	-- species). Variant x Shines.incomeMult (1 / 3 / 10). A region's Secret is out-earned by an Epic 3
-	-- regions deeper and a Common 4 regions deeper.
+	-- species). Each region's 2nd Common (in Species order) earns commonSecond instead of rarity.Common.
+	-- Region 1: 1, 3, 7, 12, 20, 30, 50, Secret 100; variant x Shines.incomeMult (1 / 3 / 10), so a
+	-- Prismatic Mythic earns 500/s. A region's Secret is out-earned by an Epic 3 regions deeper and a
+	-- Common 4 regions deeper.
 	income = {
-		rarity = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Secret = 20 },
-		region = { 1, 2, 6, 25, 120, 600, 3000, 15000 },
+		rarity = { Common = 1, Uncommon = 7, Rare = 12, Epic = 20, Legendary = 30, Mythic = 50, Secret = 100 },
+		commonSecond = 3,
+		region = { 1, 3, 10, 35, 120, 400, 1400, 5000 },
 	},
 
-	-- cost(n) = Formulas.niceRound(base * growth^n), n = current level. Cheap early, steep from region 3.
+	-- cost(n) = Formulas.niceRound(base * growth^n), n = current level (pens: Formulas.slotCost). Cheap early,
+	-- steep from region 3.
 	upgrades = {
-		rod = { maxLevel = 13 }, -- level = index into `rods` - 1; prices live in `rods`
-		reel = { base = 25, growth = 2.8, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
-		-- Aquarium capacity (station in front of each tank): +1 slot per level
-		pens = { base = 300, growth = 2, maxLevel = 25 },
-		income = { base = 50, growth = 2.1, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
+		rod = { maxLevel = 16 }, -- level = index into `rods` - 1; prices live in `rods`
+		reel = { base = 25, growth = 2.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
+		-- Aquarium capacity (station in front of each tank): +1 slot per level. Formulas.slotCost: x earlyGrowth
+		-- for the first `early` steps, then each step grows by `ramp` up to maxGrowth (300, 420 ... 40K at slot 10)
+		pens = { base = 300, early = 3, earlyGrowth = 1.4, ramp = 0.15, maxGrowth = 4, maxLevel = 25 },
+		income = { base = 1500, growth = 3.5, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
 		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
-		water = { base = 2000, growth = 15, maxLevel = 7 },
-		plants = { base = 5000, growth = 15, maxLevel = 6 },
+		water = { base = 15000, growth = 12, maxLevel = 7 },
+		plants = { base = 10000, growth = 15, maxLevel = 6 },
 	},
 
 	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per second of pond training
-	-- (x training.perSecond). 8 rods cost under 300K (the first hour); then each costs ~10-60x the last.
+	-- (x training.perSecond). 8 rods under 300K (hour 1), then 1M, 2M, 5M, 10M, 25M ... 1B.
+	-- Saves store the rod level (index - 1), so a save past Pearl maps to the rod now at that index.
 	rods = {
 		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
 		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 1.5 },
-		{ id = "Driftwood", name = "Driftwood Rod", price = 600, luck = 1.2, train = 2 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 500, luck = 1.2, train = 2 },
 		{ id = "Fiberglass", name = "Fiberglass Rod", price = 2500, luck = 1.3, train = 3 },
 		{ id = "Seaglass", name = "Seaglass Rod", price = 10000, luck = 1.45, train = 4 },
 		{ id = "Carbon", name = "Carbon Rod", price = 35000, luck = 1.6, train = 5.5 },
-		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.8, train = 7 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 2, train = 9 },
-		{ id = "Pearl", name = "Pearl Rod", price = 2000000, luck = 2.3, train = 14 },
-		{ id = "Storm", name = "Storm Rod", price = 50000000, luck = 2.7, train = 30 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 4000000000, luck = 3.2, train = 70 },
-		{ id = "Kraken", name = "Kraken Rod", price = 200000000000, luck = 4, train = 160 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 10000000000000, luck = 5, train = 400 },
-		{ id = "Trident", name = "Trident Rod", price = 200000000000000, luck = 6, train = 1000 },
+		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.75, train = 7 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 1.95, train = 9 },
+		{ id = "Pearl", name = "Pearl Rod", price = 1000000, luck = 2.15, train = 13 },
+		{ id = "Riptide", name = "Riptide Rod", price = 2000000, luck = 2.35, train = 19 },
+		{ id = "Storm", name = "Storm Rod", price = 5000000, luck = 2.6, train = 28 },
+		{ id = "Nautilus", name = "Nautilus Rod", price = 10000000, luck = 2.85, train = 40 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 25000000, luck = 3.15, train = 60 },
+		{ id = "Kraken", name = "Kraken Rod", price = 50000000, luck = 3.5, train = 90 },
+		{ id = "Maelstrom", name = "Maelstrom Rod", price = 100000000, luck = 3.9, train = 135 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 500000000, luck = 4.4, train = 200 },
+		{ id = "Trident", name = "Trident Rod", price = 1000000000, luck = 5, train = 300 },
 	},
 
 	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second

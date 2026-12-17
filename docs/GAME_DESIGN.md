@@ -35,7 +35,8 @@ User asked to model the loop on the "range" collector genre (e.g. Snipe For Anim
 New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.luau`. Animals are built from Roblox primitives by `Visual/AnimalBuilder` (a `look` per species).
 
 ## Collection
-- Every animal has 3 variants: Normal, Shiny (1 in 100, x3 income), Prismatic (1 in 1000, x10 income). Chances are multiplied by the cast grade.
+- Income per region climbs by rarity: Coral Cove Common 1 and 3, Uncommon 7, Rare 12, Epic 20, Legendary 30, Mythic 50, Secret 100 coins/s; deeper regions multiply it (x3, x10, x35 ... x5000).
+- Every animal has 3 variants: Normal, Shiny (1 in 100, x3 income), Prismatic (1 in 1000, x10 income; a Coral Cove Prismatic Mythic earns 500/s). Chances are multiplied by the cast grade.
 - Index = every species x variant (192 entries). New entries give no luck by themselves; every 5 of them is a milestone.
 - Milestones: one every 5 unique discoveries, forever. Each gives +1% permanent luck, claimed by hand in the Rewards panel; some also give coins, a title, a decoration or a hook skin.
 - Achievements are lifetime goals (catches, shinies, secrets, income, upgrades, every animal in a region, all 64). Rewards: coins, luck, titles, decorations.
@@ -49,11 +50,11 @@ New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.lua
 | 0:00 | Spawn at hub; objective: go to the dock |
 | 0:15 | First cast and dive |
 | 0:30 | Catch (Uncommon+), carry it home, place it, coins tick |
-| 0:15 | First buy (reel 25, Bamboo Rod 100); a buy every ~30 s for 15 min |
+| 0:25 | First buy (reel 25, then Bamboo Rod 100); a buy every 0.3-3 min for the first 45 min |
 | ~16 min | Kelpwood Forest (1K m) |
-| ~1 h | about 1M coins earned, 7 rods; Sapphire Reef at ~1.25 h |
-| ~7 h | Twilight Waters |
-| ~170 h | The Forgotten Deep (sim, see ECONOMY.md) |
+| ~1 h | Pearl Rod (1M), the 9th rod; 13 slots; Sapphire Reef at ~1.2 h |
+| ~6.3 h | Twilight Waters |
+| ~120 h | The Forgotten Deep (sim, see ECONOMY.md) |
 
 ## Out of scope
 Trading, rebirth, traits, weather, bosses.

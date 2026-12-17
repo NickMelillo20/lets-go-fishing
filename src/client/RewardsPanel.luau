@@ -11,7 +11,6 @@ local Quests = require(ReplicatedStorage.Shared.Config.Quests)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
-local QuestPanel = require(script.Parent.QuestPanel)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local claimMilestone = remotes:WaitForChild("ClaimMilestone") :: RemoteEvent
@@ -136,7 +135,6 @@ local function render(force: boolean?)
 		tostring(AnimalStats.discoveries(data)),
 		tostring(data.equipped.title),
 		tostring(data.equipped.hook),
-		tostring(Progress.anyClaimable(data, os.time())),
 	}
 	for k in data.milestones do
 		table.insert(parts, k)
@@ -160,13 +158,6 @@ local function render(force: boolean?)
 		return order
 	end
 
-	-- quests live behind this button (the menu keeps 4 tiles); "!" while one is claimable
-	Ui.button(
-		`📜 Daily & weekly quests{if Progress.anyClaimable(data, os.time()) then "  ❗" else ""}  >`,
-		Ui.colors.orange,
-		QuestPanel.open,
-		{ Size = UDim2.new(1, -10, 0, 52), LayoutOrder = nextOrder(), Parent = list }
-	)
 	Ui.label(
 		`🍀 Luck: +{string.format("%.2f", (AnimalStats.collectionLuck(data) - 1) * 100)}% collection  •  +{string.format(
 			"%g",

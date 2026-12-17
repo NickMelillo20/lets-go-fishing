@@ -18,6 +18,8 @@ export type Item = {
 	tag: string?, -- ribbon text ("BEST VALUE")
 	luckMult: number?, -- game passes: permanent luck multiplier (owning several multiplies)
 	gamePassId: number?,
+	attribute: string?, -- game passes: player attribute set to true while owned (perk passes)
+	desc: string?, -- card text when the item has no luckMult or grants
 }
 
 local HOUR = 3600
@@ -46,6 +48,18 @@ local Shop: { coin: { Item }, robux: { Item }, passes: { Item } } = {
 			robux = 449,
 			gamePassId = 0,
 			tag = "BEST LUCK",
+		},
+		{
+			id = "fastReveal",
+			name = "Fast Reveal",
+			icon = "⏩",
+			color = "#B36BFF",
+			grants = {},
+			attribute = "FastReveal",
+			desc = "Skip the catch reveal",
+			robux = 99,
+			gamePassId = 0,
+			tag = "FOREVER",
 		},
 	},
 	coin = {

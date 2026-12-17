@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Economy v2.5, spread income and steeper late prices (2026-12-16):
+  - Income: Coral Cove Common 1 (2nd Common 3, `income.commonSecond`), Uncommon 7, Rare 12, Epic 20, Legendary 30, Mythic 50, Secret 100; Prismatic Mythic 500/s. Region multipliers 1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000.
+  - 17 rods (new: Riptide, Nautilus, Maelstrom): 0, 100, 500, 2.5K, 10K, 35K, 100K, 250K, 1M, 2M, 5M, 10M, 25M, 50M, 100M, 500M, 1B; luck 1 to 5, train 1 to 300; rod maxLevel 16. Old saves keep their rod level index, so a save past Pearl lands on the rod now at that index.
+  - Slots: `Formulas.slotCost`, 300 then x1.4 for 3 steps, then the step grows +0.15 per slot up to x4 (300, 420, 590, 820, 1.3K, 2.2K, 4K, 8K, 17K, 40K, 97K, 250K, 700K, 2M).
+  - Reel 25 x 2.6^n; income 1.5K x 3.5^n; water 15K x 12^n; plants 10K x 15^n. Region depths 0 / 1K / 11K / 60K / 550K / 3M / 15M / 50M m.
+  - Sim: one catch now takes 20 s plus sink (was 2 s). Region 2 at 14-17 min, 1M earned at 38-40 min, Pearl (1M) at 64 min, region 3 at 1.2 h, 5 at 6.2-6.4 h, 8 at 122-125 h.
 - Economy v2.4, whole-number income (2026-12-16):
   - Income formula: `Species.baseIncome = Economy.income.rarity[r] x Economy.income.region[i]`. Rarity: Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Mythic 6, Secret 20. Region: 1 / 2 / 6 / 25 / 120 / 600 / 3000 / 15000. A test checks every species.
   - Animal income rounds to a whole number, at least 1 (`Formulas.animalIncome`), then x variant (Normal 1, Shiny 3, Prismatic 10).

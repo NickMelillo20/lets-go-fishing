@@ -9,6 +9,19 @@ function Formulas.expCost(base: number, growth: number, level: number): number
 	return Formulas.niceRound(base * growth ^ level) -- nice price: 2 sig. figures, last digit 0 or 5
 end
 
+-- Price of tank slot level+1 (level 0 = first extra slot = base). Step growth g(n) = earlyGrowth for
+-- n <= early, then min(maxGrowth, earlyGrowth + ramp * (n - early)): cheap first slots, then steep.
+function Formulas.slotCost(
+	level: number,
+	p: { base: number, early: number, earlyGrowth: number, ramp: number, maxGrowth: number }
+): number
+	local cost = p.base
+	for n = 1, level do
+		cost *= if n <= p.early then p.earlyGrowth else math.min(p.maxGrowth, p.earlyGrowth + p.ramp * (n - p.early))
+	end
+	return Formulas.niceRound(cost)
+end
+
 -- Coins/s of one animal before player-wide multipliers.
 -- partBases = speciesBase of the biome each of the 3 parts comes from.
 function Formulas.animalIncome(

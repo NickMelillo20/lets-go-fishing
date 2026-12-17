@@ -283,6 +283,9 @@ function AnimalStats.upgradeCost(id: string, level: number): number?
 	if id == "rod" then
 		return Economy.rods[level + 2].price
 	end
+	if id == "pens" then
+		return Formulas.slotCost(level, u)
+	end
 	return Formulas.expCost(u.base, u.growth, level)
 end
 

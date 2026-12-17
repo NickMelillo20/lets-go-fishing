@@ -19,6 +19,7 @@ local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local ShopPanel = require(script.Parent.ShopPanel)
 local UpgradePanel = require(script.Parent.UpgradePanel)
+local RodPanel = require(script.Parent.RodPanel)
 local AquariumPanel = require(script.Parent.AquariumPanel)
 local Objective = require(script.Parent.Objective)
 
@@ -27,6 +28,8 @@ ProximityPromptService.PromptTriggered:Connect(function(prompt)
 		ShopPanel.open()
 	elseif prompt.Name == "Upgrades" then
 		UpgradePanel.open()
+	elseif prompt.Name == "RodShop" then
+		RodPanel.open()
 	elseif prompt.Name == "ExpandTank" then
 		-- only your own plot's stand opens your aquarium panel
 		local plots = Workspace:FindFirstChild("Plots")

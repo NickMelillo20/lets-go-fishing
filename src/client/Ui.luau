@@ -212,6 +212,9 @@ local function pop(b: GuiButton, onClick: () -> ())
 	end)
 end
 
+-- Press feel (hover, squash, click) for a custom-built button. Once per button: it adds the UIScale.
+Ui.pressable = pop
+
 -- Failed action (can't afford): the button flashes red, wiggles and thuds low. No text.
 function Ui.deny(b: GuiObject)
 	Sfx.play("pop", 0.55)

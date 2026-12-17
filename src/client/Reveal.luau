@@ -3,6 +3,7 @@
 -- one hatch = big card with a spinning 3D preview; a batch = grid of small cards.
 -- Shows exactly the server result with its real odds ("1 in X"); no fake near-misses. Reduced motion: no shake, flash or confetti.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -259,7 +260,10 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 		Parent = stage,
 	})
 	local statusScale = Ui.make("UIScale", { Parent = status })
-	local skipped = State.data ~= nil and State.data.settings.skipHatch == true -- Settings: fast reveal
+	-- Settings: fast reveal, only with the Fast Reveal game pass
+	local skipped = State.data ~= nil
+		and State.data.settings.skipHatch == true
+		and Players.LocalPlayer:GetAttribute("FastReveal") == true
 	local skip = Ui.button(Ui.prompt("Skip", "Skip", "Tap to skip"), Ui.colors.panelLight, function()
 		skipped = true
 	end, {

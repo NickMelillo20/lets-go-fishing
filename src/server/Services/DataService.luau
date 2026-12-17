@@ -189,6 +189,9 @@ function DataService.start()
 			if key == "region" and value ~= "" and AnimalStats.regionRange(data, value) == nil then
 				return -- unknown or not yet unlocked
 			end
+			if key == "skipHatch" and player:GetAttribute("FastReveal") ~= true then
+				value = false -- Fast Reveal game pass (ShopService sets the attribute)
+			end
 			data.settings[key] = value
 			DataService.markDirty(player)
 		end

@@ -10,7 +10,7 @@ Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old spl
 5. You teleport home carrying the animal and place it in your tank yourself.
 6. Animals in the tank earn coins.
 
-**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, `niceRound(300 * 1.9^n)`). Robux charms give permanent luck.
+**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, `Formulas.slotCost`: 300, x1.4 for 3 steps, then steeper up to x4). Robux charms give permanent luck.
 
 **Progression and collection:**
 - Index: every animal in 3 variants (Normal, Shiny, Prismatic). New entries give no luck by themselves.

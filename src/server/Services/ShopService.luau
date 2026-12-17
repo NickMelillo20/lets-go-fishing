@@ -17,16 +17,23 @@ local ZooService = require(script.Parent.ZooService)
 local Net = require(script.Parent.Parent.Net)
 
 -- Owned game passes live in player attributes (Pass_<id> = true, PassLuck = product of luckMult):
--- re-checked with Roblox on every join, so nothing is saved.
+-- re-checked with Roblox on every join, so nothing is saved. Perk passes also set item.attribute.
 local function setPass(player: Player, item: any)
 	player:SetAttribute(`Pass_{item.id}`, true)
+	if item.attribute then
+		player:SetAttribute(item.attribute, true)
+	end
 	local mult = 1
 	for _, p in Shop.passes do
 		if player:GetAttribute(`Pass_{p.id}`) then
-			mult *= p.luckMult
+			mult *= p.luckMult or 1
 		end
 	end
 	player:SetAttribute("PassLuck", mult)
+end
+
+local function passText(item: any): string
+	return if item.luckMult then `x{item.luckMult} luck forever!` else `{item.desc or "unlocked"} forever!`
 end
 
 local function checkPasses(player: Player)
@@ -63,14 +70,10 @@ local function onBuy(player: Player, id: string)
 	if data == nil or item == nil then
 		return
 	end
-	if item.luckMult then
+	if item.gamePassId then
 		if item.gamePassId == 0 and RunService:IsStudio() and not player:GetAttribute(`Pass_{item.id}`) then
 			setPass(player, item) -- Studio test grant, this session only
-			Net.fire(
-				player,
-				"Notify",
-				{ kind = "good", text = `{item.icon} {item.name}: x{item.luckMult} luck forever!` }
-			)
+			Net.fire(player, "Notify", { kind = "good", text = `{item.icon} {item.name}: {passText(item)}` })
 		end
 		return
 	end
@@ -120,11 +123,7 @@ function ShopService.start()
 		for _, item in Shop.passes do
 			if bought and item.gamePassId == passId then
 				setPass(player, item)
-				Net.fire(
-					player,
-					"Notify",
-					{ kind = "good", text = `{item.icon} {item.name}: x{item.luckMult} luck forever!` }
-				)
+				Net.fire(player, "Notify", { kind = "good", text = `{item.icon} {item.name}: {passText(item)}` })
 			end
 		end
 	end)

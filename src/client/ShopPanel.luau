@@ -80,7 +80,9 @@ local function card(parent: Instance, item: any, order: number, priceText: strin
 	})
 	Ui.label(item.icon, { Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 56), Parent = frame })
 	Ui.label(item.name, { Position = UDim2.new(0, 6, 0, 62), Size = UDim2.new(1, -12, 0, 28), Parent = frame })
-	local desc = if item.luckMult then `x{item.luckMult} Luck` else Progress.describeGrants(item.grants, "\n")
+	local desc = if item.luckMult
+		then `x{item.luckMult} Luck`
+		else item.desc or Progress.describeGrants(item.grants, "\n")
 	Ui.label(desc, {
 		Position = UDim2.new(0, 6, 0, 90),
 		Size = UDim2.new(1, -12, 0, 36),
@@ -136,7 +138,7 @@ function ShopPanel.open()
 	end, Ui.colors.orange)
 	local list = Ui.list(content, 8)
 
-	section(list, "♾️ PERMANENT LUCK", 1)
+	section(list, "♾️ FOREVER PASSES", 1)
 	local passGrid = grid(list, math.ceil(#Shop.passes / 3), 2)
 	for i, item in Shop.passes do
 		local owned = Players.LocalPlayer:GetAttribute(`Pass_{item.id}`)

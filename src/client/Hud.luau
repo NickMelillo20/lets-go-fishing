@@ -1,6 +1,7 @@
 --!strict
--- Always-on HUD: one coin pill (interpolated between syncs, "+" opens the Shop), the goal text, a
--- 4-tile menu (Shop, Index, Rewards, Inventory), a settings gear and boost timers. Coins fly to the
+-- Always-on HUD: one coin pill (interpolated between syncs, "+" opens the Shop) with a reach chip under
+-- it, the goal text, the quest tracker, a 5-tile menu (Shop, Index, Rewards, Quests, Inventory), a
+-- settings gear and boost timers. Coins fly to the
 -- pill on every gain and from it on every spend.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +9,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local State = require(script.Parent.State)
@@ -18,16 +20,18 @@ local ZooPanel = require(script.Parent.ZooPanel)
 local IndexPanel = require(script.Parent.IndexPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local RewardsPanel = require(script.Parent.RewardsPanel)
+local QuestPanel = require(script.Parent.QuestPanel)
+local QuestTracker = require(script.Parent.QuestTracker)
 local SettingsPanel = require(script.Parent.SettingsPanel)
--- Upgrades, Rods and Aquarium open from their world stalls; Quests from Rewards; odds from the Index.
+-- Upgrades, Rods and Aquarium open from their world stalls; odds from the Index.
 
 local screen = Ui.screen("Hud", 1)
 
--- top right: [coin pill][gear]
+-- top right: [coin pill][gear], reach chip under the pill
 local topRight = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -10, 0, 6),
-	Size = UDim2.fromOffset(264 + 8 + 76, 84),
+	Size = UDim2.fromOffset(264 + 8 + 76, 84 + 6 + 42),
 	BackgroundTransparency = 1,
 	Parent = screen,
 })
@@ -73,6 +77,24 @@ local gearIcon = Ui.icon("settings", 50)
 gearIcon.Position = UDim2.fromScale(0.5, 0.5)
 gearIcon.Parent = gear
 
+-- reach chip: "1.2Km reach"; while training at the pond it reads "+X m/s" in green and pulses
+local reachChip = Ui.make("Frame", {
+	Position = UDim2.fromOffset(24, 84 + 6),
+	Size = UDim2.fromOffset(216, 42),
+	BackgroundColor3 = Ui.colors.panel,
+	Parent = topRight,
+}, { Ui.corner(21), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
+local reachScale = Ui.make("UIScale", { Parent = reachChip })
+local reachIcon = Ui.icon("reach", 36)
+reachIcon.Position = UDim2.fromOffset(24, 21)
+reachIcon.Parent = reachChip
+local reachLabel = Ui.label("", {
+	Position = UDim2.fromOffset(46, 4),
+	Size = UDim2.fromOffset(162, 34),
+	TextXAlignment = Enum.TextXAlignment.Left,
+	Parent = reachChip,
+})
+
 -- top center: the current goal in big outlined text
 local objectiveLabel = Ui.label("", {
 	AnchorPoint = Vector2.new(0.5, 0),
@@ -84,11 +106,14 @@ local objectiveStroke = objectiveLabel:FindFirstChildOfClass("UIStroke") :: UISt
 objectiveStroke.Thickness = 3
 local objectiveScale = Ui.make("UIScale", { Parent = objectiveLabel })
 
--- left: one column of 4 square tiles
+-- under the goal: the quest closest to done (tap = claim or open Quests)
+local tracker = QuestTracker(screen)
+
+-- left: one column of 5 square tiles
 local menu = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 14, 0.45, 0),
-	Size = UDim2.fromOffset(84, 4 * 84 + 3 * 10),
+	Size = UDim2.fromOffset(84, 5 * 84 + 4 * 10),
 	BackgroundTransparency = 1,
 	Parent = screen,
 }, {
@@ -117,12 +142,19 @@ local rewardTile = Ui.tile(
 	Ui.toggle("RewardsPanel", RewardsPanel.open),
 	{ LayoutOrder = 3, Parent = menu }
 )
+local questTile = Ui.tile(
+	"quests",
+	"Quests",
+	Ui.colors.orange,
+	Ui.toggle("QuestPanel", QuestPanel.open),
+	{ LayoutOrder = 4, Parent = menu }
+)
 Ui.tile(
 	"inventory",
 	"Inventory",
 	Ui.colors.blue,
 	Ui.toggle("ZooPanel", ZooPanel.open),
-	{ LayoutOrder = 4, Parent = menu }
+	{ LayoutOrder = 5, Parent = menu }
 )
 
 -- Shop tile: slow gold/pink outline sweep (the one always-on accent)
@@ -143,30 +175,35 @@ RunService.RenderStepped:Connect(function()
 	end
 end)
 
--- red dot on Rewards, only while a milestone, achievement, quest or daily is claimable. Pops in, then sits still.
-local rewardBadge = Ui.make("Frame", {
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(1, -6, 0, 6),
-	Size = UDim2.fromOffset(28, 28),
-	BackgroundColor3 = Ui.colors.bad,
-	Visible = false,
-	ZIndex = 3,
-	Parent = rewardTile,
-}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }), Ui.stroke(Ui.colors.ink, 3) })
-Ui.label("!", { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = rewardBadge })
-local badgeScale = Ui.make("UIScale", { Parent = rewardBadge })
-rewardBadge:GetPropertyChangedSignal("Visible"):Connect(function()
-	if rewardBadge.Visible then
-		badgeScale.Scale = 0.2
-		TweenService:Create(badgeScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-		Sfx.play("tick", 1.4)
-	end
-end)
+-- red dot per tile, only while that menu has something to claim. Pops in, then sits still.
+local function badge(tile: GuiObject): Frame
+	local dot = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(28, 28),
+		BackgroundColor3 = Ui.colors.bad,
+		Visible = false,
+		ZIndex = 3,
+		Parent = tile,
+	}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }), Ui.stroke(Ui.colors.ink, 3) })
+	Ui.label("!", { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = dot })
+	local scale = Ui.make("UIScale", { Parent = dot })
+	dot:GetPropertyChangedSignal("Visible"):Connect(function()
+		if dot.Visible then
+			scale.Scale = 0.2
+			TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			Sfx.play("tick", 1.4)
+		end
+	end)
+	return dot
+end
+local rewardBadge = badge(rewardTile) -- milestones, achievements
+local questBadge = badge(questTile) -- login streak day, daily/weekly quests
 
 -- under the pill: active boost timers
 local boostList = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -16, 0, 100),
+	Position = UDim2.new(1, -16, 0, 146),
 	Size = UDim2.fromOffset(240, 90),
 	BackgroundTransparency = 1,
 	Parent = screen,
@@ -193,7 +230,8 @@ Ui.onInput(function(input)
 	menu.Position = if touch then UDim2.fromOffset(10, 8) else UDim2.new(0, 14, 0.45, 0)
 	objectiveLabel.Position = if touch then UDim2.new(0.45, 0, 0, 10) else UDim2.new(0.5, 0, 0, 10)
 	objectiveLabel.Size = if touch then UDim2.new(0.36, 0, 0, 40) else UDim2.new(0.46, 0, 0, 46)
-	boostList.Position = UDim2.new(1, -10, 0, 6 + 92 * Ui.scaleFactor())
+	tracker.Position = if touch then UDim2.new(0.45, 0, 0, 52) else UDim2.new(0.5, 0, 0, 60)
+	boostList.Position = UDim2.new(1, -10, 0, 6 + 138 * Ui.scaleFactor())
 end)
 
 local function clock(seconds: number): string
@@ -204,6 +242,9 @@ end
 local baseCoins, rate, syncedAt = 0, 0, os.clock()
 local pending = 0 -- gained coins still in flight: the counter counts up as they land
 local firstSync = true
+local lastReach: number? = nil
+local trainingUntil = 0
+local reachRate = "0"
 
 local function bump(to: number, time: number)
 	pillScale.Scale = to
@@ -299,6 +340,18 @@ local function onData(d: any)
 	syncedAt = os.clock()
 	rateLabel.Text = `+{NumberFormat.short(rate)}/s`
 	Sfx.setVolumes(d.settings.music, d.settings.sfx)
+	-- reach chip: growth since the last sync means the player is training at the pond
+	if lastReach and d.reach > lastReach then
+		trainingUntil = os.clock() + 2.5
+		if not Ui.calm() then
+			reachScale.Scale = 1.12
+			TweenService:Create(reachScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		end
+	end
+	lastReach = d.reach
+	local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond
+	reachRate = if perSecond < 10 then string.format("%.2g", perSecond) else NumberFormat.short(perSecond)
+	reachLabel.Text = `{NumberFormat.short(d.reach)}m reach`
 	local goal = Objective(d)
 	if goal ~= objectiveLabel.Text then
 		objectiveLabel.Text = goal
@@ -324,7 +377,13 @@ task.spawn(function()
 			coinChip.Text = `💰 2x Coins {clock(coins)}`
 			luckFrame.Visible = luck > 0
 			coinFrame.Visible = coins > 0
-			rewardBadge.Visible = Progress.anyReward(d) or Progress.anyClaimable(d, now)
+			rewardBadge.Visible = Progress.anyReward(d)
+			questBadge.Visible = Progress.anyClaimable(d, now)
+			local training = os.clock() < trainingUntil
+			reachLabel.Text = if training
+				then `{NumberFormat.short(d.reach)}m  +{reachRate}m/s`
+				else `{NumberFormat.short(d.reach)}m reach`
+			reachLabel.TextColor3 = if training then Ui.colors.money else Ui.colors.text
 		end
 		task.wait(0.1)
 	end

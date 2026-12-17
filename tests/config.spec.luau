@@ -134,13 +134,13 @@ return function(test)
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
 			Clownfish = { 40, 1 },
-			BlueTang = { 28, 1 },
-			Pufferfish = { 17, 2 },
-			Seahorse = { 9, 3 },
-			Lionfish = { 4, 4 },
-			ReefShark = { 1.7, 5 },
-			GoldenMantaRay = { 0.29, 6 }, -- a Prismatic (x10) one earns 60/s
-			CelestialLeviathan = { 0.01, 20 },
+			BlueTang = { 28, 3 },
+			Pufferfish = { 17, 7 },
+			Seahorse = { 9, 12 },
+			Lionfish = { 4, 20 },
+			ReefShark = { 1.7, 30 },
+			GoldenMantaRay = { 0.29, 50 }, -- a Prismatic (x10) one earns 500/s
+			CelestialLeviathan = { 0.01, 100 },
 		}
 		local byId = {}
 		for _, s in Species do
@@ -168,19 +168,27 @@ return function(test)
 		end
 	end)
 
-	test("every species income = Economy.income rarity x region, whole numbers", function()
-		local byId = {}
-		for _, s in Species do
-			byId[s.id] = s
-		end
+	test("every species income = Economy.income rarity x region (2nd Common: commonSecond), whole numbers", function()
+		local regionOf = {}
 		for i, egg in Eggs do
 			for id in egg.species do
-				local s = byId[id]
-				local want = Economy.income.rarity[s.rarity] * Economy.income.region[i]
-				assert(s.baseIncome == want, `{id} income {s.baseIncome}, formula {want}`)
-				assert(want == math.floor(want), `{id} income not whole`)
+				regionOf[id] = i
 			end
 		end
+		local commons = {} -- region -> Commons seen so far, in Species order
+		for _, s in Species do
+			local i = regionOf[s.id]
+			local rate = Economy.income.rarity[s.rarity]
+			if s.rarity == "Common" then
+				commons[i] = (commons[i] or 0) + 1
+				rate = if commons[i] == 2 then Economy.income.commonSecond else rate
+			end
+			local want = rate * Economy.income.region[i]
+			assert(s.baseIncome == want, `{s.id} income {s.baseIncome}, formula {want}`)
+			assert(want == math.floor(want), `{s.id} income not whole`)
+		end
+		local cove = Economy.income.rarity
+		assert(cove.Legendary >= 20 and cove.Mythic * 10 == 500, "region 1: Legendary 20+, Prismatic Mythic 500/s")
 		for _, sh in Shines do
 			assert(sh.incomeMult == math.floor(sh.incomeMult), `{sh.id} incomeMult not whole`)
 		end
@@ -236,6 +244,13 @@ return function(test)
 		assert(cheap >= 8, "8 rods under 300K")
 		assert(Economy.upgrades.rod.maxLevel == #Economy.rods - 1, "rod maxLevel")
 		assert(Economy.upgrades.pens.base == 300, "first extra slot costs 300")
+		assert(#Economy.rods == 17 and Economy.rods[17].price == 1e9, "17 rods, the last costs 1B")
+		for i = 2, #Economy.rods do
+			local ratio = Economy.rods[i].price / math.max(Economy.rods[i - 1].price, 1)
+			assert(i == 2 or (ratio >= 1.3 and ratio <= 5), `{Economy.rods[i].id} price step {ratio}`)
+			assert(Economy.rods[i].luck > Economy.rods[i - 1].luck, `{Economy.rods[i].id} luck rises`)
+			assert(Economy.rods[i].train > Economy.rods[i - 1].train, `{Economy.rods[i].id} train rises`)
+		end
 		assert(Economy.training.perSecond * Economy.rods[1].train >= 1, "new player trains 1 m/s")
 		assert(Economy.milestones.every == 5 and Economy.milestones.luckEach == 0.01, "milestones")
 	end)

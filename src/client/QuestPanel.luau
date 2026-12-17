@@ -54,11 +54,6 @@ local function render(force: boolean?)
 	lastSig = sig
 	content:ClearAllChildren()
 	local list = Ui.list(content, 10)
-	-- back to Rewards (lazy require: RewardsPanel requires this module)
-	Ui.button("<  Rewards", Color3.fromHex("#FF6FB5"), function()
-		require(script.Parent.RewardsPanel :: any).open()
-	end, { Size = UDim2.new(0.4, 0, 0, 48), LayoutOrder = 0, Parent = list })
-
 	-- login streak: 7 day boxes, next claimable one glows
 	local nextDay = Progress.dailyNext(data, now)
 	local streak = if nextDay then nextDay - 1 else data.daily.streak

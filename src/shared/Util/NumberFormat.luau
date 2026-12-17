@@ -36,7 +36,7 @@ function NumberFormat.short(n: number): string
 	if tier >= #SUFFIXES then
 		return sign .. string.format("%.2e", n)
 	end
-	v = math.floor(v * 100) / 100
+	v = math.floor(v * 100 + 1e-9) / 100 -- epsilon: 2.3M / 1000 / 1000 * 100 = 229.999..., not 2.29M
 	local s = (string.format("%.2f", v):gsub("%.?0+$", ""))
 	return sign .. s .. SUFFIXES[tier + 1]
 end
