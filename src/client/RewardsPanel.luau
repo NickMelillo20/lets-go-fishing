@@ -32,11 +32,9 @@ end
 
 local function rewardText(data: any, r: any): string
 	local parts = {}
-	if r.coins then
-		table.insert(parts, `💰 {NumberFormat.short(r.coins)}`)
-	end
-	if r.coinSeconds or r.minCoins then
-		table.insert(parts, `💰 {NumberFormat.short(Progress.incomeCoins(data, r.coinSeconds, r.minCoins))}`)
+	local coins = Progress.rewardCoins(data, r)
+	if coins > 0 then
+		table.insert(parts, `💰 {NumberFormat.short(coins)}`)
 	end
 	if r.luck then
 		table.insert(parts, `🍀 +{r.luck * 100}% luck`)

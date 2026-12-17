@@ -2,18 +2,45 @@ local Formulas = require("../src/shared/Util/Formulas")
 local Quests = require("../src/shared/Config/Quests")
 
 return function(test)
-	test("milestoneAt: every 5 to 20, then every 10", function()
-		local m = { every = 5, upTo = 20, thenEvery = 10 }
+	test("milestoneAt: every 5, forever", function()
+		local m = { every = 5 }
 		local got = {}
 		for k = 1, 6 do
 			got[k] = Formulas.milestoneAt(k, m)
 		end
-		assert(table.concat(got, ",") == "5,10,15,20,30,40", table.concat(got, ","))
+		assert(table.concat(got, ",") == "5,10,15,20,25,30", table.concat(got, ","))
+	end)
+
+	test("milestoneReward: always +luckEach, plus the extra reward, coins rounded", function()
+		local m = { every = 5, luckEach = 0.01, rewards = { [2] = { coins = 1234, title = "T" } } }
+		local r1, r2 = Formulas.milestoneReward(1, m), Formulas.milestoneReward(2, m)
+		assert(r1.luck == 0.01 and r1.coins == nil)
+		assert(r2.luck == 0.01 and r2.coins == 1200 and r2.title == "T")
+		assert(m.rewards[2].coins == 1234 and m.rewards[2].luck == nil, "config table untouched")
+		local total = 0
+		for k = 1, 30 do
+			total += Formulas.milestoneReward(k, m).luck
+		end
+		assert(math.abs(total - 0.3) < 1e-9, "30 milestones = +30% luck")
+	end)
+
+	test("niceRound: last digit 0 or 5", function()
+		local cases = { [3.4] = 3, [7.6] = 8, [12] = 10, [13] = 15, [47] = 45, [98] = 100, [123] = 120 }
+		for n, want in cases do
+			assert(Formulas.niceRound(n) == want, `{n} -> {Formulas.niceRound(n)}`)
+		end
+		assert(Formulas.niceRound(1234) == 1200 and Formulas.niceRound(98765) == 99000)
+		assert(Formulas.niceRound(1_550_000) == 1_600_000)
+		for n = 10, 100000, 7 do
+			local r = Formulas.niceRound(n)
+			assert(r % 5 == 0, `{n} -> {r}`)
+		end
 	end)
 
 	test("expCost", function()
 		assert(Formulas.expCost(25, 2.2, 0) == 25)
-		assert(Formulas.expCost(25, 2.2, 2) == 121) -- 25 * 4.84
+		assert(Formulas.expCost(25, 2.2, 2) == 120) -- 25 * 4.84 = 121, nice-rounded
+		assert(Formulas.expCost(300, 1.9, 3) == 2100) -- 2057.7
 	end)
 
 	test("animal income averages bases", function()

@@ -459,7 +459,20 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			end)
 		)
 		if results[1].newDiscovery then
-			Ui.label(`📖 NEW IN INDEX! +{string.format("%.2f", shine.discoverLuck * 100)}% luck forever`, {
+			local have, need = 0, 1
+			local d = State.data
+			if d then
+				have, need = AnimalStats.milestoneProgress(d)
+				-- the data snapshot may not hold this catch yet
+				if not d.discovered[AnimalStats.discoveryKey(animal.species, animal.shine)] then
+					have = (have + 1) % need
+				end
+			end
+			local luckPct = math.floor(AnimalStats.milestoneLuck() * 100 + 0.5)
+			local text = if have == 0
+				then `📖 NEW! +{luckPct}% luck milestone: claim it in Rewards`
+				else `📖 NEW! {have}/{need} to +{luckPct}% luck`
+			Ui.label(text, {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.375),
 				Size = UDim2.fromScale(0.7, 0.05),

@@ -18,8 +18,9 @@ local lastSig = ""
 
 local function rewardText(data: any, r: any): string
 	local parts = {}
-	if r.coinSeconds or r.minCoins then
-		table.insert(parts, `💰 {NumberFormat.short(Progress.incomeCoins(data, r.coinSeconds, r.minCoins))}`)
+	local coins = Progress.rewardCoins(data, r)
+	if coins > 0 then
+		table.insert(parts, `💰 {NumberFormat.short(coins)}`)
 	end
 	if r.boost then
 		table.insert(parts, Progress.describeGrants(r.boost))

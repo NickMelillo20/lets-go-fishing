@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- Economy v2.3, first-hour loop (2026-12-16):
+  - Reach: training 1 m/s per rod train (was 0.03); region depths 0 / 1K / 11K / 60K / 170K / 1.5M / 8M / 50M m.
+  - Income: Coral Cove Common 0.2 / 0.3, Uncommon 0.5, Rare 1, Epic 2, Legendary 3.5, Mythic 5 (Prismatic Mythic 50/s), Secret 15. Region multipliers 1 / 2.5 / 7.5 / 30 / 120 / 600 / 3000 / 15000.
+  - Prices: `niceRound` (2 significant figures). First slot 300 (`300 x 1.9^n`); reel 25 x 2.6^n; income 40 x 1.85^n; water 1K x 14^n; plants 2.5K x 14^n.
+  - 14 rods: Twig 0, Bamboo 75, Driftwood 400, Fiberglass 1.5K, Seaglass 6K, Carbon 20K, Coral 60K, Tidecaller 150K, Pearl 1.5M, Storm 50M, Abyssal 2B, Kraken 100B, Leviathan 5T, Trident 100T.
+  - Per-discovery luck removed (`Shines[*].discoverLuck`). Milestones move to `Economy.milestones`: every 5 discoveries forever, +1% luck each, coin rewards ending in 0 or 5. `Config/Milestones.luau` deleted.
+  - Sim: first buy 18 s, a buy every ~30 s for 15 min, region 2 at ~16 min, 1M coins earned by ~50-60 min, region 3 ~1.25 h, 4 ~3.9 h, 5 ~7.1 h, 6 ~24 h, 7 ~61 h, 8 ~173 h.
 - Pacing v2.2 (2026-12-16):
   - Training 0.03 m/s per rod train (was 0.07). Rod train 1 / 1.5 / 5 / 17 / 70 / 250 / 580; Carbon 50M, Storm 5B.
   - Water `40K x 13^n` and plants `150K x 13^n` (were 2M / 3M x 7^n): tier 1 lands at ~10 / ~15 min so the tank visibly changes early; the top tiers still cost about the same.

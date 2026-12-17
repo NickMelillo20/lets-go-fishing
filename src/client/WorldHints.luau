@@ -61,7 +61,7 @@ task.spawn(function()
 	local function onData(d: any)
 		local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond
 		rateLabel.Text =
-			`+{if perSecond < 10 then string.format("%.1f", perSecond) else NumberFormat.short(perSecond)}m / sec`
+			`+{if perSecond < 10 then string.format("%.2g", perSecond) else NumberFormat.short(perSecond)}m / sec`
 		local character = Players.LocalPlayer.Character
 		local head = character and character:FindFirstChild("Head") :: BasePart?
 		if lastReach and d.reach > lastReach and head then

@@ -44,16 +44,11 @@ end
 
 local function give(player: Player, data: any, reward: any, title: string)
 	local parts = {}
-	if reward.coinSeconds or reward.minCoins then
-		local coins = Progress.incomeCoins(data, reward.coinSeconds, reward.minCoins)
+	local coins = Progress.rewardCoins(data, reward)
+	if coins > 0 then
 		data.coins += coins
 		data.stats.coinsEarned += coins
 		table.insert(parts, `{NumberFormat.short(coins)} coins`)
-	end
-	if reward.coins then
-		data.coins += reward.coins
-		data.stats.coinsEarned += reward.coins
-		table.insert(parts, `{NumberFormat.short(reward.coins)} coins`)
 	end
 	if reward.boost then
 		Progress.grant(data, reward.boost, os.time())

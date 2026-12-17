@@ -10,11 +10,12 @@ Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old spl
 5. You teleport home carrying the animal and place it in your tank yourself.
 6. Animals in the tank earn coins.
 
-**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, `round(1500 * 2.4^n)`). Robux charms give permanent luck.
+**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, `niceRound(300 * 1.9^n)`). Robux charms give permanent luck.
 
 **Progression and collection:**
-- Index: every animal in 3 variants (Normal, Shiny, Prismatic). Each new discovery gives permanent luck, not coins.
-- Milestones by unique discoveries: 5, 10, 15, 20, then every 10. Claimed by hand in Rewards for coins, luck, titles or decorations.
+- Index: every animal in 3 variants (Normal, Shiny, Prismatic). New entries give no luck by themselves.
+- Milestones: every 5 unique discoveries, forever (`Economy.milestones`). Each gives +1% luck, claimed by hand in Rewards; some add coins, titles or decorations.
+- Economy (v2.3): reach 1 m/s at start; Coral Cove Mythic 5/s (Prismatic 50/s); regions x2.5-5 each; first slot 300; 14 rods, 8 under 300K; about 1M coins earned by 1 h. Prices and rewards end in 0 or 5.
 - 8 ocean regions (Coral Cove to The Forgotten Deep), 8 animals each (64).
 - Animals are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
 

@@ -5,31 +5,70 @@ return {
 	startingCoins = 0,
 	startingPens = 3, -- aquarium slots before any capacity upgrade
 
-	-- cost(n) = base * growth^n, n = current level
+	-- cost(n) = Formulas.niceRound(base * growth^n), n = current level. Cheap early, steep from region 3.
 	upgrades = {
-		rod = { maxLevel = 6 }, -- level = index into `rods` - 1; prices live in `rods`
-		reel = { base = 200, growth = 2.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
-		-- Aquarium capacity (station in front of each tank): +1 slot per level, cost = round(base * growth^n)
-		pens = { base = 1500, growth = 2.4, maxLevel = 25 },
-		income = { base = 500, growth = 2.8, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
+		rod = { maxLevel = 13 }, -- level = index into `rods` - 1; prices live in `rods`
+		reel = { base = 25, growth = 2.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
+		-- Aquarium capacity (station in front of each tank): +1 slot per level
+		pens = { base = 300, growth = 1.9, maxLevel = 25 },
+		income = { base = 40, growth = 1.85, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
 		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
-		water = { base = 40000, growth = 13, maxLevel = 7 },
-		plants = { base = 150000, growth = 13, maxLevel = 6 },
+		water = { base = 1000, growth = 14, maxLevel = 7 },
+		plants = { base = 2500, growth = 14, maxLevel = 6 },
 	},
 
-	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per training hit.
+	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per second of pond training
+	-- (x training.perSecond). 8 rods cost under 300K (the first hour); then each costs ~10-60x the last.
 	rods = {
 		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 1500, luck = 1.3, train = 1.5 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 300000, luck = 1.7, train = 5 },
-		{ id = "Carbon", name = "Carbon Rod", price = 50000000, luck = 2.2, train = 17 },
-		{ id = "Storm", name = "Storm Rod", price = 5000000000, luck = 3, train = 70 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 300000000000, luck = 4, train = 250 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 20000000000000, luck = 5.5, train = 580 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 75, luck = 1.1, train = 1.5 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 400, luck = 1.2, train = 2 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 1500, luck = 1.3, train = 3 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 6000, luck = 1.45, train = 4 },
+		{ id = "Carbon", name = "Carbon Rod", price = 20000, luck = 1.6, train = 5.5 },
+		{ id = "Coral", name = "Coral Rod", price = 60000, luck = 1.8, train = 7 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 150000, luck = 2, train = 9 },
+		{ id = "Pearl", name = "Pearl Rod", price = 1500000, luck = 2.3, train = 14 },
+		{ id = "Storm", name = "Storm Rod", price = 50000000, luck = 2.7, train = 30 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 2000000000, luck = 3.2, train = 70 },
+		{ id = "Kraken", name = "Kraken Rod", price = 100000000000, luck = 4, train = 160 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 5000000000000, luck = 5, train = 400 },
+		{ id = "Trident", name = "Trident Rod", price = 100000000000000, luck = 6, train = 1000 },
 	},
 
-	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second.
-	training = { startReach = 20, perSecond = 0.03, radius = 10 },
+	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second
+	-- (a new player gains 1 m/s).
+	training = { startReach = 20, perSecond = 1, radius = 10 },
+
+	-- Collection milestones: one every `every` unique discoveries (species x variant), forever. Each gives
+	-- +luckEach permanent luck, plus rewards[k] if listed (coins end in 0 or 5; title / decoration /
+	-- cosmetic: Config/Cosmetics ids). Claimed by hand in Rewards.
+	milestones = {
+		every = 5,
+		luckEach = 0.01,
+		rewards = {
+			{ coins = 250 }, -- 5
+			{ coins = 1000 }, -- 10
+			{ coins = 5000 }, -- 15
+			{ title = "Collector" }, -- 20
+			{ coins = 25000 }, -- 25
+			{ decoration = "TreasureChest" }, -- 30
+			{ coins = 100000 }, -- 35
+			{ cosmetic = "GoldenHook" }, -- 40
+			{ coins = 500000 }, -- 45
+			{ coins = 2500000 }, -- 50
+			{}, -- 55
+			{}, -- 60
+			{}, -- 65
+			{}, -- 70
+			{}, -- 75
+			{}, -- 80
+			{}, -- 85
+			{}, -- 90
+			{}, -- 95
+			{ title = "OceanLegend" }, -- 100
+		},
+	},
 
 	boostMult = 2, -- every timed boost (luck, coins) doubles its stat
 

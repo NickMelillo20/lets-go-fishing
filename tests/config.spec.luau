@@ -5,7 +5,6 @@ local Species = require("../src/shared/Config/Species")
 local Eggs = require("../src/shared/Config/Eggs")
 local Shines = require("../src/shared/Config/Shines")
 local Quests = require("../src/shared/Config/Quests")
-local Milestones = require("../src/shared/Config/Milestones")
 local Cosmetics = require("../src/shared/Config/Cosmetics")
 local Economy = require("../src/shared/Config/Economy")
 local Aquarium = require("../src/shared/Config/Aquarium")
@@ -134,14 +133,14 @@ return function(test)
 
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
-			Clownfish = { 40, 1 },
-			BlueTang = { 28, 1.5 },
-			Pufferfish = { 17, 3 },
-			Seahorse = { 9, 6 },
-			Lionfish = { 4, 12 },
-			ReefShark = { 1.7, 25 },
-			GoldenMantaRay = { 0.29, 60 },
-			CelestialLeviathan = { 0.01, 200 },
+			Clownfish = { 40, 0.2 },
+			BlueTang = { 28, 0.3 },
+			Pufferfish = { 17, 0.5 },
+			Seahorse = { 9, 1 },
+			Lionfish = { 4, 2 },
+			ReefShark = { 1.7, 3.5 },
+			GoldenMantaRay = { 0.29, 5 }, -- a Prismatic (x10) one earns 50/s
+			CelestialLeviathan = { 0.01, 15 },
 		}
 		local byId = {}
 		for _, s in Species do
@@ -209,6 +208,20 @@ return function(test)
 		assert(Economy.upgrades.water.base <= 100000 and Economy.upgrades.plants.base <= 300000, "early tiers")
 	end)
 
+	test("prices: cheap first hour, rods in order, nice numbers", function()
+		local cheap = 0
+		for i, rod in Economy.rods do
+			assert(i == 1 or rod.price > Economy.rods[i - 1].price, `{rod.id} price increases`)
+			assert(rod.price % 5 == 0, `{rod.id} price ends in 0 or 5`)
+			cheap += if rod.price < 300000 then 1 else 0
+		end
+		assert(cheap >= 8, "8 rods under 300K")
+		assert(Economy.upgrades.rod.maxLevel == #Economy.rods - 1, "rod maxLevel")
+		assert(Economy.upgrades.pens.base == 300, "first extra slot costs 300")
+		assert(Economy.training.perSecond * Economy.rods[1].train >= 1, "new player trains 1 m/s")
+		assert(Economy.milestones.every == 5 and Economy.milestones.luckEach == 0.01, "milestones")
+	end)
+
 	test("variants: Normal 98.9 / Shiny 1 / Prismatic 0.1, income x1 / x3 / x10", function()
 		local by = {}
 		for _, s in Shines do
@@ -217,7 +230,6 @@ return function(test)
 		assert(by.Shiny.oneIn == 100 and by.Shiny.incomeMult == 3)
 		assert(by.Prismatic.oneIn == 1000 and by.Prismatic.incomeMult == 10)
 		assert(by.None.incomeMult == 1)
-		assert(by.None.discoverLuck == 0.0025 and by.Shiny.discoverLuck == 0.0075 and by.Prismatic.discoverLuck == 0.02)
 	end)
 
 	test("rewards reference real cosmetics and achievements have unique ids", function()
@@ -232,8 +244,9 @@ return function(test)
 			assert(r.decoration == nil or ids.decorations[r.decoration], `{where}: decoration {r.decoration}`)
 			assert(r.cosmetic == nil or ids.hooks[r.cosmetic], `{where}: hook {r.cosmetic}`)
 		end
-		for i, r in Milestones.rewards do
+		for i, r in Economy.milestones.rewards do
 			check(r, `milestone {i}`)
+			assert(r.coins == nil or r.coins % 5 == 0, `milestone {i}: coins end in 0 or 5`)
 		end
 		local seen = {}
 		for _, list in { Quests.daily, Quests.weekly, Quests.achievements } do

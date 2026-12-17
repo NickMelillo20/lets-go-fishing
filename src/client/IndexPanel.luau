@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Species = require(ReplicatedStorage.Shared.Config.Species)
-local Shines = require(ReplicatedStorage.Shared.Config.Shines)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -50,14 +49,9 @@ local function render(force: boolean?)
 			Parent = content,
 		}
 	)
-	local luckBy = {}
-	for _, s in Shines do
-		luckBy[s.id] = s.discoverLuck
-	end
+	local have, need = AnimalStats.milestoneProgress(data)
 	Ui.label(
-		`Each new find = permanent luck: Normal +{pct(luckBy.None)}%, Shiny +{pct(luckBy.Shiny)}%, Prismatic +{pct(
-			luckBy.Prismatic
-		)}%`,
+		`Every {need} new finds = +{pct(AnimalStats.milestoneLuck())}% luck forever (claim in Rewards): {have}/{need}`,
 		{
 			Position = UDim2.fromOffset(0, 30),
 			Size = UDim2.new(1, -10, 0, 22),

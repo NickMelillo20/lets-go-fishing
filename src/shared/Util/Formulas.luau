@@ -6,7 +6,7 @@ local Formulas = {}
 
 -- cost(n) = base * growth^n
 function Formulas.expCost(base: number, growth: number, level: number): number
-	return math.floor(base * growth ^ level + 0.5) -- round, e.g. aquarium slot = round(250 * 1.65^n)
+	return Formulas.niceRound(base * growth ^ level) -- nice price: 2 sig. figures, last digit 0 or 5
 end
 
 -- Coins/s of one animal before player-wide multipliers.
@@ -81,22 +81,30 @@ function Formulas.sinkSeconds(
 	return math.min(fishing.sinkMax, fishing.sinkBase + depth * fishing.sinkPerMeter) * reelPerLevel ^ reelLevel
 end
 
--- Reward of milestone k: the table entry, then alternating growing coins (odd) and luck (even).
-function Formulas.milestoneReward(k: number, m: any): any
-	if m.rewards[k] then
-		return m.rewards[k]
+-- Reward amounts look better ending in 0 or 5: 2 significant figures, last digit 0 or 5.
+-- Under 10: whole number; under 100: nearest 5. Rewards only, never prices or balances.
+function Formulas.niceRound(n: number): number
+	if n < 10 then
+		return math.floor(n + 0.5)
 	end
-	local j = k - #m.rewards
-	if j % 2 == 1 then
-		return { coins = math.floor(m.extra.coins * m.extra.growth ^ ((j - 1) / 2) + 0.5) }
-	end
-	return { luck = m.extra.luck }
+	-- nearest 5 under 100; else 2 significant figures (1234 -> 1200), which always ends in 0
+	local step = if n < 100 then 5 else 10 ^ (math.floor(math.log10(n)) - 1)
+	return math.floor(n / step + 0.5) * step
 end
 
--- Discoveries needed for milestone k: every m.every up to m.upTo, then every m.thenEvery.
-function Formulas.milestoneAt(k: number, m: { every: number, upTo: number, thenEvery: number }): number
-	local early = m.upTo // m.every
-	return if k <= early then k * m.every else m.upTo + (k - early) * m.thenEvery
+-- Reward of milestone k (k * m.every discoveries): always +m.luckEach luck, plus m.rewards[k] if any.
+function Formulas.milestoneReward(k: number, m: any): any
+	local out = table.clone(m.rewards[k] or {})
+	out.luck = (out.luck or 0) + m.luckEach
+	if out.coins then
+		out.coins = Formulas.niceRound(out.coins)
+	end
+	return out
+end
+
+-- Discoveries needed for milestone k: every m.every, forever.
+function Formulas.milestoneAt(k: number, m: { every: number }): number
+	return k * m.every
 end
 
 -- `count` items of `pool` (all when nil), a seeded shuffle: the same seed gives the same picks everywhere.

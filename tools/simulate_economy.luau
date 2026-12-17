@@ -3,7 +3,7 @@
 -- prints progress at fixed checkpoints. Also writes out/economy.csv for spreadsheets.
 --
 -- Player model (assumptions, tune here, documented in docs/ECONOMY.md):
---   * always active; in each 2-minute cycle trains TRAIN_SHARE of the time (only while a zone is
+--   * always active; in each 2-minute cycle fishes first, then trains the last TRAIN_SHARE of it (only while a zone is
 --     still out of reach), fishes the rest; each cast = CAST_OVERHEAD s (prompt + meter) + hook sink + reel up
 --   * gains rod.train x Economy.training.perSecond each second while in the training circle
 --   * cast strength rolled like the server: 1 - u^2 (mostly near full)
@@ -13,6 +13,8 @@
 --   * buys the cheapest affordable upgrade whenever it can (rod, reel, capacity, ads, water, plants)
 --   * water adds to the coin multiplier, plants multiply cast luck, completed regions add Aquarium.regionBonus
 --     (shines are not rolled here: every catch counts as a Normal discovery)
+--   * collection milestones: +Economy.milestones.luckEach cast luck per `every` species found
+--   * prices: Formulas.niceRound(expCost) (2 significant figures)
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -32,8 +34,21 @@ local CAST_OVERHEAD = 2
 local REEL_UP = 0.6 -- matches FishingService
 local TRAIN_SHARE = 0.4
 local BACKFILL_EVERY = 4
-local CHECKPOINTS =
-	{ 5 * 60, 30 * 60, 3600, 2 * 3600, 5 * 3600, 10 * 3600, 25 * 3600, 50 * 3600, 100 * 3600, 150 * 3600, 200 * 3600 }
+local CHECKPOINTS = {
+	5 * 60,
+	15 * 60,
+	30 * 60,
+	45 * 60,
+	3600,
+	2 * 3600,
+	5 * 3600,
+	10 * 3600,
+	25 * 3600,
+	50 * 3600,
+	100 * 3600,
+	150 * 3600,
+	200 * 3600,
+}
 
 math.randomseed(tonumber(process.args[1]) or 1)
 
@@ -58,6 +73,7 @@ local s = {
 	bestEgg = 1,
 	species = {} :: { [string]: boolean },
 	t = 0,
+	earned = 0, -- lifetime coins (income + sales)
 }
 
 -- region index -> { left = non-Secret species not yet found, secret = Secret id, done = bool }
@@ -107,7 +123,7 @@ local function upgradeCost(name)
 	if name == "rod" then
 		return Economy.rods[s.levels.rod + 2].price
 	end
-	return Formulas.expCost(u.base, u.growth, s.levels[name])
+	return Formulas.niceRound(Formulas.expCost(u.base, u.growth, s.levels[name]))
 end
 
 -- Puts the animal in a pen if it beats the worst one; whatever drops out is sold (Sell button).
@@ -121,6 +137,7 @@ local function place(income)
 		s.pens[#s.pens] = income
 	end
 	s.coins += math.floor(sold * Economy.sellSeconds)
+	s.earned += math.floor(sold * Economy.sellSeconds)
 	table.sort(s.pens, function(a, b)
 		return a > b
 	end)
@@ -134,6 +151,14 @@ local function eggIndexAt(depth)
 		end
 	end
 	return idx
+end
+
+local function count(t)
+	local n = 0
+	for _ in t do
+		n += 1
+	end
+	return n
 end
 
 local function castAndHatch(): number
@@ -156,7 +181,8 @@ local function castAndHatch(): number
 	local frac = (depth - egg.minDepth) / (nextDepth - egg.minDepth)
 	local luck = math.min(
 		Formulas.castLuck(frac, f.depthLuck, Economy.rods[s.levels.rod + 1].luck, Economy.luck.cap)
-			* (1 + Aquarium.plants[s.levels.plants + 1].luck),
+			* (1 + Aquarium.plants[s.levels.plants + 1].luck)
+			* (1 + (count(s.species) // Economy.milestones.every) * Economy.milestones.luckEach),
 		Economy.luck.cap
 	)
 	local r = Genetics.rollHatch({
@@ -205,7 +231,7 @@ local function shop()
 		s.coins -= cost
 		s.levels[cheapest] += 1
 		if
-			s.t <= 1800
+			s.t <= 3600
 			or cheapest == "rod"
 			or cheapest == "water"
 			or cheapest == "plants"
@@ -213,8 +239,8 @@ local function shop()
 		then
 			print(
 				string.format(
-					"%6.2fh  bought %s %d (%s, %.0f min of income)",
-					s.t / 3600,
+					"%5.1fm  bought %s %d (%s, %.1f min of income)",
+					s.t / 60,
 					cheapest,
 					s.levels[cheapest],
 					NumberFormat.short(cost),
@@ -223,14 +249,6 @@ local function shop()
 			)
 		end
 	end
-end
-
-local function count(t)
-	local n = 0
-	for _ in t do
-		n += 1
-	end
-	return n
 end
 
 local rows =
@@ -242,8 +260,9 @@ for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 	s.t = t
 	local inc = incomePerSecond()
 	s.coins += inc
+	s.earned += inc
 	local nextZone = Eggs[eggIndexAt(s.reach) + 1]
-	local training = nextZone ~= nil and (t % 120) < 120 * TRAIN_SHARE
+	local training = nextZone ~= nil and (t % 120) >= 120 * (1 - TRAIN_SHARE)
 	if training then
 		s.reach += Economy.training.perSecond * Economy.rods[s.levels.rod + 1].train
 	elseif t >= s.nextCast then
@@ -273,9 +292,10 @@ for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 		}
 		print(
 			string.format(
-				"%6.2fh  coins %-8s inc/s %-8s reach %-7s egg %-10s rod %-10s pens %2d inc %2d w%d p%d  hatches %5d  species %2d/%d  best %s",
+				"%6.2fh  coins %-8s earned %-8s inc/s %-8s reach %-7s egg %-10s rod %-10s pens %2d inc %2d w%d p%d  hatches %5d  species %2d/%d  best %s",
 				t / 3600,
 				NumberFormat.short(s.coins),
+				NumberFormat.short(s.earned),
 				NumberFormat.short(inc),
 				NumberFormat.short(s.reach),
 				Eggs[s.bestEgg].id,

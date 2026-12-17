@@ -21,7 +21,7 @@ return {
 	reach = 20, -- max cast depth (m), raised at the fishing pond; = Economy.training.startReach. Unlocks regions.
 	upgrades = { rod = 0, reel = 0, pens = 0, income = 0, water = 0, plants = 0 }, -- rod = index into Economy.rods - 1; pens = capacity upgrades; water/plants = Config/Aquarium tier - 1
 	discovered = {}, -- ["<species>:<None|Shiny|Prismatic>"] = true: the index; each entry is permanent luck
-	milestones = {}, -- [tostring(k)] = true: collection milestones claimed (Config/Milestones)
+	milestones = {}, -- [tostring(k)] = true: collection milestones claimed (Economy.milestones)
 	achievements = {}, -- [achievementId] = true: claimed
 	pity = {}, -- [pityRuleId] = hatches since last hit
 

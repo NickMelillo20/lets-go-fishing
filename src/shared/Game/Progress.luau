@@ -88,6 +88,12 @@ function Progress.incomeCoins(data: any, seconds: number?, min: number?): number
 	return math.floor(math.max(min or 0, AnimalStats.playerRate(data) * (seconds or 0)))
 end
 
+-- Coins a reward pays (quest, achievement, milestone, daily): income-scaled + flat, rounded to end in 0 or 5.
+function Progress.rewardCoins(data: any, r: any): number
+	local coins = if r.coinSeconds or r.minCoins then Progress.incomeCoins(data, r.coinSeconds, r.minCoins) else 0
+	return Formulas.niceRound(coins + (r.coins or 0))
+end
+
 local items: { [string]: any } = {}
 for _, list in { Shop.coin, Shop.robux, Shop.passes } do
 	for _, item in list do

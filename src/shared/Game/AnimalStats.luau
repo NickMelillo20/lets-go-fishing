@@ -10,10 +10,10 @@ local Shines = require(Shared.Config.Shines)
 local Species = require(Shared.Config.Species)
 local Eggs = require(Shared.Config.Eggs)
 local Economy = require(Shared.Config.Economy)
-local Milestones = require(Shared.Config.Milestones)
 local Quests = require(Shared.Config.Quests)
 local Aquarium = require(Shared.Config.Aquarium)
 local Formulas = require(Shared.Util.Formulas)
+local Milestones = (Economy :: any).milestones -- { every, luckEach, rewards = { [k] = {coins?, title?, decoration?} } }
 
 local function byId<T>(list: { T }): { [string]: T }
 	local map = {}
@@ -85,7 +85,7 @@ function AnimalStats.discoveryKey(species: string, shine: string?): string
 	return `{species}:{shine or "None"}`
 end
 
--- Records a catch in the index; true if this species x variant is new (it then adds permanent luck).
+-- Records a catch in the index; true if this species x variant is new (counts toward milestones).
 function AnimalStats.recordDiscovery(data: any, a: any): boolean
 	local key = AnimalStats.discoveryKey(a.species, a.shine)
 	if data.discovered[key] then
@@ -111,6 +111,15 @@ end
 
 function AnimalStats.milestoneReward(k: number): any
 	return Formulas.milestoneReward(k, Milestones)
+end
+
+-- Discoveries toward the next milestone: (have, need), e.g. 3, 5 -> "3/5 to +1% luck".
+function AnimalStats.milestoneProgress(data: any): (number, number)
+	return AnimalStats.discoveries(data) % Milestones.every, Milestones.every
+end
+
+function AnimalStats.milestoneLuck(): number
+	return Milestones.luckEach
 end
 
 -- Milestones reached (by discoveries) but not claimed, lowest first. data.milestones keys are tostring(k).
@@ -146,14 +155,9 @@ function AnimalStats.achievementProgress(data: any, q: any): number
 	return math.min(value, q.goal)
 end
 
--- Permanent luck: every unique discovery (by variant) + claimed milestones + claimed achievements.
+-- Permanent luck: claimed milestones + claimed achievements (discoveries alone give none).
 function AnimalStats.collectionLuck(data: any): number
 	local bonus = 0
-	for key in data.discovered do
-		local shine = string.match(key, ":(%a+)$")
-		local s = shine and AnimalStats.shine[shine]
-		bonus += if s then s.discoverLuck else 0
-	end
 	for k in data.milestones do
 		bonus += AnimalStats.milestoneReward(tonumber(k) :: number).luck or 0
 	end
