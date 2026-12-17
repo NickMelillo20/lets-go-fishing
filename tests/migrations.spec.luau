@@ -126,9 +126,17 @@ return function(test)
 			animals = { a = { rarity = "Legendary" }, b = { rarity = "Common" }, c = { rarity = "Secret" } },
 			stats = { hatches = 3 },
 		})
-		assert(out and out.schemaVersion == 7)
+		assert(out and out.schemaVersion == Migrations.CURRENT)
 		assert(out.upgrades.water == 0 and out.upgrades.plants == 0 and out.upgrades.rod == 2)
 		assert(out.stats.regionsCompleted == 1 and out.stats.aquariumUpgrades == 0)
 		assert(out.stats.epicHatches == 2 and out.stats.legendaryHatches == 2 and out.stats.mythicHatches == 1)
+	end)
+
+	test("7 -> 8 adds settings.region and keeps other settings", function()
+		local out = Migrations.run({ schemaVersion = 7, settings = { music = 0.2 } })
+		assert(out and out.schemaVersion == 8)
+		assert(out.settings.region == "" and out.settings.music == 0.2)
+		local kept = Migrations.run({ schemaVersion = 7, settings = { region = "CoralCove" } })
+		assert(kept and kept.settings.region == "CoralCove")
 	end)
 end

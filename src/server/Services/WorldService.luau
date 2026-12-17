@@ -458,6 +458,7 @@ end
 -- a translucent water volume, a glowing rim, sand floor, coral, rocks, seaweed and bubble vents.
 local TANK_H = 13
 local WATER_COLOR = Color3.fromHex("#1E90FF") -- empty plot; owners get Config/Aquarium.water colors
+local SAND_COLOR = Color3.fromHex("#D9B877") -- tank floor; tintWater shifts it toward the water color
 local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz: number, gap: number): BasePart
 	local y0 = PLOT_SIZE.Y
 	local rim = Color3.fromHex("#4FD8FF")
@@ -511,17 +512,28 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 		Position = Vector3.new(cx, y0 + (TANK_H - 0.6) / 2, cz),
 		Color = WATER_COLOR,
 		Material = Enum.Material.SmoothPlastic,
-		Transparency = 0.72,
+		Transparency = 0.62,
 		CanCollide = false,
 		CanQuery = false,
 		CastShadow = false,
 		Parent = parent,
 	})
 	local light = Instance.new("PointLight")
-	light.Color = Color3.fromHex("#7FDBFF")
+	light.Color = WATER_COLOR
 	light.Range = 30
-	light.Brightness = 1.2
+	light.Brightness = 2
+	light.Shadows = false
 	light.Parent = water
+	local tierBurst = Instance.new("ParticleEmitter") -- aquarium upgrade celebration (WorldService.celebrate)
+	tierBurst.Name = "TierBurst"
+	tierBurst.Enabled = false
+	tierBurst.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	tierBurst.LightEmission = 1
+	tierBurst.Size = NumberSequence.new(1.2, 0)
+	tierBurst.Lifetime = NumberRange.new(1.5, 2.5)
+	tierBurst.Speed = NumberRange.new(4, 9)
+	tierBurst.SpreadAngle = Vector2.new(60, 60)
+	tierBurst.Parent = water
 
 	-- decor along the side and back walls, clear of the pads
 	local rng = Random.new(math.floor(cx * 7 + cz))
@@ -535,7 +547,7 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 		end
 		return Vector3.new(rng:NextNumber(x0 + 2, x1 - 2), y0, z1 - rng:NextNumber(1.2, 2.4))
 	end
-	for _ = 1, 10 do -- seaweed (the client sways it: AquariumLife)
+	for _ = 1, 4 do -- seaweed (the client sways it: AquariumLife); kept sparse so Plants tiers stand out
 		local base = spot()
 		local h = rng:NextNumber(3, 6)
 		part({
@@ -550,7 +562,7 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 			Parent = parent,
 		})
 	end
-	for _ = 1, 7 do
+	for _ = 1, 4 do
 		local base = spot()
 		local r = rng:NextNumber(1, 2.2)
 		part({
@@ -650,7 +662,7 @@ local function buildPlots()
 			Name = "Base",
 			Size = PLOT_SIZE,
 			Position = Vector3.new(x, PLOT_SIZE.Y / 2, PLOT_Z),
-			Color = Color3.fromHex("#D9B877"),
+			Color = SAND_COLOR,
 			Material = Enum.Material.Sand,
 			Parent = model,
 		})
@@ -779,12 +791,31 @@ local function assign(player: Player)
 	warn(`[WorldService] no free plot for {player.UserId}`)
 end
 
--- Water volume and its light take the owner's Water upgrade color.
+-- The owner's Water upgrade color on everything readable from the dock: water volume, its light,
+-- the neon rims and arch, the glass and the sand under the water.
+local WHITE = Color3.new(1, 1, 1)
 local function tintWater(plot: Plot, color: Color3)
 	plot.water.Color = color
 	local light = plot.water:FindFirstChildOfClass("PointLight")
 	if light then
-		light.Color = color:Lerp(Color3.new(1, 1, 1), 0.5)
+		light.Color = color
+	end
+	plot.base.Color = SAND_COLOR:Lerp(color, 0.3)
+	for _, child in plot.model:GetChildren() do
+		if child.Name == "Rim" or child.Name == "Arch" then
+			(child :: BasePart).Color = color:Lerp(WHITE, 0.2)
+		elseif child.Name == "Glass" then
+			(child :: BasePart).Color = color:Lerp(WHITE, 0.6)
+		end
+	end
+end
+
+-- One-shot celebration in the tank (aquarium upgrade bought), in the given color.
+local function celebrate(plot: Plot, color: Color3)
+	local burst = plot.water:FindFirstChild("TierBurst") :: ParticleEmitter?
+	if burst then
+		burst.Color = ColorSequence.new(color:Lerp(WHITE, 0.3), color)
+		burst:Emit(120)
 	end
 end
 
@@ -804,12 +835,14 @@ local function release(player: Player)
 	plot.decor:ClearAllChildren()
 	plot.plants:ClearAllChildren()
 	plot.plants:SetAttribute("Level", nil)
+	plot.water:SetAttribute("Level", nil)
 	tintWater(plot, WATER_COLOR)
 end
 
 local WorldService = {}
 
 WorldService.tintWater = tintWater
+WorldService.celebrate = celebrate
 
 function WorldService.plotOf(player: Player): Plot?
 	return byPlayer[player]

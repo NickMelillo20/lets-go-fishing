@@ -308,6 +308,32 @@ function AnimalStats.zoneFrac(depth: number): number
 	return math.clamp((depth - egg.minDepth) / (nextDepth - egg.minDepth), 0, 1)
 end
 
+-- Depth range [lo, hi] a cast can reach inside one region, or nil if unknown or locked (Formulas.regionRange).
+function AnimalStats.regionRange(data: any, eggId: string): (number?, number?)
+	return Formulas.regionRange(Eggs, eggId, data.reach)
+end
+
+-- Ids of every region the player's Reach has unlocked, shallow -> deep.
+function AnimalStats.unlockedRegions(data: any): { string }
+	local out = {}
+	for _, egg in Eggs do
+		if egg.minDepth <= data.reach then
+			table.insert(out, egg.id)
+		end
+	end
+	return out
+end
+
+-- Cast depth for a timing-meter value 0..1: inside the chosen region (data.settings.region) when it
+-- is valid, else the auto depth from Reach.
+function AnimalStats.castDepth(data: any, value: number): number
+	local lo, hi = AnimalStats.regionRange(data, data.settings and data.settings.region or "")
+	local depth = if lo and hi
+		then lo + (hi - lo) * math.clamp(value, 0, 1)
+		else Formulas.castDepth(AnimalStats.maxDepth(data), value, Economy.fishing.minPower)
+	return math.floor(depth * 10) / 10
+end
+
 function AnimalStats.castLuck(data: any, depth: number): number
 	return Formulas.castLuck(
 		AnimalStats.zoneFrac(depth),

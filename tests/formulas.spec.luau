@@ -71,4 +71,18 @@ return function(test)
 			seen[q.id] = true
 		end
 	end)
+
+	test("regionRange: locked, mid, capped by reach, last region, unknown", function()
+		local R = { { id = "A", minDepth = 0 }, { id = "B", minDepth = 50 }, { id = "C", minDepth = 300 } }
+		local lo, hi = Formulas.regionRange(R, "A", 1000)
+		assert(lo == 0 and hi == 49.9, "stops short of next region")
+		lo, hi = Formulas.regionRange(R, "B", 120)
+		assert(lo == 50 and hi == 120, "capped by reach")
+		lo, hi = Formulas.regionRange(R, "C", 900)
+		assert(lo == 300 and hi == 900, "last region ends at reach")
+		assert(Formulas.regionRange(R, "C", 299) == nil, "locked")
+		assert(Formulas.regionRange(R, "", 900) == nil, "auto/unknown")
+		lo, hi = Formulas.regionRange(R, "B", 50)
+		assert(lo == 50 and hi == 50, "just unlocked")
+	end)
 end

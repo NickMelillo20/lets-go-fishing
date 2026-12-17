@@ -128,13 +128,15 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		Parent = root,
 	})
 	local hint = Ui.label(
-		if UserInputService.TouchEnabled
-			then "👆 Drag to steer  •  hold SINK to dive faster  •  the animal you hook is yours!"
-			else "🖱️ Steer: mouse or A / D  •  hold S to sink faster  •  the animal you hook is yours!",
+		Ui.prompt(
+			"🖱️ Steer: mouse or A / D  •  hold S to sink faster  •  the animal you hook is yours!",
+			"🎮 Left stick to steer  •  hold R2 to sink faster  •  the animal you hook is yours!",
+			"👆 Drag to steer  •  Hold SINK"
+		),
 		{
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0, 204),
-			Size = UDim2.fromOffset(900, 32),
+			Size = UDim2.new(0.9, 0, 0, 32),
 			TextColor3 = Ui.colors.accent,
 			ZIndex = 30,
 			Parent = root,
@@ -279,8 +281,9 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 	local lureX, goalX, velX = 0.5, 0.5, 0
 	local sinkHeld, speed, travel = false, 1, 0
 	local lastMouse = UserInputService:GetMouseLocation()
-	local function touchAt(input: InputObject)
-		if input.UserInputType == Enum.UserInputType.Touch then
+	-- a drag anywhere steers; touches on the SINK button (gameProcessed) don't
+	local function touchAt(input: InputObject, processed: boolean)
+		if input.UserInputType == Enum.UserInputType.Touch and not processed then
 			goalX = input.Position.X / root.AbsoluteSize.X
 		end
 	end
@@ -354,7 +357,8 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		end
 
 		local mouse = UserInputService:GetMouseLocation()
-		if (mouse - lastMouse).Magnitude > 1 then
+		-- touch also moves the mouse location (incl. presses on SINK), so only real mice steer here
+		if Ui.input ~= "Touch" and (mouse - lastMouse).Magnitude > 1 then
 			goalX = mouse.X / root.AbsoluteSize.X
 			lastMouse = mouse
 		end

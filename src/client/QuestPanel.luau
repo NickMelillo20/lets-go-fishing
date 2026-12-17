@@ -132,7 +132,8 @@ local function render(force: boolean?)
 			order += 1
 			local progress = Progress.questProgress(data, q, period)
 			local claimed = period.claimed[q.id] == true
-			local done = progress >= q.goal
+			local target = Progress.questTarget(q, data)
+			local done = progress >= target
 			local row = Ui.make("Frame", {
 				BackgroundColor3 = Ui.colors.panelLight,
 				Size = UDim2.new(1, -10, 0, 84),
@@ -152,11 +153,11 @@ local function render(force: boolean?)
 				Parent = row,
 			}, { Ui.corner(11) })
 			Ui.make("Frame", {
-				Size = UDim2.fromScale(math.max(0.04, progress / q.goal), 1),
+				Size = UDim2.fromScale(math.max(0.04, progress / target), 1),
 				BackgroundColor3 = if done then Ui.colors.good else Ui.colors.blue,
 				Parent = bar,
 			}, { Ui.corner(11), Ui.shine() })
-			Ui.label(`{NumberFormat.short(progress)}/{NumberFormat.short(q.goal)}`, {
+			Ui.label(`{NumberFormat.short(progress)}/{NumberFormat.short(target)}`, {
 				Size = UDim2.fromScale(1, 1),
 				ZIndex = 2,
 				Parent = bar,

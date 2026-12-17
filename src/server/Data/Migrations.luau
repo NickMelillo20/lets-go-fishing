@@ -2,7 +2,7 @@
 -- steps[v] upgrades a save from schema v to v+1, in place on a copy. Append only; never edit old steps.
 -- Pure (no Roblox APIs) so tests/migrations.spec.luau can run it under Lune.
 
-local CURRENT = 7
+local CURRENT = 8
 
 -- Schema 7 snapshot: Normal non-Secret species per region (Config/Eggs at the time), to count completed regions.
 local REGIONS_V7: { { string } } = {
@@ -219,6 +219,12 @@ local steps: { [number]: (data: any) -> () } = {
 		data.stats.epicHatches = data.stats.epicHatches or epic
 		data.stats.legendaryHatches = data.stats.legendaryHatches or legendary
 		data.stats.mythicHatches = data.stats.mythicHatches or mythic
+	end,
+
+	-- 7 -> 8: player-chosen fishing region ("" = auto, by cast depth).
+	[7] = function(data)
+		data.settings = data.settings or {}
+		data.settings.region = data.settings.region or ""
 	end,
 }
 

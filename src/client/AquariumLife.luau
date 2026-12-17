@@ -9,7 +9,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local STEP = 1 / 30 -- update rate (s)
-local TANK_TOP = 12 -- swim ceiling above the sand (WorldService TANK_H 13, water 12.4)
+local TANK_TOP = 12 -- fallback swim ceiling above the sand if the tank's Water part is missing
 local MARGIN = 2.5 -- keep fish this far from the glass
 local FAR = 150 -- beyond this from the camera, keep simulating but skip PivotTo / sway
 
@@ -68,14 +68,21 @@ local function addFish(model: Instance)
 				end
 			end
 		end
-		-- swim box: the floor minus a margin (wider for big fish), from the sand to just under the surface
-		local ext = model:GetExtentsSize()
+		-- swim box: the floor minus a margin (wider for big fish), from the sand to just under the surface.
+		-- The pivot sits at the belly, so measure how far the model reaches below and above it.
+		local box, ext = model:GetBoundingBox()
+		local pivotY = model:GetPivot().Position.Y
+		local below = pivotY - (box.Position.Y - ext.Y / 2)
+		local above = box.Position.Y + ext.Y / 2 - pivotY
 		local m = MARGIN + math.max(ext.X, ext.Z) / 2
 		local half, top = base.Size / 2, base.Position.Y + base.Size.Y / 2
+		local water = (base.Parent :: Instance):FindFirstChild("Water")
+		local surface = if water and water:IsA("BasePart") then water.Position.Y + water.Size.Y / 2 else top + TANK_TOP
 		local hx, hz = math.max(half.X - m, 1), math.max(half.Z - m, 1)
-		local yLo = top + 1 + ext.Y * 0.5
+		local yLo = top + 0.8 + below
 		local lo = Vector3.new(base.Position.X - hx, yLo, base.Position.Z - hz)
-		local hi = Vector3.new(base.Position.X + hx, math.max(top + TANK_TOP - ext.Y, yLo), base.Position.Z + hz)
+		-- 1 stud headroom covers the 0.3 bob and the climb tilt
+		local hi = Vector3.new(base.Position.X + hx, math.max(surface - 1 - above, yLo), base.Position.Z + hz)
 		local start = model:GetPivot() -- the server-placed spot is just the start point
 		local look = start.LookVector
 		local flat = Vector3.new(look.X, 0, look.Z)

@@ -43,22 +43,39 @@ end
 -- Water tint and plants from the owner's aquarium upgrades (Config/Aquarium).
 local function refreshTank(plot: WorldService.Plot, data: any)
 	local upgrades = data.upgrades or {}
-	local water = Aquarium.water[math.clamp((upgrades.water or 0) + 1, 1, #Aquarium.water)]
-	WorldService.tintWater(plot, Color3.fromHex(water.color))
+	local waterLevel = math.clamp(upgrades.water or 0, 0, #Aquarium.water - 1)
+	local waterColor = Color3.fromHex(Aquarium.water[waterLevel + 1].color)
+	local prevWater = plot.water:GetAttribute("Level")
+	WorldService.tintWater(plot, waterColor)
+	plot.water:SetAttribute("Level", waterLevel)
+	if prevWater ~= nil and prevWater ~= waterLevel then -- nil = just loaded: no party on join
+		WorldService.celebrate(plot, waterColor)
+	end
 
 	local level = math.clamp(upgrades.plants or 0, 0, #Aquarium.plants - 1)
-	if plot.plants:GetAttribute("Level") == level then
+	local prevPlants = plot.plants:GetAttribute("Level")
+	if prevPlants == level then
 		return -- unchanged: don't rebuild (refresh runs on every placement)
 	end
 	plot.plants:ClearAllChildren()
 	plot.plants:SetAttribute("Level", level)
+	if prevPlants ~= nil then
+		WorldService.celebrate(plot, Color3.fromHex("#7CFF4F"))
+	end
 	local kinds = Aquarium.plants[level + 1].kinds
 	if #kinds == 0 then
 		return
 	end
 	local rng = Random.new(plot.index) -- same plants every rebuild of this plot
-	for _, spot in WorldService.plantSpots(plot, math.min(6 + level * 2, 14)) do
-		local model = Plants.build(kinds[rng:NextInteger(1, #kinds)], rng)
+	local grow = 0.9 + level * 0.12 -- each tier's plants are bigger, not just more
+	for i, spot in WorldService.plantSpots(plot, math.min(6 + level * 2, 14)) do
+		-- newest kind first and most often, so each tier's new plant is what you notice
+		local model = Plants.build(kinds[#kinds - (i - 1) % #kinds], rng)
+		model:ScaleTo(model:GetScale() * grow)
+		local h = model:GetExtentsSize().Y
+		if h > 11 then -- stay under the water surface (water is 12.4 tall)
+			model:ScaleTo(model:GetScale() * 11 / h)
+		end
 		model:PivotTo(plot.base.CFrame * spot)
 		model.Parent = plot.plants
 	end

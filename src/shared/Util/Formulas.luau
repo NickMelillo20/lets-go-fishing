@@ -48,6 +48,23 @@ function Formulas.castDepth(maxDepth: number, power: number, minPower: number): 
 	return maxDepth * (minPower + (1 - minPower) * math.clamp(power, 0, 1))
 end
 
+-- Depth range [lo, hi] inside region `id` of `regions` (shallow -> deep, each { id, minDepth }), or
+-- nil when the id is unknown or minDepth > reach. hi stops 0.1 m short of the next region so a cast
+-- at hi still lands in this region.
+function Formulas.regionRange(regions: { any }, id: string, reach: number): (number?, number?)
+	for i, r in regions do
+		if r.id == id then
+			if r.minDepth > reach then
+				return nil, nil
+			end
+			local nextR = regions[i + 1]
+			local hi = if nextR then math.min(nextR.minDepth - 0.1, reach) else reach
+			return r.minDepth, math.max(r.minDepth, hi)
+		end
+	end
+	return nil, nil
+end
+
 -- Luck for an egg: zoneFrac (0..1) = how far past the zone's start the hook went,
 -- times the rod's luck, clamped to [1, cap].
 function Formulas.castLuck(zoneFrac: number, depthLuck: number, rodLuck: number, cap: number): number

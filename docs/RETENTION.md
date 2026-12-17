@@ -10,7 +10,7 @@ Launch goals are hypotheses, not benchmarks: D1 >= 20%, D7 >= 6%, D30 >= 2%, med
 | Offline income (50%, 8 h) | D1 | Coins waiting gives a reason to return |
 | Login streak, resets to Day 1 on a missed day (user call, 2026-12-16) | D7 | Daily return habit |
 | Visible pity counters | Session length, D7 | Bad luck still shows progress |
-| Daily quests (4 a day from a pool of 16) and weekly quests (4 a week from 13) | D7, sessions/user | Fresh small goals each visit; rotation keeps them from going stale |
+| Daily quests (4 a day from a pool of 16) and weekly quests (4 a week from 13) | D7, sessions/user | Fresh small goals each visit; rotation keeps them from going stale; coin goals are minutes of current income (`goalSeconds`), so they never go trivial |
 | 66 achievements (catches per rarity, variants, income, depth per region, upgrades, regions completed, casts, coins, play time) | D7, D30 | Always a next goal; many give permanent luck or a title |
 | Region award: +2% coins forever per completed region, +3% more with its Secret | D7, D30 | Visible collection gaps pay off permanently |
 | Aquarium water colors (coins) and plants (luck) | Session length | Visible tank upgrades as mid-term coin sinks |

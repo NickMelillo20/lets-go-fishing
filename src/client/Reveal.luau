@@ -92,7 +92,7 @@ local function letterbox(screen: ScreenGui, reduced: boolean): TextLabel
 		})
 		TweenService:Create(bar, TweenInfo.new(0.3), { Size = UDim2.fromScale(1, h) }):Play()
 	end
-	return Ui.label("CLICK TO CONTINUE", {
+	return Ui.label(Ui.prompt("CLICK TO CONTINUE", "PRESS A TO CONTINUE", "TAP TO CONTINUE"), {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -14),
 		Size = UDim2.new(0.5, 0, 0.05, 0),
@@ -259,14 +259,31 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	})
 	local statusScale = Ui.make("UIScale", { Parent = status })
 	local skipped = State.data ~= nil and State.data.settings.skipHatch == true -- Settings: fast reveal
-	local skip = Ui.button("Skip", Ui.colors.panelLight, function()
+	local skip = Ui.button(Ui.prompt("Skip", "Skip", "Tap to skip"), Ui.colors.panelLight, function()
 		skipped = true
 	end, {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0.76),
-		Size = UDim2.fromOffset(120, 44),
+		Size = UDim2.fromOffset(160, 48),
 		Parent = screen,
 	})
+	-- tap anywhere skips too (after a beat, so a stray tap from the dive doesn't)
+	local skipShownAt = os.clock()
+	local skipAnywhere = Ui.make("TextButton", {
+		BackgroundTransparency = 1,
+		Text = "",
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 0,
+		Parent = screen,
+	})
+	skipAnywhere.Activated:Connect(function()
+		if os.clock() - skipShownAt > 0.3 then
+			skipped = true
+		end
+	end)
+	skip.Destroying:Connect(function()
+		skipAnywhere:Destroy()
+	end)
 
 	local start = os.clock()
 	local intensity = 0
@@ -585,6 +602,15 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 				close()
 			end
 		end)
+	-- gamepad: A continues (the full-screen button isn't selectable)
+	table.insert(
+		conns,
+		game:GetService("UserInputService").InputBegan:Connect(function(input)
+			if input.KeyCode == Enum.KeyCode.ButtonA and os.clock() - shownAt > 0.5 then
+				close()
+			end
+		end)
+	)
 	table.insert(
 		conns,
 		RunService.RenderStepped:Connect(function()

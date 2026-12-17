@@ -12,7 +12,8 @@
 - [ ] First release commit
 
 ## Next
-- [ ] Pacing pass on the new regions (sim: Forgotten Deep first catch ~10 h, see ECONOMY.md)
+- [x] Pacing pass v2.2 (sim: region 2 ~27 min, 3 ~1.6 h, 4 ~4.3 h, 5 ~10 h, Forgotten Deep ~158 h; see ECONOMY.md)
+- [ ] Playtest the pacing: first water tier ~10 min and plants ~15 min must be visible in the tank
 - [ ] Inventory actions: lock, favorite
 - [ ] More hook skins and decorations
 - [ ] Mesh pass: replace primitive animals with imported meshes

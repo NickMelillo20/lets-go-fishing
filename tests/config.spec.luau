@@ -195,6 +195,18 @@ return function(test)
 		assert(Economy.upgrades.water.maxLevel == #Aquarium.water - 1, "water maxLevel")
 		assert(Economy.upgrades.plants.maxLevel == #Aquarium.plants - 1, "plants maxLevel")
 		assert(Economy.startingPens == 3, "aquarium starts at 3 slots")
+		local scaled = 0
+		for _, list in { Quests.daily, Quests.weekly } do
+			for _, q in list do
+				if q.goalSeconds then
+					assert(q.goalSeconds > 0 and q.goal > 0 and q.stat == "coinsEarned", `{q.id}: goalSeconds`)
+					scaled += 1
+				end
+			end
+		end
+		assert(scaled >= 3, "coin quests scale with income")
+		-- first water / plants tier stays an early buy (seen in the first ~10-20 minutes)
+		assert(Economy.upgrades.water.base <= 100000 and Economy.upgrades.plants.base <= 300000, "early tiers")
 	end)
 
 	test("variants: Normal 98.9 / Shiny 1 / Prismatic 0.1, income x1 / x3 / x10", function()

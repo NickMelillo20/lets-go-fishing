@@ -22,6 +22,8 @@ local FishingFx = require(script.Parent.FishingFx)
 local DiveScene = require(script.Parent.DiveScene)
 local Sfx = require(script.Parent.Sfx)
 local HoldFish = require(script.Parent.HoldFish)
+local RegionPicker = require(script.Parent.RegionPicker)
+local State = require(script.Parent.State)
 
 local METER_H = 380
 local NO_REPLY = 3 -- s after the cast to wait for the server before giving up
@@ -64,6 +66,7 @@ local keyHint = Ui.label(if UserInputService.TouchEnabled then "" else "[E]", {
 local function showButton(visible: boolean)
 	castButton.Visible = visible
 	keyHint.Visible = visible
+	RegionPicker.setVisible(visible)
 end
 
 -- ---------------------------------------------------------------- helpers
@@ -102,6 +105,17 @@ local function meter(parent: Instance): (Frame, (number) -> ())
 		BackgroundColor3 = Ui.colors.panel,
 		Parent = parent,
 	}, { Ui.corner(16), Ui.stroke(Ui.colors.ink, 4) })
+	local data = State.data
+	if data then -- which region this cast fishes, and its depth range
+		local egg = RegionPicker.current(data)
+		Ui.label(`🌊 {egg.name}\n{RegionPicker.rangeText(data, egg.id)}`, {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 0, -12),
+			Size = UDim2.fromOffset(240, 56),
+			TextColor3 = Color3.fromHex(egg.color),
+			Parent = bar,
+		})
+	end
 	local grades = meterCfg.grades
 	for i, g in grades do
 		local top = if i == 1 then 1 else grades[i - 1].at

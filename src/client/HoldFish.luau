@@ -124,15 +124,51 @@ end, { Size = UDim2.fromOffset(200, 68), Parent = bar })
 local slotButton = Ui.button("➕ BUY SLOT", Ui.colors.accent, function()
 	buyRemote:FireServer("pens")
 end, { Size = UDim2.fromOffset(200, 68), Parent = bar })
+Ui.fit(bar)
 
 local hint = Ui.label("🐠 Walk into your aquarium to place it!", {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -190),
-	Size = UDim2.fromOffset(700, 40),
+	Size = UDim2.new(0.9, 0, 0, 40),
 	TextColor3 = Ui.colors.accent,
 	Visible = false,
 	Parent = screen,
 })
+
+-- Touch: buttons go to a 2x2 grid on the right, in thumb reach above the jump button.
+-- Mouse/gamepad: one row at the bottom center.
+Ui.onInput(function(input)
+	local touch = input == "Touch"
+	placeButton.Text = Ui.prompt("🐟 PLACE  [E]", "🐟 PLACE  (Y)", "🐟 PLACE")
+	for _, l in bar:GetChildren() do
+		if l:IsA("UIGridStyleLayout") then
+			l:Destroy()
+		end
+	end
+	if touch then
+		Ui.make("UIGridLayout", {
+			CellSize = UDim2.fromOffset(220, 68),
+			CellPadding = UDim2.fromOffset(12, 12),
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			VerticalAlignment = Enum.VerticalAlignment.Bottom,
+			Parent = bar,
+		})
+	else
+		Ui.make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+			Padding = UDim.new(0, 12),
+			Parent = bar,
+		})
+	end
+	bar.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0.5, 1)
+	bar.Position = if touch then UDim2.new(1, -12, 1, -140) else UDim2.new(0.5, 0, 1, -110)
+	bar.Size = if touch then UDim2.fromOffset(452, 148) else UDim2.fromOffset(700, 72)
+	-- touch: under the goal text, between the menu (left) and stats (right)
+	hint.Position = if touch then UDim2.new(0.5, 0, 0, 56) else UDim2.new(0.5, 0, 1, -190)
+	hint.Size = if touch then UDim2.new(0.45, 0, 0, 40) else UDim2.new(0.9, 0, 0, 40)
+	hint.AnchorPoint = if touch then Vector2.new(0.5, 0) else Vector2.new(0.5, 1)
+end)
 
 function drop(message: string?)
 	if held then

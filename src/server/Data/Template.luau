@@ -3,7 +3,7 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 7,
+	schemaVersion = 8,
 
 	coins = 0,
 	level = 1,
@@ -35,7 +35,7 @@ return {
 	weekly = { week = 0, base = {}, claimed = {} }, -- week = UTC week number
 	daily = { day = 0, streak = 0 }, -- last claimed login-reward day and streak length
 	ftue = { step = 0 },
-	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false, screenShake = true },
+	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false, screenShake = true, region = "" },
 	stats = {
 		casts = 0,
 		hatches = 0, -- animals caught

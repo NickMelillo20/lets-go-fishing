@@ -115,16 +115,22 @@ function Progress.periodQuests(data: any, period: any): { any }
 	return if period == data.weekly then Progress.weeklyQuests(period.week) else Progress.dailyQuests(period.day)
 end
 
+-- A quest's goal. goalSeconds = seconds of the player's current income, at least q.goal, so coin
+-- quests keep pace late game (the goal follows income as it grows during the period).
+function Progress.questTarget(q: any, data: any): number
+	return if q.goalSeconds then Progress.incomeCoins(data, q.goalSeconds, q.goal) else q.goal
+end
+
 -- period = data.quests (daily) or data.weekly: progress = stat growth since the period's base.
 function Progress.questProgress(data: any, q: any, period: any?): number
 	local p = period or data.quests
 	local base = p.base[q.stat] or 0
-	return math.clamp((data.stats[q.stat] or 0) - base, 0, q.goal)
+	return math.clamp((data.stats[q.stat] or 0) - base, 0, Progress.questTarget(q, data))
 end
 
 function Progress.questClaimable(data: any, q: any, period: any?): boolean
 	local p = period or data.quests
-	if Progress.questProgress(data, q, p) < q.goal or p.claimed[q.id] then
+	if Progress.questProgress(data, q, p) < Progress.questTarget(q, data) or p.claimed[q.id] then
 		return false
 	end
 	for _, active in Progress.periodQuests(data, p) do

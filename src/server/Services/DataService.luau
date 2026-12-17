@@ -4,11 +4,13 @@
 -- written over a save we could not read.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ProfileStore = require(script.Parent.Parent.Vendor.ProfileStore)
 local Template = require(script.Parent.Parent.Data.Template)
 local Migrations = require(script.Parent.Parent.Data.Migrations)
 local Net = require(script.Parent.Parent.Net)
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 
 local STORE_NAME = "PlayerData_v1"
 local SYNC_INTERVAL = 0.25 -- seconds; dirty players are synced in one batch
@@ -30,6 +32,10 @@ local SETTINGS: { [string]: (any) -> boolean } = {
 	end,
 	skipHatch = function(v)
 		return type(v) == "boolean"
+	end,
+	-- "" = auto; a region id is also checked against the player's Reach in the handler
+	region = function(v)
+		return type(v) == "string" and #v <= 40
 	end,
 }
 
@@ -88,6 +94,14 @@ local function load(player: Player)
 	end
 
 	profiles[player] = profile
+	-- StartSessionAsync waited for the API check, so the state is final here.
+	if ProfileStore.DataStoreState ~= "Access" then
+		warn(`[DataService] DataStores unavailable ({ProfileStore.DataStoreState}): progress will NOT be saved`)
+		Net.fire(player, "Notify", {
+			kind = "bad",
+			text = "⚠️ Saving is OFF in Studio: publish the place, then Game Settings → Security → Enable Studio Access to API Services",
+		})
+	end
 	for _, cb in loadedCallbacks do
 		task.spawn(cb, player, profile.Data)
 	end
@@ -172,6 +186,9 @@ function DataService.start()
 	end, function(player: Player, key: string, value: any)
 		local data = DataService.get(player)
 		if data then
+			if key == "region" and value ~= "" and AnimalStats.regionRange(data, value) == nil then
+				return -- unknown or not yet unlocked
+			end
 			data.settings[key] = value
 			DataService.markDirty(player)
 		end

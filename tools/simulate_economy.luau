@@ -8,6 +8,8 @@
 --   * gains rod.train x Economy.training.perSecond each second while in the training circle
 --   * cast strength rolled like the server: 1 - u^2 (mostly near full)
 --   * hatches every egg right away; best animals fill the pens
+--   * region choice (settings.region): every BACKFILL_EVERY-th cast goes to the shallowest region not yet
+--     complete (all non-Secret animals found), anywhere in that region; the rest fish at full reach
 --   * buys the cheapest affordable upgrade whenever it can (rod, reel, capacity, ads, water, plants)
 --   * water adds to the coin multiplier, plants multiply cast luck, completed regions add Aquarium.regionBonus
 --     (shines are not rolled here: every catch counts as a Normal discovery)
@@ -29,7 +31,9 @@ local NumberFormat = require("../src/shared/Util/NumberFormat")
 local CAST_OVERHEAD = 2
 local REEL_UP = 0.6 -- matches FishingService
 local TRAIN_SHARE = 0.4
-local CHECKPOINTS = { 5 * 60, 30 * 60, 3600, 5 * 3600, 10 * 3600, 25 * 3600, 50 * 3600, 100 * 3600 }
+local BACKFILL_EVERY = 4
+local CHECKPOINTS =
+	{ 5 * 60, 30 * 60, 3600, 2 * 3600, 5 * 3600, 10 * 3600, 25 * 3600, 50 * 3600, 100 * 3600, 150 * 3600, 200 * 3600 }
 
 math.randomseed(tonumber(process.args[1]) or 1)
 
@@ -134,10 +138,20 @@ end
 
 local function castAndHatch(): number
 	local f = Economy.fishing
-	local depth = Formulas.castDepth(s.reach, 1 - math.random() ^ 2, f.minPower)
+	local power = 1 - math.random() ^ 2
+	local depth = Formulas.castDepth(s.reach, power, f.minPower)
 	local eggIndex = eggIndexAt(depth)
-	local egg = Eggs[eggIndex]
 	s.bestEgg = math.max(s.bestEgg, eggIndex)
+	if s.hatches % BACKFILL_EVERY == 0 then
+		for j = 1, eggIndex - 1 do
+			if not regions[j].done then
+				eggIndex = j
+				depth = Eggs[j].minDepth + power * (Eggs[j + 1].minDepth - Eggs[j].minDepth)
+				break
+			end
+		end
+	end
+	local egg = Eggs[eggIndex]
 	local nextDepth = if Eggs[eggIndex + 1] then Eggs[eggIndex + 1].minDepth else egg.minDepth * 2
 	local frac = (depth - egg.minDepth) / (nextDepth - egg.minDepth)
 	local luck = math.min(
@@ -191,7 +205,8 @@ local function shop()
 		s.coins -= cost
 		s.levels[cheapest] += 1
 		if
-			cheapest == "rod"
+			s.t <= 1800
+			or cheapest == "rod"
 			or cheapest == "water"
 			or cheapest == "plants"
 			or (cheapest == "pens" and s.levels.pens % 5 == 0)

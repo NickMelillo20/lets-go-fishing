@@ -10,7 +10,7 @@ The deeper your hook can reach, the rarer the region and the animals.
 User asked to model the loop on the "range" collector genre (e.g. Snipe For Animals: train range, buy better gear for luck, areas open by range, pen income). We take the loop conventions only. Names, regions, numbers, art and UI are our own.
 
 ## Core loop
-1. **Train Reach** AFK at the fishing pond: every second adds `rod.train x 0.07` metres. Reach = max cast depth and unlocks regions.
+1. **Train Reach** AFK at the fishing pond: every second adds `rod.train x 0.03` metres. Reach = max cast depth and unlocks regions.
 2. **Cast** from the dock: a timing meter bounces (1.2 s period). Stop it: depth = reach x (0.7..1 by meter value); the grade multiplies luck and shine chance (PERFECT x2, GREAT x1.5, GOOD x1.2, OK x1).
 3. **Dive**: the hook sinks on its own (hold S / Down / on-screen button to sink faster). Steer it into one of 8 swimmers. Each is a full server roll of the region at your luck; the one you hook is the one you get. No catch = nothing.
 4. **Catch reveal**: rarity-specific animation, sound and particles. Odds show as "1 in X".

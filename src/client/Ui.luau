@@ -6,8 +6,78 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local UserInputService = game:GetService("UserInputService")
+
 local Sfx = require(script.Parent.Sfx)
 local Ui = {}
+
+-- Input type: "Touch" | "Gamepad" | "KeyboardAndMouse". PreferredInput when the engine has it,
+-- else the last input used.
+local function readInput(): string
+	local ok, pref = pcall(function()
+		return (UserInputService :: any).PreferredInput
+	end)
+	if ok and pref then
+		return pref.Name
+	end
+	local last = UserInputService:GetLastInputType()
+	if last == Enum.UserInputType.Touch then
+		return "Touch"
+	elseif string.find(last.Name, "Gamepad") then
+		return "Gamepad"
+	elseif last == Enum.UserInputType.Keyboard or string.find(last.Name, "Mouse") then
+		return "KeyboardAndMouse"
+	end
+	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+		then "Touch"
+		else "KeyboardAndMouse"
+end
+Ui.input = readInput()
+local inputListeners: { (string) -> () } = {}
+local function refreshInput()
+	local now = readInput()
+	if now ~= Ui.input then
+		Ui.input = now
+		for _, fn in inputListeners do
+			task.spawn(fn, now)
+		end
+	end
+end
+pcall(function()
+	UserInputService:GetPropertyChangedSignal("PreferredInput" :: any):Connect(refreshInput)
+end)
+UserInputService.LastInputTypeChanged:Connect(refreshInput)
+
+-- Calls fn now and whenever the input type changes.
+function Ui.onInput(fn: (string) -> ())
+	table.insert(inputListeners, fn)
+	task.spawn(fn, Ui.input)
+end
+
+-- Picks the prompt text for the current input type.
+function Ui.prompt(keyboard: string, gamepad: string, touch: string): string
+	return if Ui.input == "Touch" then touch elseif Ui.input == "Gamepad" then gamepad else keyboard
+end
+
+-- One scale for fixed-pixel HUD pieces, from the viewport's short side (phone ~0.6, desktop 1-1.1).
+function Ui.scaleFactor(): number
+	local view = workspace.CurrentCamera.ViewportSize
+	return math.clamp(math.min(view.X, view.Y) / 820, 0.6, 1.1)
+end
+
+-- Adds a UIScale to obj that follows Ui.scaleFactor(). Don't use on a button (pop() owns its UIScale).
+function Ui.fit(obj: GuiObject): UIScale
+	local s = Ui.make("UIScale", { Scale = Ui.scaleFactor(), Parent = obj })
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		s.Scale = Ui.scaleFactor()
+	end)
+	return s
+end
+
+-- Short screens (landscape phones): panels go near full screen.
+function Ui.small(): boolean
+	return workspace.CurrentCamera.ViewportSize.Y < 500
+end
 
 Ui.colors = {
 	ink = Color3.fromHex("#14161F"), -- outlines and text stroke
@@ -70,7 +140,7 @@ function Ui.screen(name: string, order: number?): ScreenGui
 	return Ui.make("ScreenGui", {
 		Name = name,
 		ResetOnSpawn = false,
-		IgnoreGuiInset = false,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, -- clear of the top bar and notches
 		DisplayOrder = order or 0,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
@@ -84,7 +154,10 @@ function Ui.label(text: string, props: { [string]: any }?): TextLabel
 		Text = text,
 		TextColor3 = Ui.colors.text,
 		TextScaled = true,
-	}, { Ui.make("UIStroke", { Thickness = 2, Color = Ui.colors.ink }) })
+	}, {
+		Ui.make("UIStroke", { Thickness = 2, Color = Ui.colors.ink }),
+		Ui.make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 100 }),
+	})
 	for k, v in props or {} do
 		(l :: any)[k] = v
 	end
@@ -134,6 +207,7 @@ function Ui.button(text: string, color: Color3, onClick: () -> (), props: { [str
 			PaddingTop = UDim.new(0, 5),
 			PaddingBottom = UDim.new(0, 5),
 		}),
+		Ui.make("UITextSizeConstraint", { MinTextSize = 14, MaxTextSize = 100 }),
 	})
 	for k, v in props or {} do
 		(b :: any)[k] = v
@@ -178,16 +252,30 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 	if closeCurrent then
 		closeCurrent()
 	end
+	local small = Ui.small()
+	-- touch: dim backdrop makes the panel modal; tapping outside closes it
+	local backdrop: TextButton? = nil
+	if Ui.input == "Touch" then
+		backdrop = Ui.make("TextButton", {
+			Text = "",
+			AutoButtonColor = false,
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BackgroundTransparency = 0.55,
+			Size = UDim2.fromScale(1, 1),
+			Parent = screen,
+		})
+	end
 	local frame = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(0.55, 0.75),
+		-- small screens: shifted right of the menu tiles, near full height
+		Position = if small then UDim2.fromScale(0.58, 0.5) else UDim2.fromScale(0.5, 0.5),
+		Size = if small then UDim2.fromScale(0.78, 0.96) else UDim2.fromScale(0.55, 0.75),
 		BackgroundColor3 = Ui.colors.panel,
 		Parent = screen,
 	}, {
 		Ui.corner(18),
 		Ui.stroke(Ui.colors.ink, 4),
-		Ui.make("UISizeConstraint", { MinSize = Vector2.new(320, 320), MaxSize = Vector2.new(720, 560) }),
+		Ui.make("UISizeConstraint", { MinSize = Vector2.new(300, 220), MaxSize = Vector2.new(720, 560) }),
 	})
 	local header = Ui.make("Frame", {
 		BackgroundColor3 = color or Ui.colors.blue,
@@ -237,9 +325,15 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 				:Play()
 		end
 		frame.Interactable = false
+		if backdrop then
+			backdrop:Destroy()
+		end
 		task.delay(0.14, function()
 			frame:Destroy()
 		end)
+	end
+	if backdrop then
+		backdrop.Activated:Connect(close)
 	end
 	Ui.button("X", Ui.colors.bad, close, {
 		Size = UDim2.fromOffset(48, 46),
@@ -262,6 +356,18 @@ end
 function Ui.closePanel()
 	if closeCurrent then
 		closeCurrent()
+	end
+end
+
+-- Menu tile handler: opens the panel, or closes it when it is already open (however it was opened,
+-- tile or world prompt). `name` is the panel's ScreenGui name.
+function Ui.toggle(name: string, open: () -> ()): () -> ()
+	return function()
+		if openScreen and openScreen.Name == name then
+			Ui.closePanel()
+		else
+			open()
+		end
 	end
 end
 

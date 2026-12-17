@@ -15,7 +15,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
-local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
 local Analytics = require(script.Parent.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local HatchService = require(script.Parent.HatchService)
@@ -92,8 +91,7 @@ local function onCast(player: Player, elapsed: number)
 	local grade = Progress.grade(value)
 
 	local now = os.time()
-	local depth = Formulas.castDepth(AnimalStats.maxDepth(data), value, Economy.fishing.minPower)
-	depth = math.floor(depth * 10) / 10
+	local depth = AnimalStats.castDepth(data, value) -- re-checks the chosen region is unlocked
 	local egg = AnimalStats.eggAt(depth)
 	local passLuck = player:GetAttribute("PassLuck") or 1 -- permanent luck game passes (ShopService)
 	local luck = AnimalStats.castLuck(data, depth)

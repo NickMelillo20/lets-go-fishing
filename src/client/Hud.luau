@@ -79,65 +79,92 @@ local buttons = Ui.make("Frame", {
 		SortOrder = Enum.SortOrder.LayoutOrder,
 	}),
 })
-local menuScale = Ui.make("UIScale", { Parent = buttons })
-local function fitMenu()
-	local view = workspace.CurrentCamera.ViewportSize
-	menuScale.Scale = math.clamp(math.min(view.X, view.Y) / 820, 0.6, 1.1)
-end
-fitMenu()
-workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitMenu)
+Ui.fit(buttons)
+Ui.fit(stats)
 
--- Tile click opens its panel, or closes it when that panel is already the open one.
-local function toggle(open: () -> ()): () -> ()
-	local mine: ScreenGui? = nil
-	return function()
-		if mine and Ui.openScreen() == mine then
-			Ui.closePanel()
-			return
-		end
-		open()
-		mine = Ui.openScreen()
+-- Touch: the thumbstick owns the bottom-left and jump the bottom-right, so stats go top-right and the
+-- menu hugs the top-left. Mouse/gamepad keep stats bottom-left and the menu mid-left.
+local touchLayout: boolean? = nil
+local function layout(input: string)
+	local touch = input == "Touch"
+	if touch == touchLayout then
+		return
 	end
+	touchLayout = touch
+	stats.AnchorPoint = if touch then Vector2.new(1, 0) else Vector2.new(0, 1)
+	stats.Position = if touch then UDim2.new(1, -10, 0, 6) else UDim2.new(0, 16, 1, -14)
+	local list = stats:FindFirstChildOfClass("UIListLayout") :: UIListLayout
+	list.VerticalAlignment = if touch then Enum.VerticalAlignment.Top else Enum.VerticalAlignment.Bottom
+	list.HorizontalAlignment = if touch then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left
+	for _, l in stats:GetChildren() do
+		if l:IsA("TextLabel") then
+			l.TextXAlignment = if touch then Enum.TextXAlignment.Right else Enum.TextXAlignment.Left
+		end
+	end
+	buttons.AnchorPoint = if touch then Vector2.new(0, 0) else Vector2.new(0, 0.5)
+	buttons.Position = if touch then UDim2.fromOffset(10, 8) else UDim2.new(0, 14, 0.4, 0)
+	-- narrower goal text so it clears the menu (left) and stats (right) on phones
+	objectiveLabel.Size = if touch then UDim2.new(0.4, 0, 0, 40) else UDim2.new(0.6, 0, 0, 46)
 end
 
-local shopTile =
-	Ui.tile("🛒", "Shop", Ui.colors.accent, toggle(ShopPanel.open), { LayoutOrder = 1, Parent = buttons })
-local questTile =
-	Ui.tile("📜", "Quests", Ui.colors.orange, toggle(QuestPanel.open), { LayoutOrder = 2, Parent = buttons })
+local shopTile = Ui.tile(
+	"🛒",
+	"Shop",
+	Ui.colors.accent,
+	Ui.toggle("ShopPanel", ShopPanel.open),
+	{ LayoutOrder = 1, Parent = buttons }
+)
+local questTile = Ui.tile(
+	"📜",
+	"Quests",
+	Ui.colors.orange,
+	Ui.toggle("QuestPanel", QuestPanel.open),
+	{ LayoutOrder = 2, Parent = buttons }
+)
 local indexTile = Ui.tile(
 	"📖",
 	"Index",
 	Ui.colors.purple,
-	toggle(function()
+	Ui.toggle("IndexPanel", function()
 		seenDiscoveries = State.data and AnimalStats.discoveries(State.data) or seenDiscoveries
 		IndexPanel.open()
 	end),
 	{ LayoutOrder = 3, Parent = buttons }
 )
-local bagTile =
-	Ui.tile("🎒", "Inventory", Ui.colors.blue, toggle(ZooPanel.open), { LayoutOrder = 4, Parent = buttons })
+local bagTile = Ui.tile(
+	"🎒",
+	"Inventory",
+	Ui.colors.blue,
+	Ui.toggle("ZooPanel", ZooPanel.open),
+	{ LayoutOrder = 4, Parent = buttons }
+)
 local rewardTile = Ui.tile(
 	"🏆",
 	"Rewards",
 	Color3.fromHex("#FF6FB5"),
-	toggle(RewardsPanel.open),
+	Ui.toggle("RewardsPanel", RewardsPanel.open),
 	{ LayoutOrder = 5, Parent = buttons }
 )
-local upgradeTile =
-	Ui.tile("⭐", "Upgrade", Ui.colors.good, toggle(UpgradePanel.open), { LayoutOrder = 6, Parent = buttons })
+local upgradeTile = Ui.tile(
+	"⭐",
+	"Upgrade",
+	Ui.colors.good,
+	Ui.toggle("UpgradePanel", UpgradePanel.open),
+	{ LayoutOrder = 6, Parent = buttons }
+)
 -- catch odds moved into the Aquarium panel (keeps the menu at 8 tiles)
 Ui.tile(
 	"🐠",
 	"Aquarium",
 	Color3.fromHex("#36C5C5"),
-	toggle(AquariumPanel.open),
+	Ui.toggle("AquariumPanel", AquariumPanel.open),
 	{ LayoutOrder = 7, Parent = buttons }
 )
 Ui.tile(
 	"⚙️",
 	"Settings",
 	Color3.fromHex("#7A8299"),
-	toggle(SettingsPanel.open),
+	Ui.toggle("SettingsPanel", SettingsPanel.open),
 	{ LayoutOrder = 8, Parent = buttons }
 )
 local _ = bagTile
@@ -240,6 +267,14 @@ local function boostChip(color: Color3): TextLabel
 end
 local luckChip = boostChip(Ui.colors.good)
 local coinChip = boostChip(Ui.colors.orange)
+Ui.fit(boostList)
+Ui.onInput(function(input)
+	layout(input)
+	-- touch: boost chips sit under the top-right stats
+	boostList.Position = if input == "Touch"
+		then UDim2.new(1, -10, 0, 6 + 230 * Ui.scaleFactor())
+		else UDim2.new(1, -16, 0, 64)
+end)
 local luckFrame, coinFrame = luckChip.Parent :: Frame, coinChip.Parent :: Frame
 
 local function clock(seconds: number): string

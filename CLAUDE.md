@@ -10,7 +10,7 @@ Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old spl
 5. You teleport home carrying the animal and place it in your tank yourself.
 6. Animals in the tank earn coins.
 
-**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 5, `round(250 * 1.65^n)`). Robux charms give permanent luck.
+**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, `round(1500 * 2.4^n)`). Robux charms give permanent luck.
 
 **Progression and collection:**
 - Index: every animal in 3 variants (Normal, Shiny, Prismatic). Each new discovery gives permanent luck, not coins.
@@ -82,6 +82,7 @@ Run the lead as the main agent: `claude --agent bigwabbit`. Subagents can't star
 | flow-rabbit | Player loop and playtests | Objective, WorldHints, CastGame flow, HoldFish, Studio MCP runs |
 | design-rabbit | Balance, content, docs | Config/ (except art parts), economy sim, README, TASKS, docs/ |
 | qa-rabbit | Review and gate (read-mostly) | finds bugs and exploits; runs stylua, selene, tests, build |
+| mobile-rabbit | Phone and accessibility pass | touch targets, safe areas, scaling, thumb reach, input glyphs (client UI files bigwabbit assigns) |
 | baby-rabbit (many) | Junior helpers for direct development: one small scoped task each (a function, config entry, doc section, test). Dispatched by bigwabbit or any rabbit's plan | only the files their task names |
 
 Rules: one owner per file at a time. Contracts are decided before parallel work. qa-rabbit gates before "done".

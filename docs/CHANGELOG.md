@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Pacing v2.2 (2026-12-16):
+  - Training 0.03 m/s per rod train (was 0.07). Rod train 1 / 1.5 / 5 / 17 / 70 / 250 / 580; Carbon 50M, Storm 5B.
+  - Water `40K x 13^n` and plants `150K x 13^n` (were 2M / 3M x 7^n): tier 1 lands at ~10 / ~15 min so the tank visibly changes early; the top tiers still cost about the same.
+  - Coin quests scale: optional `goalSeconds` = seconds of current income, at least `goal` (`Progress.questTarget`). Daily earn 10 min / 30 min, weekly 5 h of income.
+  - Sim models region choice (every 4th cast finishes the shallowest incomplete region) and runs to 200 h. Region 2 at ~27 min, 3 ~1.6 h, 4 ~4.3 h, 5 ~10 h, 6 ~23 h, 7 ~58 h, 8 ~158 h.
 - Slower economy and aquarium upgrades (2026-12-16):
   - Income rescaled: per region Common 1 / 1.5, Uncommon 3, Rare 6, Epic 12, Legendary 25, Mythic 60, Secret 200, x5 per region (was about x6, Secret 1000). A region's Secret loses to an Epic 3 regions deeper and a Common 4 deeper.
   - Tank starts at 3 slots; slots cost `round(1500 * 2.4^n)`. Training 0.07 m/s per rod train (was 0.5). Rods 1.5K / 300K / 30M / 3B / 300B / 20T.

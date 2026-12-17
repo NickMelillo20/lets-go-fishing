@@ -11,6 +11,7 @@ local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
+local RegionPicker = require(script.Parent.RegionPicker)
 
 local hatchRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("HatchRequest") :: RemoteEvent
 
@@ -48,7 +49,8 @@ local function render(force: boolean?)
 		return
 	end
 	local sum = summarize(data)
-	local parts = { tostring(selected), tostring(data.stats.hatches) }
+	local parts =
+		{ tostring(selected), tostring(data.stats.hatches), tostring(data.settings.region), tostring(data.reach) }
 	for _, egg in AnimalStats.eggs do
 		local s = sum[egg.id]
 		table.insert(parts, if s then `{s.count}:{s.bestLuck}` else "0")
@@ -73,6 +75,7 @@ local function render(force: boolean?)
 	})
 	local list = Ui.list(left, 8)
 
+	local fishing = RegionPicker.current(data).id
 	for i, egg in AnimalStats.eggs do
 		local s = sum[egg.id]
 		local count = if s then s.count else 0
@@ -96,9 +99,10 @@ local function render(force: boolean?)
 			BackgroundColor3 = Color3.fromHex(egg.color),
 			Parent = row,
 		}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(Color3.new(0, 0, 0), 2) })
-		Ui.label(`{egg.name}  x{count}`, {
+		local unlocked = table.find(AnimalStats.unlockedRegions(data), egg.id) ~= nil
+		Ui.label(`{egg.name}{if count > 0 then ` x{count}` else ""}  {RegionPicker.badge(data, egg)}`, {
 			Position = UDim2.fromOffset(54, 6),
-			Size = UDim2.new(1, -60, 0, 26),
+			Size = UDim2.new(1, -184, 0, 26),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = row,
 		})
@@ -112,12 +116,30 @@ local function render(force: boolean?)
 				else `cast below {NumberFormat.short(egg.minDepth)} m`,
 			{
 				Position = UDim2.fromOffset(54, 32),
-				Size = UDim2.new(1, -60, 0, 20),
+				Size = UDim2.new(1, -184, 0, 20),
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextColor3 = Ui.colors.muted,
 				Parent = row,
 			}
 		)
+		if unlocked then
+			local here = egg.id == fishing
+			Ui.button(
+				if here then "✓ Fishing" else "🎣 Fish here",
+				if here then Ui.colors.good else Ui.colors.blue,
+				function()
+					if not here then
+						RegionPicker.set(egg.id)
+					end
+				end,
+				{
+					AnchorPoint = Vector2.new(1, 0),
+					Position = UDim2.new(1, -8, 0, 8),
+					Size = UDim2.fromOffset(120, 48),
+					Parent = row,
+				}
+			)
+		end
 		if count > 0 then
 			local batch = math.min(count, Economy.fishing.hatchBatch)
 			Ui.button("Hatch 1", Ui.colors.purple, function()

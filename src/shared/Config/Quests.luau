@@ -4,6 +4,8 @@
 -- Achievements: lifetime; progress = the stat itself (or, kind "region", normal discoveries in a region;
 -- kind "collection", all normal discoveries). Rewards: coins (seconds of current income, at least
 -- minCoins), boost seconds, permanent luck, a title or a decoration (Config/Cosmetics).
+-- goalSeconds (optional): the goal is that many seconds of the player's current income, at least `goal`
+-- (Game/Progress.questTarget), so coin quests stay a real goal late game.
 -- Login streak: day n gets streak[min(n, #streak)]; missing a day resets to day 1.
 
 -- Daily pool: dailyCount of these are picked per UTC day (Game/Progress). Each takes about 5-10 minutes.
@@ -38,12 +40,20 @@ local daily = {
 		coinSeconds = 900,
 		minCoins = 800,
 	},
-	{ id = "earn", text = "Earn 5,000 coins", stat = "coinsEarned", goal = 5000, boost = { coins = 900 } },
+	{
+		id = "earn",
+		text = "Earn 10 minutes of income",
+		stat = "coinsEarned",
+		goal = 5000,
+		goalSeconds = 600,
+		boost = { coins = 900 },
+	},
 	{
 		id = "earn50k",
-		text = "Earn 50,000 coins",
+		text = "Earn 30 minutes of income",
 		stat = "coinsEarned",
 		goal = 50000,
+		goalSeconds = 1800,
 		coinSeconds = 600,
 		minCoins = 2000,
 	},
@@ -138,7 +148,14 @@ local weekly = {
 		coinSeconds = 2700,
 		minCoins = 4000,
 	},
-	{ id = "wearn", text = "Earn 1M coins", stat = "coinsEarned", goal = 1000000, boost = { coins = 7200 } },
+	{
+		id = "wearn",
+		text = "Earn 5 hours of income",
+		stat = "coinsEarned",
+		goal = 1000000,
+		goalSeconds = 18000,
+		boost = { coins = 7200 },
+	},
 	{
 		id = "wplay",
 		text = "Play for 3 hours",
