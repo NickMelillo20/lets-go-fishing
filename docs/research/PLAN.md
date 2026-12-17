@@ -18,7 +18,7 @@ Sources: art.md, flow.md, systems.md and ui.md in this folder. They draw on fan 
 11. **Rebirth ("Renovate").** Resets coins, rod, slots and reach for a permanent income bonus; the Index and luck stay. Save change. (systems)
 12. **Custom icon set.** Replaces the emoji. (ui + art)
 
-## Tier 3: the genre's core, which needs the user's call
+## Tier 3: rejected by the user (2026-12-17): no stealing of any kind
 13. **Steal ("Poach").**
     - Take one fish from another player's tank and carry it home, reusing HoldFish.
     - Fairness: a 45-60 s tank lock after a theft, the thief is slow and drops the fish on a hit, a 30-min shield for new players, a pinned best fish that can't be taken, and Index and luck are never lost.

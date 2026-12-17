@@ -1,6 +1,6 @@
 --!strict
 -- Always-on HUD: one coin pill (interpolated between syncs, "+" opens the Shop) with a reach chip under
--- it, the goal text, the quest tracker, a 5-tile menu (Shop, Index, Rewards, Quests, Inventory), a
+-- it, the goal text, the quest tracker (the only way into Quests), a 4-tile menu (Shop, Index, Rewards, Inventory), a
 -- settings gear and boost timers. Coins fly to the
 -- pill on every gain and from it on every spend.
 
@@ -20,7 +20,6 @@ local ZooPanel = require(script.Parent.ZooPanel)
 local IndexPanel = require(script.Parent.IndexPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local RewardsPanel = require(script.Parent.RewardsPanel)
-local QuestPanel = require(script.Parent.QuestPanel)
 local QuestTracker = require(script.Parent.QuestTracker)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 -- Upgrades, Rods and Aquarium open from their world stalls; odds from the Index.
@@ -125,14 +124,14 @@ local objectiveStroke = objectiveLabel:FindFirstChildOfClass("UIStroke") :: UISt
 objectiveStroke.Thickness = 3
 local objectiveScale = Ui.make("UIScale", { Parent = objectiveLabel })
 
--- under the goal: the quest closest to done (tap = claim or open Quests)
+-- under the goal: the quest closest to done (tap = claim or open Quests; red dot = something to claim)
 local tracker = QuestTracker(screen)
 
--- left: one column of 5 square tiles
+-- left: one column of 4 square tiles
 local menu = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 14, 0.45, 0),
-	Size = UDim2.fromOffset(84, 5 * 84 + 4 * 10),
+	Size = UDim2.fromOffset(84, 4 * 84 + 3 * 10),
 	BackgroundTransparency = 1,
 	Parent = screen,
 }, {
@@ -161,19 +160,12 @@ local rewardTile = Ui.tile(
 	Ui.toggle("RewardsPanel", RewardsPanel.open),
 	{ LayoutOrder = 3, Parent = menu }
 )
-local questTile = Ui.tile(
-	"quests",
-	"Quests",
-	Ui.colors.orange,
-	Ui.toggle("QuestPanel", QuestPanel.open),
-	{ LayoutOrder = 4, Parent = menu }
-)
 Ui.tile(
 	"inventory",
 	"Inventory",
 	Ui.colors.blue,
 	Ui.toggle("ZooPanel", ZooPanel.open),
-	{ LayoutOrder = 5, Parent = menu }
+	{ LayoutOrder = 4, Parent = menu }
 )
 
 -- Shop tile: slow gold/pink outline sweep (the one always-on accent)
@@ -219,7 +211,6 @@ local function badge(tile: GuiObject): Frame
 	return dot
 end
 local rewardBadge = badge(rewardTile) -- milestones, achievements
-local questBadge = badge(questTile) -- login streak day, daily/weekly quests
 
 -- under the pill: active boost timers
 local boostList = Ui.make("Frame", {
@@ -399,7 +390,6 @@ task.spawn(function()
 			luckFrame.Visible = luck > 0
 			coinFrame.Visible = coins > 0
 			rewardBadge.Visible = Progress.anyReward(d)
-			questBadge.Visible = Progress.anyClaimable(d, now)
 			local training = os.clock() < trainingUntil
 			reachLabel.Text = if training
 				then `{NumberFormat.short(d.reach)}m  +{reachRate}m/s`

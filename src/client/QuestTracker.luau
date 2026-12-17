@@ -1,6 +1,8 @@
 --!strict
 -- Top-center tracker: the unclaimed daily/weekly quest closest to done (claimable first), its bar and
--- prize. Glows and reads CLAIM when done; a tap claims it, otherwise opens the Quests panel.
+-- prize. Glows and reads CLAIM when done; a tap claims it, otherwise opens the Quests panel. This is the
+-- only way into Quests: an "all quests" tab hangs under it, and a red dot shows while anything (quest or
+-- login day) can be claimed.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -8,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
+local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
 local QuestPanel = require(script.Parent.QuestPanel)
 
@@ -51,12 +54,27 @@ return function(screen: ScreenGui): GuiObject
 		Parent = screen,
 	})
 	Ui.fit(holder)
+	local openPanel = Ui.toggle("QuestPanel", QuestPanel.open)
+	-- "all quests" tab under the card: always opens the panel, even while the card would claim
+	local allTab = Ui.make("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 1, -4),
+		Size = UDim2.fromOffset(150, 30),
+		BackgroundColor3 = Ui.colors.orange,
+		AutoButtonColor = true,
+		Text = "",
+		Selectable = true,
+		Parent = holder,
+	}, { Ui.corner(10), Ui.stroke(Ui.colors.ink, 3) })
+	Ui.label("ALL QUESTS ▸", { Size = UDim2.new(1, -12, 1, -6), Position = UDim2.fromOffset(6, 3), Parent = allTab })
+	Ui.pressable(allTab, openPanel)
 	local root = Ui.make("TextButton", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Ui.colors.panel,
 		AutoButtonColor = true,
 		Text = "",
 		Selectable = true,
+		ZIndex = 2,
 		Parent = holder,
 	}, { Ui.corner(18), Ui.shine() })
 	local stroke = Ui.stroke(Ui.colors.ink, 3)
@@ -65,9 +83,32 @@ return function(screen: ScreenGui): GuiObject
 		if current and current.progress >= current.target then
 			claimQuest:FireServer(current.q.id)
 		else
-			Ui.toggle("QuestPanel", QuestPanel.open)()
+			openPanel()
 		end
 	end)
+	root.NextSelectionDown = allTab
+	allTab.NextSelectionUp = root
+
+	-- red dot: something to claim (any quest or the login day). Pops in, then sits still.
+	local dot = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(1, -6, 0, 6),
+		Size = UDim2.fromOffset(26, 26),
+		BackgroundColor3 = Ui.colors.bad,
+		Visible = false,
+		ZIndex = 5,
+		Parent = holder,
+	}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }), Ui.stroke(Ui.colors.ink, 3) })
+	Ui.label("!", { Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = dot })
+	local dotScale = Ui.make("UIScale", { Parent = dot })
+	local function setDot(on: boolean)
+		if on and not dot.Visible then
+			dotScale.Scale = 0.2
+			TweenService:Create(dotScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			Sfx.play("tick", 1.4)
+		end
+		dot.Visible = on
+	end
 
 	local icon = Ui.icon("quests", 46)
 	icon.Position = UDim2.fromOffset(34, 34)
@@ -129,11 +170,19 @@ return function(screen: ScreenGui): GuiObject
 	end
 
 	local function onData(data: any)
-		local shown = pick(data, os.time())
-		holder.Visible = shown ~= nil
+		local now = os.time()
+		local shown = pick(data, now)
+		holder.Visible = true
+		setDot(Progress.anyClaimable(data, now))
+		bar.Visible = shown ~= nil
 		if shown == nil then
+			-- every active quest claimed: stay up as the way into Quests (login streak lives there)
 			current = nil
 			setGlow(false)
+			nameLabel.Text = "All quests done!"
+			claimLabel.Visible = false
+			prizeIcon.Visible = false
+			prizeLabel.Visible = false
 			return
 		end
 		local same = current and current.q.id == shown.q.id
