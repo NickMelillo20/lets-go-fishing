@@ -22,24 +22,28 @@ local function isUnlocked(data: any, id: string): boolean
 	return table.find(AnimalStats.unlockedRegions(data), id) ~= nil
 end
 
--- The region the next cast fishes: the chosen one while it is unlocked, else the deepest reachable.
-function RegionPicker.current(data: any): any
+-- The region the next cast fishes: the chosen one while it is unlocked. Else Auto: returns the
+-- deepest reachable region and true, but cast power decides the depth (0..reach), so it may go shallower.
+function RegionPicker.current(data: any): (any, boolean)
 	local id = data.settings.region
 	if id and id ~= "" and AnimalStats.egg[id] and isUnlocked(data, id) then
-		return AnimalStats.egg[id]
+		return AnimalStats.egg[id], false
 	end
-	return (AnimalStats.eggAt(AnimalStats.maxDepth(data)))
+	return AnimalStats.eggAt(AnimalStats.maxDepth(data)), true
 end
 
--- "50 - 300 m" (or "12K+ m" when the region has no floor).
+-- "50 - 300 m".
 function RegionPicker.rangeText(data: any, id: string): string
 	local lo, hi = AnimalStats.regionRange(data, id)
-	if lo == nil then
+	if lo == nil or hi == nil then
 		return ""
 	end
-	return if hi
-		then `{NumberFormat.short(lo)} - {NumberFormat.short(math.round(hi))} m`
-		else `{NumberFormat.short(lo)}+ m`
+	return `{NumberFormat.short(lo)} - {NumberFormat.short(math.round(hi))} m`
+end
+
+-- Auto mode's depth range: anything from the surface to your reach.
+function RegionPicker.autoRangeText(data: any): string
+	return `0 - {NumberFormat.short(math.round(AnimalStats.maxDepth(data)))} m`
 end
 
 -- "🔒" when locked, else "found/total" plus ✓ (complete) or ★ (secret found).
@@ -80,6 +84,7 @@ local bar = Ui.make("Frame", {
 
 local listOpen = false
 local listFrame: Frame? = nil
+local lastKey = ""
 
 local function options(data: any): { string }
 	local out = { "" }
@@ -125,6 +130,13 @@ prev.NextSelectionRight = mid
 mid.NextSelectionLeft = prev
 mid.NextSelectionRight = nextB
 nextB.NextSelectionLeft = mid
+-- Width, not Ui.fit: scaling would shrink the 56px rows under 44px. 0.6 of the screen keeps a
+-- 125px+ left margin on a 640px phone, clear of the Hud tile column.
+local function fitWidth()
+	bar.Size = UDim2.fromOffset(math.min(BAR_W, math.floor(0.6 * screen.AbsoluteSize.X)), 64)
+end
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitWidth)
+fitWidth()
 
 local function row(text: string, color: Color3, order: number, onClick: () -> (), parent: Instance)
 	Ui.button(text, color, onClick, {
@@ -140,13 +152,19 @@ function render()
 		return
 	end
 	local chosen = data.settings.region or ""
-	local egg = RegionPicker.current(data)
-	local auto = chosen == "" or egg.id ~= chosen
-	title.Text = `🌊 Fishing: {egg.name}`
-	sub.Text =
-		`{if auto then "Auto · " else ""}{RegionPicker.badge(data, egg)} · {RegionPicker.rangeText(data, egg.id)}`
-	mid.BackgroundColor3 = Color3.fromHex(egg.color)
+	local egg, auto = RegionPicker.current(data)
+	title.Text = if auto then "🌊 Auto (cast power)" else `🌊 Fishing: {egg.name}`
+	sub.Text = if auto
+		then RegionPicker.autoRangeText(data)
+		else `{RegionPicker.badge(data, egg)} · {RegionPicker.rangeText(data, egg.id)}`
+	mid.BackgroundColor3 = if auto then Ui.colors.blue else Color3.fromHex(egg.color)
 
+	-- DataSync fires every second: rebuild the list only when what it shows changed, or taps get lost
+	local key = `{listOpen and bar.Visible}|{chosen}|{data.reach}|{AnimalStats.discoveries(data)}`
+	if key == lastKey then
+		return
+	end
+	lastKey = key
 	if listFrame then
 		listFrame:Destroy()
 		listFrame = nil
@@ -177,7 +195,7 @@ function render()
 		RegionPicker.set(id)
 	end
 	row(
-		`{if chosen == "" then "▶ " else ""}Auto (deepest)`,
+		`{if chosen == "" then "▶ " else ""}Auto (cast power)`,
 		if chosen == "" then Ui.colors.good else Ui.colors.panelLight,
 		0,
 		function()

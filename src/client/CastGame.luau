@@ -100,19 +100,25 @@ end
 local function meter(parent: Instance): (Frame, (number) -> ())
 	local bar = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 220, 0.5, 0),
+		-- offset scales with the meter so its labels stay on a 640x360 phone
+		Position = UDim2.new(0.5, math.round(220 * Ui.scaleFactor()), 0.5, 0),
 		Size = UDim2.fromOffset(70, METER_H),
 		BackgroundColor3 = Ui.colors.panel,
 		Parent = parent,
 	}, { Ui.corner(16), Ui.stroke(Ui.colors.ink, 4) })
+	-- not Ui.fit: the meter lives one cast, so a viewport listener per cast would leak
+	Ui.make("UIScale", { Scale = Ui.scaleFactor(), Parent = bar })
 	local data = State.data
 	if data then -- which region this cast fishes, and its depth range
-		local egg = RegionPicker.current(data)
-		Ui.label(`🌊 {egg.name}\n{RegionPicker.rangeText(data, egg.id)}`, {
+		local egg, auto = RegionPicker.current(data)
+		local text = if auto
+			then `🌊 Auto (cast power)\n{RegionPicker.autoRangeText(data)}`
+			else `🌊 {egg.name}\n{RegionPicker.rangeText(data, egg.id)}`
+		Ui.label(text, {
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 0, -12),
 			Size = UDim2.fromOffset(240, 56),
-			TextColor3 = Color3.fromHex(egg.color),
+			TextColor3 = if auto then Ui.colors.text else Color3.fromHex(egg.color),
 			Parent = bar,
 		})
 	end

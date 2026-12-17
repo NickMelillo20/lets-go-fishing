@@ -147,7 +147,7 @@ Ui.onInput(function(input)
 	end
 	if touch then
 		Ui.make("UIGridLayout", {
-			CellSize = UDim2.fromOffset(220, 68),
+			CellSize = UDim2.fromOffset(220, 76), -- 76 * 0.6 (Ui.fit on phones) = 45px touch target
 			CellPadding = UDim2.fromOffset(12, 12),
 			HorizontalAlignment = Enum.HorizontalAlignment.Right,
 			VerticalAlignment = Enum.VerticalAlignment.Bottom,
@@ -163,7 +163,7 @@ Ui.onInput(function(input)
 	end
 	bar.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0.5, 1)
 	bar.Position = if touch then UDim2.new(1, -12, 1, -140) else UDim2.new(0.5, 0, 1, -110)
-	bar.Size = if touch then UDim2.fromOffset(452, 148) else UDim2.fromOffset(700, 72)
+	bar.Size = if touch then UDim2.fromOffset(452, 164) else UDim2.fromOffset(700, 72)
 	-- touch: under the goal text, between the menu (left) and stats (right)
 	hint.Position = if touch then UDim2.new(0.5, 0, 0, 56) else UDim2.new(0.5, 0, 1, -190)
 	hint.Size = if touch then UDim2.new(0.45, 0, 0, 40) else UDim2.new(0.9, 0, 0, 40)
