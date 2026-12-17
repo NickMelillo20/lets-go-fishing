@@ -11,6 +11,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local AnimalPreview = require(script.Parent.AnimalPreview)
+local EggPanel = require(script.Parent.EggPanel)
 
 local screen = Ui.screen("IndexPanel", 5)
 local openContent: Frame? = nil
@@ -171,9 +172,20 @@ end
 local IndexPanel = {}
 
 function IndexPanel.open()
-	local _, content = Ui.panel(screen, "📖 COLLECTION INDEX", function()
+	local frame, content = Ui.panel(screen, "📖 INDEX", function()
 		openContent = nil
 	end, Ui.colors.purple)
+	-- regions and catch odds open from here (header, left of the X)
+	local odds = Ui.button("", Ui.colors.blue, EggPanel.open, {
+		Size = UDim2.fromOffset(110, 46),
+		Position = UDim2.new(1, -180, 0, 7),
+		ZIndex = 3,
+		Parent = frame,
+	})
+	local icon = Ui.icon("odds", 34)
+	icon.Position = UDim2.new(0, 20, 0.5, 0)
+	icon.Parent = odds
+	Ui.label("Odds", { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -40, 1, 0), Parent = odds })
 	openContent = content
 	render(true)
 end

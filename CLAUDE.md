@@ -15,7 +15,7 @@ Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old spl
 **Progression and collection:**
 - Index: every animal in 3 variants (Normal, Shiny, Prismatic). New entries give no luck by themselves.
 - Milestones: every 5 unique discoveries, forever (`Economy.milestones`). Each gives +1% luck, claimed by hand in Rewards; some add coins, titles or decorations.
-- Economy (v2.3): reach 1 m/s at start; Coral Cove Mythic 5/s (Prismatic 50/s); regions x2.5-5 each; first slot 300; 14 rods, 8 under 300K; about 1M coins earned by 1 h. Prices and rewards end in 0 or 5.
+- Economy (v2.4): reach 1 m/s at start; income = rarity (Common 1 .. Mythic 6, Secret 20) x region (1 / 2 / 6 / 25 / 120 / 600 / 3000 / 15000), whole numbers, min 1/s; variant x1 / x3 / x10; first slot 300; 14 rods, 8 under 300K; about 1M coins earned by 1 h. Prices and rewards end in 0 or 5.
 - 8 ocean regions (Coral Cove to The Forgotten Deep), 8 animals each (64).
 - Animals are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
 

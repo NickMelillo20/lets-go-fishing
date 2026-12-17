@@ -57,7 +57,8 @@ local function onBuy(player: Player, id: string)
 		elseif id == "water" then `💧 New water: {water.name}! +{math.floor(water.coins * 100 + 0.5)}% coins`
 		elseif id == "plants" then `🌿 New plants: {plants.name}! +{math.floor(plants.luck * 100 + 0.5)}% luck`
 		else `Upgraded {id} to level {level + 1}!`
-	Net.fire(player, "Notify", { kind = if id == "pens" or aquarium then "milestone" else "good", text = text })
+	-- routine: the client shows juice, not a banner, for "good"
+	Net.fire(player, "Notify", { kind = "good", text = text })
 	if firstUpgrade then
 		Analytics.onboarding(player, 4, "FirstUpgrade")
 	end

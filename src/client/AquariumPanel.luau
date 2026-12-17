@@ -155,8 +155,8 @@ local function render(force: boolean?)
 			function()
 				if affordable then
 					buyRemote:FireServer(id)
-				elseif cost then
-					Sfx.play("tick", 0.7) -- too poor: low dull tick
+				elseif cost and Ui.pressed() then
+					Ui.deny(Ui.pressed() :: GuiObject) -- too poor: red shake, low thud
 				end
 			end,
 			{

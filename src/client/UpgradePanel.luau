@@ -4,33 +4,27 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
-local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local RodPanel = require(script.Parent.RodPanel)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 
 local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyUpgrade") :: RemoteEvent
 
 local ROWS = {
-	{ id = "rod", name = "Better Rod", desc = "" }, -- desc filled in describe()
 	{ id = "reel", name = "Fast Reel", desc = "Hook sinks 10% faster" },
 	{ id = "income", name = "Aquarium Ads", desc = "+10% income from every fish in your tank" },
 }
-
-local function describe(row: any, data: any): string
-	if row.id == "rod" then
-		local nextRod = Economy.rods[data.upgrades.rod + 2]
-		if nextRod == nil then
-			return `{AnimalStats.rod(data).name} (best rod)`
-		end
-		return `{nextRod.name}: luck x{nextRod.luck}, +{nextRod.train * Economy.training.perSecond}m/s training`
-	end
-	return row.desc
-end
 
 local screen = Ui.screen("UpgradePanel", 5)
 local openContent: Frame? = nil
 
 local lastSig = ""
+local rodsButton: TextButton? = nil
+
+-- rod name plus current reach (reach grows every second at the pond, so this updates in place)
+local function rodsText(data: any): string
+	return `🎣 Rods: {AnimalStats.rod(data).name}  •  🎯 {NumberFormat.short(AnimalStats.maxDepth(data))}m reach  >`
+end
 
 local function render(force: boolean?)
 	local content = openContent
@@ -50,6 +44,12 @@ local function render(force: boolean?)
 	lastSig = sig
 	content:ClearAllChildren()
 	local list = Ui.list(content, 8)
+	-- rods have their own shop; this stall links to it
+	rodsButton = Ui.button(rodsText(data), Ui.colors.orange, RodPanel.open, {
+		Size = UDim2.new(1, -10, 0, 52),
+		LayoutOrder = 0,
+		Parent = list,
+	})
 	for i, row in ROWS do
 		local level = data.upgrades[row.id]
 		local cost = AnimalStats.upgradeCost(row.id, level)
@@ -64,7 +64,7 @@ local function render(force: boolean?)
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = item,
 		})
-		Ui.label(describe(row, data), {
+		Ui.label(row.desc, {
 			Position = UDim2.fromOffset(10, 38),
 			Size = UDim2.new(0.62, 0, 0, 22),
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -78,6 +78,8 @@ local function render(force: boolean?)
 			function()
 				if affordable then
 					buyRemote:FireServer(row.id)
+				elseif cost and Ui.pressed() then
+					Ui.deny(Ui.pressed() :: GuiObject)
 				end
 			end,
 			{
@@ -100,8 +102,11 @@ function UpgradePanel.open()
 	render(true)
 end
 
-State.Changed:Connect(function()
+State.Changed:Connect(function(data)
 	render(false)
+	if openContent and rodsButton then
+		rodsButton.Text = rodsText(data)
+	end
 end)
 
 return UpgradePanel

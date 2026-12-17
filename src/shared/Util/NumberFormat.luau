@@ -17,7 +17,11 @@ function NumberFormat.short(n: number): string
 	end
 	local sign = if n < 0 then "-" else ""
 	n = math.abs(n)
-	if n < 1000 then
+	if n < 10 and n > 0 then -- small rates keep decimals ("2.5", "0.25") so a positive value never reads "0"
+		local d = if n < 1 then 100 else 10
+		local s = (string.format("%.2f", math.max(math.floor(n * d) / d, 0.01)):gsub("%.?0+$", ""))
+		return sign .. s
+	elseif n < 1000 then
 		return sign .. tostring(math.floor(n))
 	end
 	local tier = math.floor(math.log10(n) / 3)

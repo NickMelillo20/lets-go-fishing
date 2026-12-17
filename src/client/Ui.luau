@@ -6,10 +6,18 @@
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
+local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
 local Sfx = require(script.Parent.Sfx)
+local State = require(script.Parent.State)
+local Icons = require(script.Parent.Icons)
 local Ui = {}
+
+-- Reduced motion: the Roblox accessibility setting or the in-game toggle.
+function Ui.calm(): boolean
+	return GuiService.ReducedMotionEnabled or (State.data ~= nil and State.data.settings.reducedMotion == true)
+end
 
 -- Input type: "Touch" | "Gamepad" | "KeyboardAndMouse". PreferredInput when the engine has it,
 -- else the last input used.
@@ -164,24 +172,69 @@ function Ui.label(text: string, props: { [string]: any }?): TextLabel
 	return l
 end
 
--- Press feedback shared by buttons and tiles: hover grows + tilts, click squashes, bounces and ticks.
+-- Last pressed button: the source for coin flights and the target of a failed-buy shake.
+local lastPressed: GuiObject? = nil
+local lastPressedAt = 0
+local lastPressedPos = Vector2.zero
+
+-- The button pressed in the last 2 s (still on screen), else nil.
+function Ui.pressed(): GuiObject?
+	if lastPressed and lastPressed.Parent and os.clock() - lastPressedAt < 2 then
+		return lastPressed
+	end
+	return nil
+end
+
+-- Screen center of the button pressed in the last 2 s, kept even if a panel re-render destroyed it.
+function Ui.pressedAt(): Vector2?
+	return if os.clock() - lastPressedAt < 2 then lastPressedPos else nil
+end
+
+-- Press feedback shared by buttons and tiles: hover grows, click squashes and springs back with a tick.
 local function pop(b: GuiButton, onClick: () -> ())
 	local scale = Ui.make("UIScale", { Parent = b })
-	local rest = b.Rotation
 	b.MouseEnter:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1.08 }):Play()
-		TweenService:Create(b, TweenInfo.new(0.15), { Rotation = rest - 2 }):Play()
+		TweenService:Create(scale, TweenInfo.new(0.1, Enum.EasingStyle.Quad), { Scale = 1.05 }):Play()
 	end)
 	b.MouseLeave:Connect(function()
-		TweenService:Create(scale, TweenInfo.new(0.15), { Scale = 1 }):Play()
-		TweenService:Create(b, TweenInfo.new(0.15), { Rotation = rest }):Play()
+		TweenService:Create(scale, TweenInfo.new(0.1, Enum.EasingStyle.Quad), { Scale = 1 }):Play()
 	end)
 	b.Activated:Connect(function()
-		scale.Scale = 0.82
-		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Elastic), { Scale = 1 }):Play()
-		Sfx.play("tick", 1.3)
+		lastPressed, lastPressedAt = b, os.clock()
+		lastPressedPos = b.AbsolutePosition + b.AbsoluteSize / 2
+		local down = TweenService:Create(scale, TweenInfo.new(0.06, Enum.EasingStyle.Quad), { Scale = 0.9 })
+		down.Completed:Once(function()
+			TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		end)
+		down:Play()
+		Sfx.play("tick", 1.05 + (math.random() - 0.5) * 0.1)
 		onClick()
 	end)
+end
+
+-- Failed action (can't afford): the button flashes red, wiggles and thuds low. No text.
+function Ui.deny(b: GuiObject)
+	Sfx.play("pop", 0.55)
+	local base = b:GetAttribute("BaseColor") or b.BackgroundColor3
+	b:SetAttribute("BaseColor", base)
+	b.BackgroundColor3 = Ui.colors.bad
+	TweenService:Create(b, TweenInfo.new(0.35), { BackgroundColor3 = base }):Play()
+	if Ui.calm() then
+		return
+	end
+	task.spawn(function()
+		for _, r in { -7, 7, -5, 5, -2, 0 } do
+			b.Rotation = r
+			task.wait(0.04)
+		end
+	end)
+end
+
+-- Icon from the shared set (Icons.make), size x size px, centered on its position.
+function Ui.icon(name: string, size: number): GuiObject
+	local icon: GuiObject = Icons.make(name, size)
+	icon.AnchorPoint = Vector2.new(0.5, 0.5)
+	return icon
 end
 
 function Ui.button(text: string, color: Color3, onClick: () -> (), props: { [string]: any }?): TextButton
@@ -216,7 +269,7 @@ function Ui.button(text: string, color: Color3, onClick: () -> (), props: { [str
 	return b
 end
 
--- Square menu tile: big emoji icon over a caption.
+-- Square menu tile: big icon (Ui.icon name) over a caption.
 function Ui.tile(icon: string, caption: string, color: Color3, onClick: () -> (), props: { [string]: any }?): TextButton
 	local b = Ui.make("TextButton", {
 		AutoButtonColor = true,
@@ -234,7 +287,9 @@ function Ui.tile(icon: string, caption: string, color: Color3, onClick: () -> ()
 		BackgroundColor3 = Color3.fromHSV(hue, math.min(1, sat * 1.1), val * 0.6),
 		Parent = b,
 	}, { Ui.corner(16) })
-	Ui.label(icon, { Size = UDim2.fromScale(1, 0.62), Position = UDim2.fromScale(0, 0.04), Parent = b })
+	local art = Ui.icon(icon, 50)
+	art.Position = UDim2.new(0.5, 0, 0, 32)
+	art.Parent = b
 	Ui.label(caption, { Size = UDim2.new(1, -6, 0.3, 0), Position = UDim2.new(0, 3, 0.66, 0), Parent = b })
 	for k, v in props or {} do
 		(b :: any)[k] = v
@@ -321,14 +376,14 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 		local out = frame:FindFirstChildOfClass("UIScale")
 		if out then
 			TweenService
-				:Create(out, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.6 })
+				:Create(out, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.6 })
 				:Play()
 		end
 		frame.Interactable = false
 		if backdrop then
 			backdrop:Destroy()
 		end
-		task.delay(0.14, function()
+		task.delay(0.12, function()
 			frame:Destroy()
 		end)
 	end
@@ -344,8 +399,8 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 	closeCurrent = close
 	openScreen = screen
 
-	local scale = Ui.make("UIScale", { Scale = 0.5, Parent = frame })
-	TweenService:Create(scale, TweenInfo.new(0.32, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local scale = Ui.make("UIScale", { Scale = if Ui.calm() then 1 else 0.8, Parent = frame })
+	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	return frame, content, close
 end
 

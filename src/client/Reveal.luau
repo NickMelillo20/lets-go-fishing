@@ -15,6 +15,7 @@ local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local preview = require(script.Parent.AnimalPreview)
 local Sfx = require(script.Parent.Sfx)
+local EggModel = require(script.Parent.EggModel)
 
 local CARD_SECONDS = 10
 
@@ -240,14 +241,14 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	local stage = Ui.make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = screen })
 
 	-- 1. egg: shakes (bag hatch) or climbs rarity tiers (cast hatch)
-	local eggFrame = Ui.make("Frame", {
+	local egg3d = EggModel.new(if egg then Color3.fromHex(egg.color) else Color3.new(1, 1, 1), {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.45),
-		Size = UDim2.fromOffset(160, 210),
-		BackgroundColor3 = if egg then Color3.fromHex(egg.color) else Color3.new(1, 1, 1),
+		Size = UDim2.fromOffset(260, 260),
 		ZIndex = 2,
 		Parent = stage,
-	}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(Ui.colors.ink, 5), Ui.shine() })
+	})
+	local eggFrame = egg3d.holder
 	local eggScale = Ui.make("UIScale", { Parent = eggFrame })
 	local eggRays = rays(stage, Color3.new(1, 1, 1), UDim2.fromScale(0.5, 0.45), 520)
 	local status = Ui.label(if #results > 1 then `Hatching {#results} eggs...` else "Hatching...", {
@@ -288,10 +289,16 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	local start = os.clock()
 	local intensity = 0
 	local shake = RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		local t = now - start
+		local amp = if climb then intensity else math.min(1, t / hatchSeconds)
+		if not climb then
+			egg3d:crack(amp - 0.3)
+		end
+		egg3d:idle(now, amp, reduced)
 		if not reduced then
-			local t = os.clock() - start
-			local amp = if climb then 4 + 14 * intensity else 4 + 18 * math.min(1, t / hatchSeconds)
-			eggFrame.Rotation = math.sin(t * 28) * amp
+			-- the egg drifts around the stage a little (calmer as tension builds)
+			eggFrame.Position = UDim2.new(0.5, math.sin(t * 0.9) * 40 * (1 - amp), 0.45, math.sin(t * 1.4) * 14)
 			eggRays.Rotation = t * 30
 		end
 	end)
@@ -314,7 +321,8 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			local color = Color3.fromHex(tier.color)
 			local up = tier.order > 1
 			local last = tier.order == final
-			eggFrame.BackgroundColor3 = color
+			egg3d:setColor(color)
+			egg3d:crack((tier.order - 1) / math.max(1, final))
 			for _, ray in eggRays:GetChildren() do
 				(ray :: Frame).BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.4)
 			end
@@ -369,31 +377,33 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	else
 		waitFor(hatchSeconds)
 	end
+	-- anticipation: the egg cracks all the way and shakes hardest (longer for rarer, none when skipped)
+	egg3d:crack(1)
+	if not reduced and not skipped then
+		intensity = 1
+		Sfx.play("tick", 0.6)
+		eggScale.Scale = 1.08
+		tween(eggScale, 0.2, { Scale = 0.9 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		waitFor(0.2 + bestRarity.order * 0.04)
+	end
 	shake:Disconnect()
+	-- POP: shell shards fly, ring + sparks in the rarity color, louder for rarer
+	egg3d:pop(screen, bestRarity.order, reduced)
+	Sfx.play("pop", 1 + bestRarity.order * 0.04)
+	if bestRarity.order >= 4 then
+		Sfx.play("boom", 0.9 + bestRarity.order * 0.05)
+	end
 	if not reduced then
-		-- the egg cracks: two halves fly apart
-		local eggColor = eggFrame.BackgroundColor3
-		for _, side in { -1, 1 } do
-			local half = Ui.make("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.5, side * 40, 0.45, 0),
-				Size = UDim2.fromOffset(80, 210),
-				BackgroundColor3 = eggColor,
-				Rotation = side * 6,
-				ZIndex = 3,
-				Parent = screen,
-			}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(Ui.colors.ink, 5) })
-			tween(half, 0.5, {
-				Position = UDim2.new(0.5, side * 420, 0.75, 0),
-				Rotation = side * 120,
-				BackgroundTransparency = 1,
-			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-			task.delay(0.55, function()
-				half:Destroy()
-			end)
+		local at = UDim2.fromOffset(
+			eggFrame.AbsolutePosition.X + eggFrame.AbsoluteSize.X / 2,
+			eggFrame.AbsolutePosition.Y + eggFrame.AbsoluteSize.Y / 2
+		)
+		sparks(screen, at, bestColor, 18 + bestRarity.order * 3, 300 + bestRarity.order * 20)
+		shockwave(screen, at, bestColor, 900 + bestRarity.order * 60)
+		shockwave(screen, at, Color3.new(1, 1, 1), 500)
+		if bestRarity.order >= 6 then
+			shakeFrame(stage, 6 + bestRarity.order * 2, 0.25)
 		end
-		sparks(screen, UDim2.fromScale(0.5, 0.45), bestColor, 26, 380)
-		shockwave(screen, UDim2.fromScale(0.5, 0.45), bestColor, 1200)
 	end
 	tint:Destroy()
 	eggFrame:Destroy()
@@ -459,19 +469,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			end)
 		)
 		if results[1].newDiscovery then
-			local have, need = 0, 1
-			local d = State.data
-			if d then
-				have, need = AnimalStats.milestoneProgress(d)
-				-- the data snapshot may not hold this catch yet
-				if not d.discovered[AnimalStats.discoveryKey(animal.species, animal.shine)] then
-					have = (have + 1) % need
-				end
-			end
-			local luckPct = math.floor(AnimalStats.milestoneLuck() * 100 + 0.5)
-			local text = if have == 0
-				then `📖 NEW! +{luckPct}% luck milestone: claim it in Rewards`
-				else `📖 NEW! {have}/{need} to +{luckPct}% luck`
+			local text = "📖 NEW IN INDEX!" -- milestone progress lives in Rewards, not here
 			Ui.label(text, {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.375),

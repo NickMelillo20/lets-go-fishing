@@ -32,7 +32,39 @@ local holder = Ui.make("Frame", {
 local order = 0
 local Toasts = {}
 
+-- Banners only for what matters: rare catches, milestones, region unlocks and warnings. Routine
+-- success ("good") is juice instead (button pop, coin flight); a failed buy shakes the pressed button.
+local function routine(kind: string, text: string): boolean
+	if kind == "good" then
+		return not (string.find(text, "unlocked") or string.find(text, "forever"))
+	end
+	if kind == "bad" and (string.find(text, "^Need ") or string.find(text, "^Nothing to sell")) then
+		local button = Ui.pressed()
+		if button then
+			Ui.deny(button)
+			return true
+		end
+	end
+	return false
+end
+
 function Toasts.show(kind: string, text: string, color: string?)
+	if routine(kind, text) then
+		return
+	end
+	-- at most 3 on screen: the oldest goes first
+	local shown = {}
+	for _, child in holder:GetChildren() do
+		if child:IsA("TextLabel") then
+			table.insert(shown, child)
+		end
+	end
+	table.sort(shown, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	for i = 1, #shown - 2 do
+		shown[i]:Destroy()
+	end
 	order += 1
 	local big = kind == "announce" or kind == "milestone"
 	local l = Ui.label(text, {
@@ -49,7 +81,10 @@ function Toasts.show(kind: string, text: string, color: string?)
 		Sfx.play("boom", 1.4)
 	end
 	task.delay(if kind == "milestone" then 6 elseif big then 5 else 3, function()
-		local t = TweenService:Create(l, TweenInfo.new(0.4), { TextTransparency = 1 })
+		if l.Parent == nil then
+			return
+		end
+		local t = TweenService:Create(l, TweenInfo.new(0.3), { TextTransparency = 1 })
 		t:Play()
 		t.Completed:Wait()
 		l:Destroy()

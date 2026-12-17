@@ -22,6 +22,7 @@ local WorldService = require(script.Parent.WorldService)
 local Net = require(script.Parent.Parent.Net)
 
 local CAST_ANIM = 1.4 -- s of rod swing + bobber flight on the client before the hook sinks
+local PACE = Economy.fishing.dive.pace or 1 -- client dive is this much slower on screen; widen the catch window to match
 local CATCH_BEAT = 0.9 -- s the dive scene shows the caught egg before the reveal
 local REEL_UP = 0.6 -- s after the reveal starts before the next cast
 -- shortcut: elapsed is client-reported; it is clamped to a window around the server's own clock
@@ -118,7 +119,7 @@ local function onCast(player: Player, elapsed: number)
 		targets = candidates,
 		diveSeconds = diveSeconds,
 		opensAt = started2 + CAST_ANIM * 0.5 + CATCH_MIN,
-		closesAt = started2 + CAST_ANIM + diveSeconds + 2,
+		closesAt = started2 + CAST_ANIM + diveSeconds * PACE + 2,
 	}
 	busyUntil[player] = started2 + CAST_ANIM + diveSeconds + 30 -- replaced when the pick lands
 	data.stats.casts += 1
@@ -134,7 +135,7 @@ local function onCast(player: Player, elapsed: number)
 	})
 	-- no pick in time: count it as no catch
 	local dive = dives[player]
-	task.delay(CAST_ANIM + diveSeconds + 2.5, function()
+	task.delay(CAST_ANIM + diveSeconds * PACE + 2.5, function()
 		if dives[player] == dive then
 			onPick(player, 0)
 		end

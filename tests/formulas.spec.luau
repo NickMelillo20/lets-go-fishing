@@ -47,6 +47,13 @@ return function(test)
 		assert(Formulas.animalIncome({ 1, 1, 40 }, 5, 2, 1.5) == 14 * 5 * 2 * 1.5)
 	end)
 
+	test("animal income is whole and at least 1", function()
+		assert(Formulas.animalIncome({ 1 }, 1, 1, 0.75) == 1) -- Tiny Common
+		assert(Formulas.animalIncome({ 3 }, 1, 1, 0.75) == 2) -- 2.25
+		assert(Formulas.animalIncome({ 3 }, 1, 1, 1.5) == 5) -- 4.5 rounds up
+		assert(Formulas.animalIncome({ 0.1 }, 1, 1, 1) == 1)
+	end)
+
 	test("accrued and offline never negative, offline capped", function()
 		assert(Formulas.accrued(10, 100, 50) == 0)
 		assert(Formulas.accrued(10, 0, 5) == 50)

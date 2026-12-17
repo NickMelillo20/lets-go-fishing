@@ -1,7 +1,7 @@
 --!strict
 -- Shop: permanent luck charms (game passes), Robux boost cards (2x Luck / 2x Coins / bundles) and
 -- coin potions. Cards have a moving glint; prices pulse. Buying more of a boost adds time.
--- Rods & upgrades have their own stall (UpgradePanel).
+-- Rods have RodPanel; upgrades have their own stall (UpgradePanel).
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")

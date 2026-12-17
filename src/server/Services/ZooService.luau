@@ -226,7 +226,7 @@ local function onPlace(player: Player, uid: string, x: number, z: number, replac
 		end
 		data.pens[i] = uid
 		data.spots[replaceUid :: string] = nil
-		notify(player, "info", `{AnimalStats.name(data.animals[replaceUid :: string])} moved to your inventory.`)
+		notify(player, "good", `{AnimalStats.name(data.animals[replaceUid :: string])} moved to your inventory.`)
 	else
 		table.insert(data.pens, uid)
 	end

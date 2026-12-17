@@ -133,14 +133,14 @@ return function(test)
 
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
-			Clownfish = { 40, 0.2 },
-			BlueTang = { 28, 0.3 },
-			Pufferfish = { 17, 0.5 },
-			Seahorse = { 9, 1 },
-			Lionfish = { 4, 2 },
-			ReefShark = { 1.7, 3.5 },
-			GoldenMantaRay = { 0.29, 5 }, -- a Prismatic (x10) one earns 50/s
-			CelestialLeviathan = { 0.01, 15 },
+			Clownfish = { 40, 1 },
+			BlueTang = { 28, 1 },
+			Pufferfish = { 17, 2 },
+			Seahorse = { 9, 3 },
+			Lionfish = { 4, 4 },
+			ReefShark = { 1.7, 5 },
+			GoldenMantaRay = { 0.29, 6 }, -- a Prismatic (x10) one earns 60/s
+			CelestialLeviathan = { 0.01, 20 },
 		}
 		local byId = {}
 		for _, s in Species do
@@ -165,6 +165,24 @@ return function(test)
 			end
 			local chance = cove.rarityWeights[s.rarity] / total * cove.species[id] / same * 100
 			assert(math.abs(chance - v[1]) < 1e-6, `{id} chance {chance}`)
+		end
+	end)
+
+	test("every species income = Economy.income rarity x region, whole numbers", function()
+		local byId = {}
+		for _, s in Species do
+			byId[s.id] = s
+		end
+		for i, egg in Eggs do
+			for id in egg.species do
+				local s = byId[id]
+				local want = Economy.income.rarity[s.rarity] * Economy.income.region[i]
+				assert(s.baseIncome == want, `{id} income {s.baseIncome}, formula {want}`)
+				assert(want == math.floor(want), `{id} income not whole`)
+			end
+		end
+		for _, sh in Shines do
+			assert(sh.incomeMult == math.floor(sh.incomeMult), `{sh.id} incomeMult not whole`)
 		end
 	end)
 

@@ -1,0 +1,216 @@
+--!strict
+-- A real 3D egg in a ViewportFrame: egg silhouette (round bottom, narrower top), speckles, a soft shine
+-- and hidden crack lines. Used as the dive lure and the hatch egg in the reveal.
+-- egg:idle(now, shake, calm) bobs, sways, spins and squashes it; egg:crack(0..1) shows the cracks;
+-- egg:pop(layer, power, calm) hides it and throws shell shards out (callers add flash/rings/sound).
+
+local TweenService = game:GetService("TweenService")
+
+local Ui = require(script.Parent.Ui)
+
+local INK = Color3.fromRGB(40, 30, 50)
+local CENTER = Vector3.new(0, 0.35, 0) -- middle of the egg (bottom -1, top 1.75)
+
+local function sphere(model: Model, size: Vector3, pos: Vector3, color: Color3): Part
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.CastShadow = false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Size = size
+	p.Color = color
+	p.CFrame = CFrame.new(pos)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	p.Parent = model
+	return p
+end
+
+-- radius of the egg surface at height h (bottom sphere r=1, top ellipsoid 0.85 x 1.3 centered at 0.45)
+local function radiusAt(h: number): number
+	local bottom = if math.abs(h) < 1 then math.sqrt(1 - h * h) else 0
+	local k = (h - 0.45) / 1.3
+	local top = if math.abs(k) < 1 then 0.85 * math.sqrt(1 - k * k) else 0
+	return math.max(bottom, top)
+end
+
+-- CFrame on the surface at angle a, height h, facing outward
+local function onSurface(a: number, h: number, lift: number): CFrame
+	local r = radiusAt(h) + lift
+	local pos = Vector3.new(math.sin(a) * r, h, -math.cos(a) * r)
+	return CFrame.lookAt(pos, pos + Vector3.new(pos.X, 0, pos.Z))
+end
+
+export type Egg = {
+	holder: Frame,
+	vp: ViewportFrame,
+	model: Model,
+	setColor: (self: Egg, color: Color3) -> (),
+	crack: (self: Egg, amount: number) -> (),
+	idle: (self: Egg, now: number, shake: number, calm: boolean) -> (),
+	pop: (self: Egg, layer: Instance, power: number, calm: boolean) -> (),
+	color: Color3,
+	shell: { Part },
+	speckles: { Part },
+	cracks: { Part },
+	seed: number,
+}
+
+local EggModel = {}
+EggModel.__index = EggModel
+
+-- holderProps: AnchorPoint/Position/Size/ZIndex/Parent of the (transparent) holder frame.
+function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
+	local holder = Ui.make("Frame", { BackgroundTransparency = 1 })
+	for k, v in holderProps do
+		(holder :: any)[k] = v
+	end
+	local vp = Ui.make("ViewportFrame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Ambient = Color3.fromRGB(170, 170, 185),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-0.6, -1, 0.7),
+		ZIndex = holder.ZIndex,
+		Parent = holder,
+	})
+	local model = Instance.new("Model")
+	local self = setmetatable({
+		holder = holder,
+		vp = vp,
+		model = model,
+		color = color,
+		shell = {},
+		speckles = {},
+		cracks = {},
+		seed = math.random() * 10,
+	}, EggModel) :: any
+
+	-- shell: round bottom + taller, narrower top = egg silhouette
+	table.insert(self.shell, sphere(model, Vector3.new(2, 2, 2), Vector3.zero, color))
+	table.insert(self.shell, sphere(model, Vector3.new(1.7, 2.6, 1.7), Vector3.new(0, 0.45, 0), color))
+	model.PrimaryPart = self.shell[1]
+	-- speckles (fixed layout so every egg reads the same)
+	local rng = Random.new(7)
+	for _ = 1, 14 do
+		local a, h = rng:NextNumber(-2.2, 2.2), rng:NextNumber(-0.7, 1.4)
+		local s = rng:NextNumber(0.18, 0.34)
+		local p = sphere(model, Vector3.new(s, s * 1.2, 0.08), Vector3.zero, color)
+		p.CFrame = onSurface(a, h, 0)
+		table.insert(self.speckles, p)
+	end
+	-- shine: soft highlight upper left
+	local shine = sphere(model, Vector3.new(0.4, 0.75, 0.1), Vector3.zero, Color3.new(1, 1, 1))
+	shine.CFrame = onSurface(0.6, 0.95, 0.02) * CFrame.Angles(0, 0, math.rad(20))
+	shine.Transparency = 0.25
+	-- crack: zigzag ring around the front, hidden until crack()
+	for i = 1, 14 do
+		local a = -2.1 + (i - 1) * (4.2 / 13)
+		local h = 0.55 + (if i % 2 == 0 then 0.14 else -0.14)
+		local seg = Instance.new("Part")
+		seg.Anchored = true
+		seg.CanCollide = false
+		seg.Material = Enum.Material.SmoothPlastic
+		seg.Color = INK
+		seg.Size = Vector3.new(0.07, 0.42, 0.05)
+		seg.CFrame = onSurface(a, h, 0.01) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 55 else -55))
+		seg.Transparency = 1
+		seg.Parent = model
+		table.insert(self.cracks, seg)
+	end
+	model.Parent = vp
+	self:setColor(color)
+
+	local cam = Ui.make("Camera", { FieldOfView = 30, Parent = vp })
+	cam.CFrame = CFrame.lookAt(CENTER + Vector3.new(0, 0.6, -8), CENTER)
+	vp.CurrentCamera = cam
+	return self
+end
+
+function EggModel.setColor(self: Egg, color: Color3)
+	self.color = color
+	for _, p in self.shell do
+		p.Color = color
+	end
+	local spot = color:Lerp(Color3.new(1, 1, 1), 0.55)
+	for _, p in self.speckles do
+		p.Color = spot
+	end
+end
+
+-- 0 = whole, 1 = fully cracked (segments appear from the middle outward)
+function EggModel.crack(self: Egg, amount: number)
+	local n = #self.cracks
+	local shown = math.floor(math.clamp(amount, 0, 1) * n + 0.5)
+	for i, seg in self.cracks do
+		local fromMid = math.abs(i - (n + 1) / 2) * 2
+		seg.Transparency = if fromMid < shown then 0 else 1
+	end
+end
+
+-- Call every frame. shake 0..1 = anticipation (harder wobble, faster jitter).
+function EggModel.idle(self: Egg, now: number, shake: number, calm: boolean)
+	local t = now + self.seed
+	if calm then
+		self.model:PivotTo(CFrame.Angles(0, t * 0.5, 0))
+		return
+	end
+	local sway = math.sin(t * 2.1) * 0.14 + math.sin(t * 37) * shake * 0.35
+	local tilt = math.sin(t * 1.6) * 0.08
+	-- pivot around the base so it rocks like a real egg
+	self.model:PivotTo(
+		CFrame.new(0, -1, 0) * CFrame.Angles(tilt, 0, sway) * CFrame.new(0, 1, 0) * CFrame.Angles(0, t * 0.7, 0)
+	)
+	-- bob + squash/stretch on the viewport (inside a fixed holder, so layout stays put)
+	local squash = math.sin(t * 4.2) * (0.04 + shake * 0.06)
+	self.vp.Size = UDim2.fromScale(1 - squash, 1 + squash)
+	self.vp.Position = UDim2.new(0.5, math.sin(t * 1.3) * 4, 0.5, math.sin(t * 2.6) * 6 * (1 - shake))
+end
+
+-- Hide the egg and throw shell shards out of the holder's center. power ~ rarity order (1..8).
+function EggModel.pop(self: Egg, layer: Instance, power: number, calm: boolean)
+	self.vp.Visible = false
+	if calm then
+		return
+	end
+	local center = self.holder.AbsolutePosition + self.holder.AbsoluteSize / 2
+	local origin = layer:IsA("GuiObject") and (layer :: GuiObject).AbsolutePosition or Vector2.zero
+	local at = center - origin
+	local rng = Random.new()
+	local count = 8 + power * 2
+	local base = self.holder.AbsoluteSize.X * 0.22
+	for i = 1, count do
+		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local d = (160 + power * 30) * rng:NextNumber(0.6, 1.1)
+		local s = base * rng:NextNumber(0.5, 1)
+		local shard = Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(at.X, at.Y),
+			Size = UDim2.fromOffset(s, s * rng:NextNumber(0.6, 1)),
+			Rotation = rng:NextNumber(0, 360),
+			BackgroundColor3 = if i % 3 == 0 then self.color:Lerp(Color3.new(1, 1, 1), 0.55) else self.color,
+			ZIndex = self.holder.ZIndex + 2,
+			Parent = layer,
+		}, { Ui.corner(math.floor(s * 0.3)), Ui.shine() })
+		local edge = Ui.stroke(INK, 3)
+		edge.Parent = shard
+		local life = rng:NextNumber(0.5, 0.75)
+		TweenService
+			:Create(edge, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 })
+			:Play()
+		local tw = TweenService:Create(shard, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromOffset(at.X + math.cos(a) * d, at.Y + math.sin(a) * d + 60),
+			Rotation = shard.Rotation + rng:NextNumber(-360, 360),
+			BackgroundTransparency = 1,
+		})
+		tw:Play()
+		tw.Completed:Once(function()
+			shard:Destroy()
+		end)
+	end
+end
+
+return EggModel

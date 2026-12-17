@@ -5,35 +5,43 @@ return {
 	startingCoins = 0,
 	startingPens = 3, -- aquarium slots before any capacity upgrade
 
+	-- Species.baseIncome = rarity[r] x region[i] coins/s, whole numbers (tests/config.spec.luau checks every
+	-- species). Variant x Shines.incomeMult (1 / 3 / 10). A region's Secret is out-earned by an Epic 3
+	-- regions deeper and a Common 4 regions deeper.
+	income = {
+		rarity = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Secret = 20 },
+		region = { 1, 2, 6, 25, 120, 600, 3000, 15000 },
+	},
+
 	-- cost(n) = Formulas.niceRound(base * growth^n), n = current level. Cheap early, steep from region 3.
 	upgrades = {
 		rod = { maxLevel = 13 }, -- level = index into `rods` - 1; prices live in `rods`
-		reel = { base = 25, growth = 2.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
+		reel = { base = 25, growth = 2.8, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
 		-- Aquarium capacity (station in front of each tank): +1 slot per level
-		pens = { base = 300, growth = 1.9, maxLevel = 25 },
-		income = { base = 40, growth = 1.85, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
+		pens = { base = 300, growth = 2, maxLevel = 25 },
+		income = { base = 50, growth = 2.1, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
 		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
-		water = { base = 1000, growth = 14, maxLevel = 7 },
-		plants = { base = 2500, growth = 14, maxLevel = 6 },
+		water = { base = 2000, growth = 15, maxLevel = 7 },
+		plants = { base = 5000, growth = 15, maxLevel = 6 },
 	},
 
 	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per second of pond training
 	-- (x training.perSecond). 8 rods cost under 300K (the first hour); then each costs ~10-60x the last.
 	rods = {
 		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 75, luck = 1.1, train = 1.5 },
-		{ id = "Driftwood", name = "Driftwood Rod", price = 400, luck = 1.2, train = 2 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 1500, luck = 1.3, train = 3 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 6000, luck = 1.45, train = 4 },
-		{ id = "Carbon", name = "Carbon Rod", price = 20000, luck = 1.6, train = 5.5 },
-		{ id = "Coral", name = "Coral Rod", price = 60000, luck = 1.8, train = 7 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 150000, luck = 2, train = 9 },
-		{ id = "Pearl", name = "Pearl Rod", price = 1500000, luck = 2.3, train = 14 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 1.5 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 600, luck = 1.2, train = 2 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 2500, luck = 1.3, train = 3 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 10000, luck = 1.45, train = 4 },
+		{ id = "Carbon", name = "Carbon Rod", price = 35000, luck = 1.6, train = 5.5 },
+		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.8, train = 7 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 2, train = 9 },
+		{ id = "Pearl", name = "Pearl Rod", price = 2000000, luck = 2.3, train = 14 },
 		{ id = "Storm", name = "Storm Rod", price = 50000000, luck = 2.7, train = 30 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 2000000000, luck = 3.2, train = 70 },
-		{ id = "Kraken", name = "Kraken Rod", price = 100000000000, luck = 4, train = 160 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 5000000000000, luck = 5, train = 400 },
-		{ id = "Trident", name = "Trident Rod", price = 100000000000000, luck = 6, train = 1000 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 4000000000, luck = 3.2, train = 70 },
+		{ id = "Kraken", name = "Kraken Rod", price = 200000000000, luck = 4, train = 160 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 10000000000000, luck = 5, train = 400 },
+		{ id = "Trident", name = "Trident Rod", price = 200000000000000, luck = 6, train = 1000 },
 	},
 
 	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second
@@ -92,7 +100,7 @@ return {
 		-- `targets` swimmers, each a full server roll at the cast's luck: the one you hook is the one you get.
 		-- spawnSpacing: swimmer i appears after i * spacing of base-speed travel (the server checks the
 		-- earliest possible catch time from it).
-		dive = { aimSeconds = 5, targets = 8, boostSpeed = 2.2 },
+		dive = { aimSeconds = 5, targets = 8, boostSpeed = 2.2, pace = 1.6 }, -- pace: on-screen dive is this much slower
 		climbStep = 0.55, -- s per rarity tier in the hatch climb animation (server cooldown uses it too)
 		depthLuck = 1, -- luck x(1 + depthLuck * zoneFrac): deep in a zone = up to 2x luck
 		sinkBase = 1, -- hook travel seconds = min(sinkMax, sinkBase + depth * sinkPerMeter) * reel^level

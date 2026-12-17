@@ -18,11 +18,18 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Ui = require(script.Parent.Ui)
 local AnimalPreview = require(script.Parent.AnimalPreview)
 local Sfx = require(script.Parent.Sfx)
+local EggModel = require(script.Parent.EggModel)
 
 local LURE_Y = 0.36 -- lure's screen height (scale)
 local RISE = 0.2 -- screen heights per second the targets drift up (we sink past them)
 local CATCH_PX = 70 -- lure-to-target distance that counts as a bite
-local STEER_W = 9 -- steering spring frequency: higher = snappier
+local STEER_W = 5 -- steering spring frequency: higher = snappier (was 9: twitchy)
+local MAX_VX = 0.75 -- max sideways speed, screen widths per second
+local KEY_RATE = 0.5 -- how fast A/D / stick move the aim point, screen widths per second (was 0.9)
+local TOUCH_GAIN = 0.9 -- touch drag is relative: the aim moves this fraction of the finger's move
+-- Dive pace: the dive lasts PACE x diveSeconds in real time. The server's catch window must use the
+-- same factor (FishingService closesAt), so it lives in Config; 1 until the server reads it too.
+local PACE = (Economy.fishing.dive :: any).pace or 1
 local SINK_ACCEL = 4 -- how fast sink speed eases toward its goal (per second)
 local CATCH_BEAT = 0.9 -- matches FishingService
 
@@ -49,7 +56,8 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 	local shake = settings.screenShake ~= false and not calm
 
 	local root = Ui.make("Frame", {
-		Position = UDim2.fromOffset(0, -60), -- cover the top bar inset too
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, -30), -- cover the top bar inset too
 		Size = UDim2.new(1, 0, 1, 60),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 1,
@@ -58,6 +66,7 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		Parent = parent,
 	})
 	local water = Ui.make("UIGradient", { Rotation = 90, Parent = root })
+	local zoom = Ui.make("UIScale", { Parent = root })
 	tween(root, 0.25, { BackgroundTransparency = 0 })
 	Sfx.ambience("underwater")
 
@@ -78,7 +87,7 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		}, { Ui.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0, 1) }) })
 	end
 
-	-- line from the surface to the lure, and the lure (red/white ball with an egg-colored glow)
+	-- line from the surface to the lure, and the lure: a little 3D egg in the region color with a glow
 	local line = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
@@ -88,26 +97,14 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		ZIndex = 26,
 		Parent = root,
 	})
-	local lure = Ui.make("Frame", {
+	local lureEgg = EggModel.new(eggColor, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, LURE_Y),
-		Size = UDim2.fromOffset(44, 44),
-		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromOffset(72, 72),
 		ZIndex = 27,
 		Parent = root,
-	}, {
-		Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }),
-		Ui.stroke(Color3.new(1, 1, 1), 4),
-		Ui.make("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromHex("#FF4545")),
-				ColorSequenceKeypoint.new(0.49, Color3.fromHex("#FF4545")),
-				ColorSequenceKeypoint.new(0.51, Color3.new(1, 1, 1)),
-				ColorSequenceKeypoint.new(1, Color3.new(1, 1, 1)),
-			}),
-		}),
 	})
+	local lure = lureEgg.holder
 	local glow = Ui.make("ImageLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
@@ -119,6 +116,44 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		ZIndex = 26,
 		Parent = lure,
 	})
+
+	-- pooled effects (no per-frame allocations): bubble trail behind the egg, speed lines while boosting
+	type Fx = { obj: Frame, x: number, y: number, age: number }
+	local trail: { Fx } = {}
+	for k = 1, 14 do
+		local size = 6 + k % 4 * 3
+		trail[k] = {
+			obj = Ui.make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.fromOffset(size, size),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 1,
+				ZIndex = 25,
+				Parent = root,
+			}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }), Ui.stroke(Color3.new(1, 1, 1), 1.5) }),
+			x = 0,
+			y = 0,
+			age = 99,
+		}
+	end
+	local lines: { Fx } = {}
+	for k = 1, 10 do
+		lines[k] = {
+			obj = Ui.make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Size = UDim2.new(0, 3, 0.12 + k % 3 * 0.05, 0),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				ZIndex = 22,
+				Parent = root,
+			}),
+			x = rng:NextNumber(0.03, 0.97),
+			y = rng:NextNumber(0, 1.2),
+			age = 0,
+		}
+	end
+	local trailNext, trailIndex = 0, 0
 
 	local depthLabel = Ui.label("0 m", {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -165,7 +200,16 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		Parent = timerBack,
 	}, { Ui.corner(6) })
 
-	type Mover = { obj: GuiObject, vx: number, vy: number, wobble: number, target: number? }
+	type Mover = {
+		obj: GuiObject,
+		vx: number,
+		vy: number,
+		wobble: number,
+		target: number?,
+		glow: ImageLabel?,
+		glowSize: number?,
+		glowAlpha: number?,
+	}
 	local movers: { Mover } = {}
 
 	local function spawnTarget(index: number, y: number)
@@ -180,15 +224,17 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 			ZIndex = 23,
 			Parent = root,
 		})
-		-- tier glow: bigger and brighter for rarer tiers
-		Ui.make("ImageLabel", {
+		-- tier glow: bigger and brighter for rarer tiers, flares when the hook is close
+		local glowSize = 1.1 + rarity.order * 0.15
+		local glowAlpha = math.max(0, 0.45 - rarity.order * 0.07)
+		local tierGlow = Ui.make("ImageLabel", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromScale(1.1 + rarity.order * 0.15, 1.1 + rarity.order * 0.15),
+			Size = UDim2.fromScale(glowSize, glowSize),
 			BackgroundTransparency = 1,
 			Image = "rbxasset://textures/particles/sparkles_main.dds",
 			ImageColor3 = color,
-			ImageTransparency = math.max(0, 0.45 - rarity.order * 0.07),
+			ImageTransparency = glowAlpha,
 			ZIndex = 22,
 			Parent = holder,
 		})
@@ -223,6 +269,9 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 			vy = -RISE * rng:NextNumber(0.85, 1.15),
 			wobble = rng:NextNumber(0, 6),
 			target = index,
+			glow = tierGlow,
+			glowSize = glowSize,
+			glowAlpha = glowAlpha,
 		})
 	end
 
@@ -281,14 +330,13 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 	local lureX, goalX, velX = 0.5, 0.5, 0
 	local sinkHeld, speed, travel = false, 1, 0
 	local lastMouse = UserInputService:GetMouseLocation()
-	-- a drag anywhere steers; touches on the SINK button (gameProcessed) don't
+	-- a drag anywhere steers (relative, so small drags are small moves); touches on SINK (gameProcessed) don't
 	local function touchAt(input: InputObject, processed: boolean)
 		if input.UserInputType == Enum.UserInputType.Touch and not processed then
-			goalX = input.Position.X / root.AbsoluteSize.X
+			goalX += input.Delta.X / root.AbsoluteSize.X * TOUCH_GAIN
 		end
 	end
 	local inputConn = UserInputService.InputChanged:Connect(touchAt)
-	local touchConn = UserInputService.InputBegan:Connect(touchAt)
 
 	-- touch: hold to sink faster (bottom right, above the jump button's corner)
 	local sinkButton = Ui.make("TextButton", {
@@ -339,7 +387,7 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 			or UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, Enum.KeyCode.ButtonR2)
 		local goalSpeed = if boosting then Economy.fishing.dive.boostSpeed else 1
 		speed += (goalSpeed - speed) * math.min(1, dt * SINK_ACCEL)
-		travel += dt * speed
+		travel += dt * speed / PACE
 		local t = math.min(1, travel / duration)
 		local depth = dive.depth * (1 - (1 - t) ^ 2)
 		depthLabel.Text = `{NumberFormat.short(depth)} m`
@@ -374,16 +422,45 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 				keyDir += input.Position.X
 			end
 		end
-		goalX = math.clamp(goalX + keyDir * 0.9 * dt, 0.04, 0.96)
-		-- critically damped spring: accelerates toward the goal and settles without overshoot
+		goalX = math.clamp(goalX + keyDir * KEY_RATE * dt, 0.04, 0.96)
+		-- critically damped spring with a speed cap: eases in, glides, settles without overshoot
 		local step = math.min(dt, 1 / 30)
 		velX += (STEER_W * STEER_W * (goalX - lureX) - 2 * STEER_W * velX) * step
+		velX = math.clamp(velX, -MAX_VX, MAX_VX)
 		lureX += velX * step
-		local lureY = LURE_Y + (speed - 1) * 0.03 -- the hook dips a little while boosting
+		local boost = math.clamp((speed - 1) / math.max(0.01, Economy.fishing.dive.boostSpeed - 1), 0, 1)
+		local lureY = LURE_Y + boost * 0.04 -- the hook dips a little while boosting
 		lure.Position = UDim2.fromScale(lureX, lureY)
-		lure.Rotation = math.clamp(velX * 40, -35, 35)
 		line.Position = UDim2.fromScale(lureX, 0)
 		glow.Rotation = now * 60
+		lureEgg:idle(now, math.min(1, math.abs(velX) * 0.6 + boost * 0.3), calm)
+
+		-- bubble trail: rises from the egg and fades
+		trailNext -= dt
+		if trailNext <= 0 then
+			trailNext = if boost > 0.3 then 0.05 else 0.1
+			trailIndex = trailIndex % #trail + 1
+			local b = trail[trailIndex]
+			b.x, b.y, b.age = lureX + rng:NextNumber(-0.01, 0.01), lureY + 0.03, 0
+		end
+		for _, b in trail do
+			if b.age < 1 then
+				b.age += dt
+				b.y -= dt * (0.08 + boost * 0.1)
+				b.obj.Position = UDim2.new(b.x, math.sin(b.age * 9 + b.x * 50) * 5, b.y, 0)
+				b.obj.BackgroundTransparency = 0.5 + b.age * 0.5
+				b.obj.Visible = b.age < 1
+			end
+		end
+		-- speed lines while boosting
+		for _, l in lines do
+			l.y -= dt * (0.8 + boost * 1.6) * speed
+			if l.y < -0.2 then
+				l.y, l.x = 1.2, rng:NextNumber(0.03, 0.97)
+			end
+			l.obj.Position = UDim2.fromScale(l.x, l.y)
+			l.obj.BackgroundTransparency = 1 - boost * 0.55
+		end
 
 		for i = 1, total do
 			if spawnAt[i] >= 0 and travel >= spawnAt[i] then
@@ -405,14 +482,22 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 			if m.target and (x < 0.08 or x > 0.92) then
 				m.vx = -m.vx -- targets stay on screen
 			end
-			local y = p.Y.Scale + m.vy * dt * (if m.target or m.vx == 0 then speed else 1)
+			local y = p.Y.Scale + m.vy * dt * (if m.target or m.vx == 0 then speed / PACE else 1)
 			m.obj.Position = UDim2.new(x, 0, y, math.sin(now * 3 + m.wobble) * 8)
 			if m.target and not done then
 				local center = m.obj.AbsolutePosition + m.obj.AbsoluteSize / 2
-				if (center - lurePos).Magnitude < CATCH_PX then
+				local dist = (center - lurePos).Magnitude
+				if dist < CATCH_PX then
 					caught = m.target
 					done = true
 				end
+				-- rarity glow flares as the hook gets close (so you know what you're about to grab)
+				local near = math.clamp(1 - (dist - CATCH_PX) / 220, 0, 1)
+				local g = m.glow :: ImageLabel
+				local gs = (m.glowSize :: number) * (1 + near * 0.45)
+				g.Size = UDim2.fromScale(gs, gs)
+				g.ImageTransparency = (m.glowAlpha :: number) * (1 - near)
+				g.Rotation = now * 40 * near
 			end
 			if y < -0.2 or x < -0.3 or x > 1.3 then
 				m.obj:Destroy()
@@ -428,15 +513,25 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 	end
 	conn:Disconnect()
 	inputConn:Disconnect()
-	touchConn:Disconnect()
 	onPick(caught)
 	hint.Visible = false
 	timerBack.Visible = false
 
-	-- the catch beat
+	-- the catch beat: hit-stop (everything freezes), punch zoom, then the swimmer flies onto the hook
 	local target = if caught > 0 then dive.targets[caught] else nil
 	local tier = if target then target.tier else nil
 	local color = if tier then Color3.fromHex(AnimalStats.rarity[tier].color) else Ui.colors.muted
+	local hitStop = 0
+	if tier then
+		local order = AnimalStats.rarity[tier].order
+		hitStop = if calm then 0 else 0.1 + order * 0.02
+		Sfx.play("pop", 0.8 + order * 0.05)
+		if not calm then
+			zoom.Scale = 1.06 + order * 0.01
+			task.wait(hitStop)
+			tween(zoom, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+		end
+	end
 	for _, m in movers do
 		if m.target and m.target == caught then
 			m.obj.ZIndex = 28
@@ -500,15 +595,15 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		task.spawn(function()
 			local s0 = os.clock()
 			while os.clock() - s0 < 0.35 and root.Parent do
-				root.Position = UDim2.fromOffset(rng:NextNumber(-amp, amp), -60 + rng:NextNumber(-amp, amp))
+				root.Position = UDim2.new(0.5, rng:NextNumber(-amp, amp), 0.5, -30 + rng:NextNumber(-amp, amp))
 				task.wait()
 			end
-			root.Position = UDim2.fromOffset(0, -60)
+			root.Position = UDim2.new(0.5, 0, 0.5, -30)
 		end)
 	end
 	zoneLabel.Text = `{egg.name}  •  Luck x{string.format("%.2f", dive.luck)}`
 	zoneLabel.TextColor3 = eggColor
-	task.wait(CATCH_BEAT)
+	task.wait(math.max(0.3, CATCH_BEAT - hitStop))
 	Sfx.ambience(nil)
 	root:Destroy()
 end

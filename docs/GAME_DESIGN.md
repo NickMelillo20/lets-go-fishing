@@ -31,7 +31,7 @@ User asked to model the loop on the "range" collector genre (e.g. Snipe For Anim
 | Abyssal Kingdom | 8M m | 0.01% |
 | The Forgotten Deep | 50M m | 0.01% |
 
-8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income in Coral Cove: Common 0.2 / 0.3, Uncommon 0.5, Rare 1, Epic 2, Legendary 3.5, Mythic 5, Secret 15, so about 50/s there is a Prismatic Mythic. Deeper regions pay x2.5-3 early and x4-5 from region 3 (cumulative 1 / 2.5 / 7.5 / 30 / 120 / 600 / 3000 / 15000). Even a region's Secret is out-earned 3-4 regions deeper, so old catches get replaced.
+8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income = rarity base x region multiplier, always whole coins/s (`Economy.income`). Rarity base: Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Mythic 6, Secret 20, so a Prismatic (x10) Mythic earns 60/s in Coral Cove and a Shiny (x3) Common 3/s. Region multipliers 1 / 2 / 6 / 25 / 120 / 600 / 3000 / 15000. Even a region's Secret is out-earned 3-4 regions deeper, so old catches get replaced.
 New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.luau`. Animals are built from Roblox primitives by `Visual/AnimalBuilder` (a `look` per species).
 
 ## Collection
@@ -49,7 +49,7 @@ New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.lua
 | 0:00 | Spawn at hub; objective: go to the dock |
 | 0:15 | First cast and dive |
 | 0:30 | Catch (Uncommon+), carry it home, place it, coins tick |
-| 0:20 | First buy (reel 25, Bamboo Rod 75); a buy every ~30 s for 15 min |
+| 0:15 | First buy (reel 25, Bamboo Rod 100); a buy every ~30 s for 15 min |
 | ~16 min | Kelpwood Forest (1K m) |
 | ~1 h | about 1M coins earned, 7 rods; Sapphire Reef at ~1.25 h |
 | ~7 h | Twilight Waters |

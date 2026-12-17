@@ -21,7 +21,9 @@ function Formulas.animalIncome(
 	for _, b in partBases do
 		sum += b
 	end
-	return (sum / #partBases) * rarityMult * mutationMult * sizeMult
+	-- whole coins/s, at least 1 (a Tiny Common 0.75 still shows and earns 1); callers multiply by the
+	-- integer variant mult (Shines.incomeMult), so the final income stays whole
+	return math.max(1, math.floor((sum / #partBases) * rarityMult * mutationMult * sizeMult + 0.5))
 end
 
 function Formulas.incomeMultiplier(incomeLevel: number, perLevel: number): number

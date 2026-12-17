@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased
+- Economy v2.4, whole-number income (2026-12-16):
+  - Income formula: `Species.baseIncome = Economy.income.rarity[r] x Economy.income.region[i]`. Rarity: Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Mythic 6, Secret 20. Region: 1 / 2 / 6 / 25 / 120 / 600 / 3000 / 15000. A test checks every species.
+  - Animal income rounds to a whole number, at least 1 (`Formulas.animalIncome`), then x variant (Normal 1, Shiny 3, Prismatic 10).
+  - `NumberFormat.short`: values under 10 keep decimals ("2.5", "0.25"); a positive value never shows "0".
+  - Prices: rods Bamboo 100, Driftwood 600, Fiberglass 2.5K, Seaglass 10K, Carbon 35K, Coral 100K, Tidecaller 250K, Pearl 2M, Storm 50M, Abyssal 4B, Kraken 200B, Leviathan 10T, Trident 200T. Slots 300 x 2^n; reel 25 x 2.8^n; income 50 x 2.1^n; water 2K x 15^n; plants 5K x 15^n.
+  - Sim: first buy 12 s, region 2 at 14-16 min, 1M earned at 45-55 min, region 3 1.23-1.3 h, 5 at 7-7.5 h, 8 at 191-200 h.
 - Economy v2.3, first-hour loop (2026-12-16):
   - Reach: training 1 m/s per rod train (was 0.03); region depths 0 / 1K / 11K / 60K / 170K / 1.5M / 8M / 50M m.
   - Income: Coral Cove Common 0.2 / 0.3, Uncommon 0.5, Rare 1, Epic 2, Legendary 3.5, Mythic 5 (Prismatic Mythic 50/s), Secret 15. Region multipliers 1 / 2.5 / 7.5 / 30 / 120 / 600 / 3000 / 15000.
