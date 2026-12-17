@@ -38,22 +38,23 @@ local function oneIn(egg: any, luck: number, r: any): number
 	return math.max(1, math.floor(1 / p + 0.5))
 end
 local busyUntil: { [Player]: number } = {}
+local Q_RANK = { None = 0, Shiny = 1, Prismatic = 2 } -- same ranks as Reveal.luau
 
 local HatchService = {}
 
--- Rarest shine whose 1-in-(oneIn / mult) roll hits.
-local function rollShine(mult: number): string
-	for _, s in Shines do
-		if s.oneIn <= 1 or rng:NextNumber() < mult / s.oneIn then
-			return s.id
-		end
-	end
-	return "None"
+local function nextNumber(): number
+	return rng:NextNumber()
 end
 
--- Roll one animal from a region without saving it (the dive shows several; only the hooked one is
--- kept, via commit). usePity: this candidate honours pity / first-catch floors.
+-- The egg's own quality roll (variant, size, mutation), made at hatch and hidden until the egg pops.
 -- shineMult (cast timing) multiplies the shine chances.
+function HatchService.rollQuality(_data: any, shineMult: number?): { shine: string, size: string, mutation: string }
+	return Genetics.rollQuality(Shines, Mutations, Sizes, shineMult or 1, nextNumber)
+end
+
+-- Roll one swimmer's SPECIES (and so rarity) without saving it (the dive shows several; only the
+-- hooked one is kept, via commit). usePity: this candidate honours pity / first-catch floors.
+-- Quality is not rolled here: commit rolls it fresh, so seeing a swimmer tells nothing about its variant.
 function HatchService.candidate(data: any, eggId: string, luck: number, shineMult: number?, usePity: boolean?): any
 	local egg = AnimalStats.egg[eggId]
 	local r = Genetics.rollHatch({
@@ -67,32 +68,35 @@ function HatchService.candidate(data: any, eggId: string, luck: number, shineMul
 		pityRules = Economy.pity,
 		pity = if usePity then data.pity else {},
 		minOrder = if usePity then AnimalStats.hatchMinOrder(data) else nil,
-		nextNumber = function()
-			return rng:NextNumber()
-		end,
+		nextNumber = nextNumber,
 	})
+	return {
+		animal = { species = r.species, rarity = r.rarity },
+		egg = egg,
+		luck = luck,
+		shineMult = shineMult or 1,
+	}
+end
+
+-- Save a hooked species: rolls its quality (unless given), new uid, pity, stats, index.
+-- No yields: the caller's commit stays atomic.
+function HatchService.commit(data: any, c: any, quality: any?): any
+	local q = quality or HatchService.rollQuality(data, c.shineMult)
 	local animal = {
-		species = r.species,
-		rarity = r.rarity,
-		mutation = r.mutation,
-		size = r.size,
-		shine = rollShine(shineMult or 1),
+		species = c.animal.species,
+		rarity = c.animal.rarity,
+		mutation = q.mutation,
+		size = q.size,
+		shine = q.shine,
 		at = os.time(),
 		locked = false,
 		favorite = false,
 	}
-	local odds = oneIn(egg, luck, r)
+	local odds = oneIn(c.egg, c.luck, animal)
 	local shine = AnimalStats.shine[animal.shine]
 	if shine.oneIn > 1 then
-		odds = math.floor(odds * shine.oneIn / (shineMult or 1) + 0.5)
+		odds = math.floor(odds * shine.oneIn / c.shineMult + 0.5)
 	end
-	return { animal = animal, oneIn = odds }
-end
-
--- Save a rolled animal: new uid, pity, stats, index. No yields: the caller's commit stays atomic.
-function HatchService.commit(data: any, c: any): any
-	local animal = table.clone(c.animal)
-	animal.at = os.time()
 	local uid = HttpService:GenerateGUID(false)
 	data.animals[uid] = animal
 	local order = AnimalStats.rarity[animal.rarity].order
@@ -124,7 +128,8 @@ function HatchService.commit(data: any, c: any): any
 	return {
 		uid = uid,
 		animal = animal,
-		oneIn = c.oneIn,
+		oneIn = odds,
+		quality = { shine = q.shine, size = q.size, mutation = q.mutation },
 		newShine = new,
 		newDiscovery = new,
 		regionAward = regionAward,
@@ -226,9 +231,15 @@ local function onHatch(player: Player, eggId: string, count: number)
 	DataService.markDirty(player)
 
 	local hatch = Economy.hatchSeconds
-	busyUntil[player] = os.clock() + hatch
+	-- the client reveal runs 0.7 + 0.45 * qRank s longer for the best quality (Reveal.luau)
+	local qRank = 0
+	for _, r in results do
+		qRank = math.max(qRank, Q_RANK[r.quality.shine] or 0)
+	end
+	local reveal = hatch + 0.7 + 0.45 * qRank
+	busyUntil[player] = os.clock() + reveal
 	Net.fire(player, "HatchResult", results, hatch, eggId)
-	HatchService.finish(player, results, hatch)
+	HatchService.finish(player, results, reveal)
 	if firstHatch then
 		Analytics.onboarding(player, 3, "FirstHatch")
 	end

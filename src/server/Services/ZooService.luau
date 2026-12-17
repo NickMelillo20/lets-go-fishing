@@ -349,6 +349,9 @@ function ZooService.start()
 				local data = DataService.get(player)
 				if data then
 					data.stats.playSeconds += 1 -- synced with the next change; gates the Robux shop
+					if Progress.playtimeTick(data, os.time(), 1) then
+						DataService.markDirty(player)
+					end
 				end
 			end
 		end

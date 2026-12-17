@@ -6,6 +6,7 @@ local Eggs = require("../src/shared/Config/Eggs")
 local Economy = require("../src/shared/Config/Economy")
 
 local Species = require("../src/shared/Config/Species")
+local Shines = require("../src/shared/Config/Shines")
 
 local speciesRarity = {}
 for _, sp in Species do
@@ -109,5 +110,27 @@ return function(test)
 		assert(math.abs(common - 0.68) < 0.01, `Common {common}`)
 		assert(math.abs(rare - 0.09) < 0.01, `Rare {rare}`)
 		assert(math.abs((species.Seahorse or 0) / n - 0.09) < 0.01, "the only Rare species")
+	end)
+	test("rollQuality: egg variant odds are independent of species", function()
+		math.randomseed(12345) -- seeded so the run is deterministic
+		local rng = math.random
+		local function rates(mult: number, n: number)
+			local c = {}
+			for _ = 1, n do
+				local q = Genetics.rollQuality(Shines, Mutations, Sizes, mult, rng)
+				assert(q.size and q.mutation, "quality has size and mutation")
+				c[q.shine] = (c[q.shine] or 0) + 1
+			end
+			return (c.Shiny or 0) / n, (c.Prismatic or 0) / n
+		end
+		local shiny, prism = rates(1, 400_000)
+		assert(math.abs(shiny - 0.01) < 0.001, `Shiny {shiny}`)
+		assert(math.abs(prism - 0.001) < 0.0003, `Prismatic {prism}`)
+		local shiny2 = rates(2, 400_000)
+		assert(math.abs(shiny2 - 0.02) < 0.0015, `PERFECT doubles Shiny {shiny2}`)
+		local q = Genetics.rollQuality(Shines, Mutations, Sizes, 1, function()
+			return 0.999
+		end)
+		assert(q.shine == "None", "a high roll is Normal")
 	end)
 end

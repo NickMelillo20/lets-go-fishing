@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- Economy v2.6, reward gold nerf (2026-12-17):
+  - Worst before: weekly 2x-coin boosts of 2 h (wcatch400, wearn) = 120 min of income; weeklies wcatch / wlegend / wplay and achievement mythic1 = 60 min; one-upgrade weeklies paid 30-45 min; dailies 5-15 min each (4 a day); legend1 / catch100 / slots10 / train1h = 30 min; login day 7 = 30 min of 2x coins.
+  - Now (minutes of current income): daily 2-3, weekly 10-20, achievements 2-10, login day 1 = 1 .. day 7 = 10 (2x coins 10 min + 2x luck 30 min). Flat floors cut to 50-500 (were up to 5,000).
+  - wupgrade and wdecor give 2x luck (30 min / 1 h) instead of gold.
+  - Offline income 25% of rate for up to 8 h (max 2 h of income; was 50%, 4 h).
+  - Milestone coins unchanged (250 .. 2.5M flat): seconds of income where they are reached.
+  - New test caps coinSeconds, coin boosts and floors per kind. The economy sim does not model rewards, so pacing is unchanged: region 2 at 16 min, 1M earned at 39 min, region 3 at 1.17 h.
 - Economy v2.5, spread income and steeper late prices (2026-12-16):
   - Income: Coral Cove Common 1 (2nd Common 3, `income.commonSecond`), Uncommon 7, Rare 12, Epic 20, Legendary 30, Mythic 50, Secret 100; Prismatic Mythic 500/s. Region multipliers 1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000.
   - 17 rods (new: Riptide, Nautilus, Maelstrom): 0, 100, 500, 2.5K, 10K, 35K, 100K, 250K, 1M, 2M, 5M, 10M, 25M, 50M, 100M, 500M, 1B; luck 1 to 5, train 1 to 300; rod maxLevel 16. Old saves keep their rod level index, so a save past Pearl lands on the rod now at that index.

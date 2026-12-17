@@ -39,6 +39,9 @@ local function rewardText(data: any, r: any): string
 	if r.luck then
 		table.insert(parts, `🍀 +{r.luck * 100}% luck`)
 	end
+	if r.boost then
+		table.insert(parts, Progress.describeGrants(r.boost))
+	end
 	if r.title then
 		table.insert(parts, `🏷️ "{nameOf(Cosmetics.titles, r.title)}"`)
 	end

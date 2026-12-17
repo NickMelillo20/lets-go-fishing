@@ -110,7 +110,6 @@ return {
 		-- spawnSpacing: swimmer i appears after i * spacing of base-speed travel (the server checks the
 		-- earliest possible catch time from it).
 		dive = { aimSeconds = 5, targets = 8, boostSpeed = 2.2, pace = 1.6 }, -- pace: on-screen dive is this much slower
-		climbStep = 0.55, -- s per rarity tier in the hatch climb animation (server cooldown uses it too)
 		depthLuck = 1, -- luck x(1 + depthLuck * zoneFrac): deep in a zone = up to 2x luck
 		sinkBase = 1, -- hook travel seconds = min(sinkMax, sinkBase + depth * sinkPerMeter) * reel^level
 		sinkPerMeter = 1 / 60,
@@ -120,13 +119,24 @@ return {
 
 	hatchSeconds = 2.5, -- egg shake before the reveal (skippable on the client)
 
-	offline = { ratio = 0.5, capSeconds = 8 * 3600 },
+	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return
 
 	luck = { cap = 15 },
 
 	-- server-wide timed events from os.time, same on every server (Formulas.eventWindow)
 	events = {
 		lucky = { period = 600, duration = 120, luck = 2 }, -- Lucky Waters: 2 min of x2 cast luck every 10 min
+	},
+
+	-- Playtime gifts: claimable once play time today (UTC day, counted while in game) reaches `at` seconds.
+	-- boost = seconds of each 2x boost granted (stacks like every other boost).
+	playtime = {
+		{ at = 120, boost = { luck = 300 } },
+		{ at = 300, boost = { coins = 300 } },
+		{ at = 600, boost = { luck = 600 } },
+		{ at = 1200, boost = { coins = 900 } },
+		{ at = 1800, boost = { luck = 1200 } },
+		{ at = 3600, boost = { coins = 1800, luck = 1800 } },
 	},
 
 	pity = {

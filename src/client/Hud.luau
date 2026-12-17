@@ -22,6 +22,7 @@ local ShopPanel = require(script.Parent.ShopPanel)
 local RewardsPanel = require(script.Parent.RewardsPanel)
 local QuestTracker = require(script.Parent.QuestTracker)
 local SettingsPanel = require(script.Parent.SettingsPanel)
+local PlaytimePanel = require(script.Parent.PlaytimePanel)
 -- Upgrades, Rods and Aquarium open from their world stalls; odds from the Index.
 
 local screen = Ui.screen("Hud", 1)
@@ -212,6 +213,41 @@ local function badge(tile: GuiObject): Frame
 end
 local rewardBadge = badge(rewardTile) -- milestones, achievements
 
+-- Playtime gift: a second column beside the Shop tile (same anchor and scale as the menu, so it follows it
+-- on touch). Caption counts down to the next gift, or reads CLAIM! with a pulse and gold glow.
+local giftColumn = Ui.make("Frame", {
+	AnchorPoint = menu.AnchorPoint,
+	Position = menu.Position,
+	Size = UDim2.fromOffset(84 + 10 + 84, menu.Size.Y.Offset),
+	BackgroundTransparency = 1,
+	Visible = false,
+	Parent = screen,
+})
+Ui.fit(giftColumn)
+local giftHolder = Ui.make("Frame", { -- holds the pulse UIScale (the tile's own belongs to pop())
+	Position = UDim2.fromOffset(94, 0),
+	Size = UDim2.fromOffset(84, 84),
+	BackgroundTransparency = 1,
+	Parent = giftColumn,
+})
+local giftPulse = Ui.make("UIScale", { Parent = giftHolder })
+local giftTile = Ui.tile(
+	"gift",
+	"",
+	Color3.fromHex("#FF6FB5"),
+	Ui.toggle("PlaytimePanel", PlaytimePanel.open),
+	{ Name = "PlaytimeGift", Parent = giftHolder }
+)
+local giftCaption = giftTile:FindFirstChildOfClass("TextLabel") :: TextLabel
+local giftStroke = giftTile:FindFirstChildOfClass("UIStroke") :: UIStroke
+local giftReady = false
+RunService.RenderStepped:Connect(function()
+	local wave = math.sin(os.clock() * math.pi * 2) -- 1 s period
+	giftPulse.Scale = if giftReady and not Ui.calm() then 1 + 0.05 * wave else 1
+	giftStroke.Color = if giftReady then Ui.colors.accent:Lerp(Color3.new(1, 1, 1), 0.5 + 0.5 * wave) else Ui.colors.ink
+	giftStroke.Thickness = if giftReady then 4 else 3
+end)
+
 -- under the pill: active boost timers
 local boostList = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
@@ -240,6 +276,7 @@ Ui.onInput(function(input)
 	local touch = input == "Touch"
 	menu.AnchorPoint = if touch then Vector2.new(0, 0) else Vector2.new(0, 0.5)
 	menu.Position = if touch then UDim2.fromOffset(10, 8) else UDim2.new(0, 14, 0.45, 0)
+	giftColumn.AnchorPoint, giftColumn.Position = menu.AnchorPoint, menu.Position
 	objectiveLabel.Position = if touch then UDim2.new(0.45, 0, 0, 10) else UDim2.new(0.5, 0, 0, 10)
 	objectiveLabel.Size = if touch then UDim2.new(0.36, 0, 0, 40) else UDim2.new(0.46, 0, 0, 46)
 	tracker.Position = if touch then UDim2.new(0.45, 0, 0, 52) else UDim2.new(0.5, 0, 0, 60)
@@ -390,6 +427,11 @@ task.spawn(function()
 			luckFrame.Visible = luck > 0
 			coinFrame.Visible = coins > 0
 			rewardBadge.Visible = Progress.anyReward(d)
+			local ready, nextIn, allDone = PlaytimePanel.status()
+			giftReady = ready
+			giftColumn.Visible = not allDone
+			giftCaption.Text = if ready then "CLAIM!" elseif nextIn then clock(math.max(0, math.ceil(nextIn))) else ""
+			giftCaption.TextColor3 = if ready then Ui.colors.accent else Ui.colors.text
 			local training = os.clock() < trainingUntil
 			reachLabel.Text = if training
 				then `{NumberFormat.short(d.reach)}m  +{reachRate}m/s`

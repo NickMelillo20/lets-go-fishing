@@ -1,7 +1,7 @@
 --!strict
--- Collection Index: every animal in every variant (Normal, Shiny, Prismatic), one ocean region at a
--- time. Found = 3D preview, name, rarity, variant, income. Not found = dark silhouette and "?";
--- undiscovered Secrets show nothing at all. Each unique discovery gives permanent luck (shown).
+-- Collection Index: one ocean region at a time, its 8 species as 8 cards (found/8). A species is found
+-- once any variant of it is caught. Each card has a Shiny and a Prismatic badge, lit when that variant
+-- is discovered. Not found = dark silhouette and "?"; undiscovered Secrets show nothing at all.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,7 +19,47 @@ local region = AnimalStats.eggs[1].id
 local lastSig = ""
 
 local VARIANTS = { "None", "Shiny", "Prismatic" }
-local VARIANT_LABEL = { None = "Normal", Shiny = "✨ Shiny", Prismatic = "🌈 Prismatic" }
+
+-- Any variant of this species caught.
+local function speciesFound(data: any, id: string): boolean
+	for _, v in VARIANTS do
+		if data.discovered[AnimalStats.discoveryKey(id, v)] then
+			return true
+		end
+	end
+	return false
+end
+
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromHex("#FF5C5C")),
+	ColorSequenceKeypoint.new(0.25, Color3.fromHex("#FFE45C")),
+	ColorSequenceKeypoint.new(0.5, Color3.fromHex("#5CFF8A")),
+	ColorSequenceKeypoint.new(0.75, Color3.fromHex("#5CB8FF")),
+	ColorSequenceKeypoint.new(1, Color3.fromHex("#FF5CF0")),
+})
+
+-- Small variant badge: lit (gold / rainbow) when discovered, dim and outlined when not.
+local function badge(parent: Instance, xScale: number, text: string, lit: boolean, prismatic: boolean)
+	local b = Ui.make("Frame", {
+		Position = UDim2.new(xScale, 4, 1, -26),
+		Size = UDim2.new(0.5, -6, 0, 22),
+		BackgroundColor3 = if lit
+			then (if prismatic then Color3.new(1, 1, 1) else Color3.fromHex("#FFC83D"))
+			else Ui.colors.panel,
+		BackgroundTransparency = if lit then 0 else 0.4,
+		Parent = parent,
+	}, { Ui.corner(11), Ui.stroke(if lit then Ui.colors.ink else Ui.colors.muted, if lit then 2 else 1) })
+	if lit and prismatic then
+		Ui.make("UIGradient", { Color = RAINBOW, Parent = b })
+	end
+	Ui.label(text, {
+		Size = UDim2.fromScale(1, 1),
+		TextSize = 14,
+		TextColor3 = if lit then Color3.new(1, 1, 1) else Ui.colors.muted,
+		TextTransparency = if lit then 0 else 0.3,
+		Parent = b,
+	})
+end
 
 local function pct(x: number): string
 	return string.format("%.2f", x * 100)
@@ -38,7 +78,10 @@ local function render(force: boolean?)
 	lastSig = sig
 	content:ClearAllChildren()
 
-	local found, total = AnimalStats.discoveries(data), AnimalStats.indexTotal()
+	local found, total = 0, #Species
+	for _, sp in Species do
+		found += if speciesFound(data, sp.id) then 1 else 0
+	end
 	Ui.label(
 		`📖 {found}/{total} found ({math.floor(found / total * 1000) / 10}%)  •  🍀 +{pct(
 			AnimalStats.collectionLuck(data) - 1
@@ -76,16 +119,15 @@ local function render(force: boolean?)
 		Ui.make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 6) }),
 	})
 	for _, egg in AnimalStats.eggs do
-		local n = 0
+		local n, of = 0, 0
 		for _, s in Species do
 			if egg.species[s.id] then
-				for _, v in VARIANTS do
-					n += if data.discovered[AnimalStats.discoveryKey(s.id, v)] then 1 else 0
-				end
+				of += 1
+				n += if speciesFound(data, s.id) then 1 else 0
 			end
 		end
 		local on = egg.id == region
-		Ui.button(`{egg.name} {n}/24`, if on then Color3.fromHex(egg.color) else Ui.colors.panelLight, function()
+		Ui.button(`{egg.name} {n}/{of}`, if on then Color3.fromHex(egg.color) else Ui.colors.panelLight, function()
 			region = egg.id
 			render(true)
 		end, { Size = UDim2.fromOffset(210, 42), Parent = tabs })
@@ -101,7 +143,7 @@ local function render(force: boolean?)
 		Parent = content,
 	}, {
 		Ui.make("UIGridLayout", {
-			CellSize = UDim2.new(1 / 3, -8, 0, 168),
+			CellSize = UDim2.new(1 / 4, -8, 0, 176),
 			CellPadding = UDim2.fromOffset(8, 8),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
@@ -118,54 +160,47 @@ local function render(force: boolean?)
 	end)
 	for i, s in list do
 		local rarity = AnimalStats.rarity[s.rarity]
-		for v, variant in VARIANTS do
-			local has = data.discovered[AnimalStats.discoveryKey(s.id, variant)] == true
-			local secretHidden = s.rarity == "Secret" and not has
-			local shine = AnimalStats.shine[variant]
-			local color = if variant ~= "None"
-				then Color3.fromHex(shine.color :: string)
-				else Color3.fromHex(rarity.color)
-			local cell = Ui.make("Frame", {
-				BackgroundColor3 = if has then Ui.colors.panelLight else Ui.colors.panel,
-				LayoutOrder = i * 3 + v,
-				Parent = grid,
-			}, { Ui.corner(12), Ui.stroke(if has then color else Ui.colors.ink, 3) })
-			if secretHidden then
-				Ui.label("❔", { Size = UDim2.new(1, 0, 0, 100), TextColor3 = Ui.colors.muted, Parent = cell })
-			else
-				local vp = AnimalPreview(
-					cell,
-					{ species = s.id, size = "Normal", mutation = "None", shine = if has then variant else nil },
-					{ Size = UDim2.new(1, 0, 0, 100) }
+		local color = Color3.fromHex(rarity.color)
+		local has = speciesFound(data, s.id)
+		local secretHidden = s.rarity == "Secret" and not has
+		local cell = Ui.make("Frame", {
+			BackgroundColor3 = if has then Ui.colors.panelLight else Ui.colors.panel,
+			LayoutOrder = i,
+			Parent = grid,
+		}, { Ui.corner(12), Ui.stroke(if has then color else Ui.colors.ink, 3) })
+		if secretHidden then
+			Ui.label("❔", { Size = UDim2.new(1, 0, 0, 100), TextColor3 = Ui.colors.muted, Parent = cell })
+		else
+			local vp = AnimalPreview(
+				cell,
+				{ species = s.id, size = "Normal", mutation = "None", shine = nil },
+				{ Size = UDim2.new(1, 0, 0, 100) }
+			)
+			if not has then
+				-- silhouette: no light at all
+				vp.Ambient = Color3.new()
+				vp.LightColor = Color3.new()
+				Ui.label(
+					"?",
+					{ Size = UDim2.new(1, 0, 0, 100), TextColor3 = Ui.colors.muted, ZIndex = 2, Parent = cell }
 				)
-				if not has then
-					-- silhouette: no light at all
-					vp.Ambient = Color3.new()
-					vp.LightColor = Color3.new()
-					Ui.label(
-						"?",
-						{ Size = UDim2.new(1, 0, 0, 100), TextColor3 = Ui.colors.muted, ZIndex = 2, Parent = cell }
-					)
-				end
 			end
-			Ui.label(if has then s.name else "???", {
-				Position = UDim2.fromOffset(4, 100),
-				Size = UDim2.new(1, -8, 0, 22),
-				Parent = cell,
-			})
-			Ui.label(`{if secretHidden then "???" else s.rarity} • {VARIANT_LABEL[variant]}`, {
-				Position = UDim2.fromOffset(4, 122),
-				Size = UDim2.new(1, -8, 0, 20),
-				TextColor3 = color,
-				Parent = cell,
-			})
-			Ui.label(if has then `+{NumberFormat.short(s.baseIncome * shine.incomeMult)}/s  ✅` else egg.name, {
-				Position = UDim2.fromOffset(4, 143),
-				Size = UDim2.new(1, -8, 0, 20),
-				TextColor3 = if has then Ui.colors.money else Ui.colors.muted,
-				Parent = cell,
-			})
 		end
+		Ui.label(if has then s.name else "???", {
+			Position = UDim2.fromOffset(4, 100),
+			Size = UDim2.new(1, -8, 0, 22),
+			Parent = cell,
+		})
+		Ui.label(if secretHidden then "???" else `{s.rarity} • +{NumberFormat.short(s.baseIncome)}/s`, {
+			Position = UDim2.fromOffset(4, 122),
+			Size = UDim2.new(1, -8, 0, 20),
+			TextColor3 = color,
+			Parent = cell,
+		})
+		local shiny = data.discovered[AnimalStats.discoveryKey(s.id, "Shiny")] == true
+		local prism = data.discovered[AnimalStats.discoveryKey(s.id, "Prismatic")] == true
+		badge(cell, 0, if shiny then "✨ Shiny" else "Shiny", shiny, false)
+		badge(cell, 0.5, if prism then "🌈 Prism" else "Prism", prism, true)
 	end
 end
 

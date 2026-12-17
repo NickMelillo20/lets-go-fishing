@@ -245,7 +245,7 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		})
 		local _, model = AnimalPreview(
 			holder,
-			{ species = t.species, size = "Normal", mutation = "None", shine = t.shine },
+			{ species = t.species, size = "Normal", mutation = "None" },
 			{ Size = UDim2.fromScale(1, 1), ZIndex = 23 }
 		)
 		model:PivotTo(CFrame.Angles(0, math.rad(rng:NextNumber(-60, 60)), 0))
@@ -257,14 +257,11 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 			ZIndex = 24,
 			Parent = holder,
 		})
-		local tag = if t.shine ~= "None" then `{t.shine:upper()} {t.tier:upper()}` else t.tier:upper()
-		Ui.label(tag, {
+		Ui.label(t.tier:upper(), {
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.fromScale(0.5, 1),
 			Size = UDim2.fromOffset(190, 24),
-			TextColor3 = if t.shine ~= "None"
-				then Color3.fromHex(AnimalStats.shine[t.shine].color :: string)
-				else color,
+			TextColor3 = color,
 			ZIndex = 24,
 			Parent = holder,
 		})
@@ -573,19 +570,14 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		if order >= 5 then
 			Sfx.play("boom", 0.9 + order * 0.05)
 		end
-		-- rarity burst: more, faster sparks for rarer catches (Shiny/Prismatic tint them)
-		local sparkColor = if target.shine ~= "None"
-			then Color3.fromHex(AnimalStats.shine[target.shine].color :: string)
-			else color
+		-- rarity burst: more, faster sparks for rarer catches (quality is the egg's roll, shown in Reveal)
 		for k = 1, 6 + order * 4 do
 			local a = k / (6 + order * 4) * math.pi * 2
 			local spark = Ui.make("Frame", {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(lureX, 0, LURE_Y, 70),
 				Size = UDim2.fromOffset(10 + order * 2, 10 + order * 2),
-				BackgroundColor3 = if target.shine == "Prismatic"
-					then Color3.fromHSV(k / 12 % 1, 0.8, 1)
-					else sparkColor,
+				BackgroundColor3 = color,
 				ZIndex = 34,
 				Parent = root,
 			}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }) })

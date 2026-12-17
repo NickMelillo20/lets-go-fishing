@@ -34,6 +34,7 @@ return {
 	quests = { day = 0, base = {}, claimed = {} }, -- day = UTC day number; base = stats at day start
 	weekly = { week = 0, base = {}, claimed = {} }, -- week = UTC week number
 	daily = { day = 0, streak = 0 }, -- last claimed login-reward day and streak length
+	playtime = { day = 0, seconds = 0, claimed = {} }, -- play seconds this UTC day; claimed[tostring(tier)]
 	ftue = { step = 0 },
 	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false, screenShake = true, region = "" },
 	stats = {

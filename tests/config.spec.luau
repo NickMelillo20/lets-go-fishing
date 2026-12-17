@@ -234,6 +234,27 @@ return function(test)
 		assert(Economy.upgrades.water.base <= 100000 and Economy.upgrades.plants.base <= 300000, "early tiers")
 	end)
 
+	test("reward gold stays in its band (seconds of income; 2x coin boost s = s of income)", function()
+		-- kind -> max coinSeconds, max 2x-coin-boost seconds, max minCoins floor
+		local caps = {
+			daily = { 180, 180, 100 },
+			weekly = { 1200, 1200, 500 },
+			achievements = { 600, 0, 500 },
+			streak = { 600, 600, 250 },
+		}
+		for kind, cap in caps do
+			for i, r in Quests[kind] do
+				local id = r.id or `day {i}`
+				assert((r.coinSeconds or 0) <= cap[1], `{kind} {id}: coinSeconds {r.coinSeconds} > {cap[1]}`)
+				assert(((r.boost and r.boost.coins) or 0) <= cap[2], `{kind} {id}: coin boost > {cap[2]}`)
+				assert((r.minCoins or 0) <= cap[3], `{kind} {id}: minCoins {r.minCoins} > {cap[3]}`)
+				assert((r.minCoins or 0) % 5 == 0 and r.coins == nil, `{kind} {id}: nice floor, no flat coins`)
+			end
+		end
+		assert((Quests.streak[1].coinSeconds or 0) <= 60, "login day 1 is about 1 minute of income")
+		assert(Economy.offline.ratio * Economy.offline.capSeconds <= 2 * 3600, "offline pays at most 2 h of income")
+	end)
+
 	test("prices: cheap first hour, rods in order, nice numbers", function()
 		local cheap = 0
 		for i, rod in Economy.rods do

@@ -134,9 +134,15 @@ return function(test)
 
 	test("7 -> 8 adds settings.region and keeps other settings", function()
 		local out = Migrations.run({ schemaVersion = 7, settings = { music = 0.2 } })
-		assert(out and out.schemaVersion == 8)
+		assert(out and out.schemaVersion == Migrations.CURRENT)
 		assert(out.settings.region == "" and out.settings.music == 0.2)
 		local kept = Migrations.run({ schemaVersion = 7, settings = { region = "CoralCove" } })
 		assert(kept and kept.settings.region == "CoralCove")
+	end)
+
+	test("8 -> 9 adds an empty playtime record", function()
+		local out = Migrations.run({ schemaVersion = 8, coins = 5 })
+		assert(out and out.schemaVersion == 9 and out.coins == 5)
+		assert(out.playtime.day == 0 and out.playtime.seconds == 0 and next(out.playtime.claimed) == nil)
 	end)
 end

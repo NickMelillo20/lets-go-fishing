@@ -129,12 +129,13 @@ local function onCast(player: Player, elapsed: number)
 		* eventLuck(now)
 	local diveSeconds = Economy.fishing.dive.aimSeconds + AnimalStats.sinkSeconds(data, depth)
 
-	-- every swimmer is a real roll at this cast's luck: the one you hook is the one you keep
+	-- every swimmer is a real species roll at this cast's luck: the one you hook is the species you keep;
+	-- its variant/size/mutation is the egg's own roll at commit, unseen until the reveal
 	local candidates, targets = {}, {}
 	for i = 1, Economy.fishing.dive.targets do
 		local c = HatchService.candidate(data, egg.id, luck, grade.mult, i == 1)
 		candidates[i] = c
-		targets[i] = { species = c.animal.species, tier = c.animal.rarity, shine = c.animal.shine }
+		targets[i] = { species = c.animal.species, tier = c.animal.rarity }
 	end
 	local started2 = os.clock()
 	dives[player] = {
@@ -198,9 +199,9 @@ function onPick(player: Player, index: number)
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
 	DataService.markDirty(player)
 
-	-- client: catch beat, rarity climbs one tier per climbStep, reveal
-	local order = AnimalStats.rarity[result.animal.rarity].order
-	local revealAt = CATCH_BEAT + (order - 1) * Economy.fishing.climbStep + 0.6
+	-- client: catch beat, egg wobbles "rolling quality" 1.2 s, quality pop (bigger for Shiny/Prismatic), reveal
+	local qRank = if result.animal.shine == "Prismatic" then 2 elseif result.animal.shine == "Shiny" then 1 else 0
+	local revealAt = CATCH_BEAT + 1.2 + 0.5 + qRank * 0.45 + 0.2
 	busyUntil[player] = os.clock() + revealAt + REEL_UP
 	Net.fire(player, "FishResult", {
 		egg = dive.egg.id,

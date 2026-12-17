@@ -10,8 +10,6 @@ local TweenService = game:GetService("TweenService")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
-local Economy = require(ReplicatedStorage.Shared.Config.Economy)
-local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local preview = require(script.Parent.AnimalPreview)
@@ -192,7 +190,37 @@ local function tagLine(animal: any, oneIn: number?): string
 	if oneIn then
 		table.insert(tags, `1 in {NumberFormat.short(oneIn)}`)
 	end
-	return if #tags > 0 then table.concat(tags, " • ") else "Normal"
+	return if #tags > 0 then table.concat(tags, " • ") else "Normal size"
+end
+
+local Q_RANK = { None = 0, Shiny = 1, Prismatic = 2 }
+
+-- The egg's own quality roll (server sends result.quality; older results carry it on the animal).
+local function qualityOf(r: any): any
+	local a = r.animal
+	return r.quality or { shine = a.shine, size = a.size, mutation = a.mutation }
+end
+
+local function qualityText(shine: string?): string
+	return if shine == "Prismatic"
+		then "🌈 PRISMATIC! ×10"
+		elseif shine == "Shiny" then "✨ SHINY! ×3"
+		else "Normal"
+end
+
+local function extraFlair(q: any): boolean
+	return (q.size ~= nil and q.size ~= "Normal") or (q.mutation ~= nil and q.mutation ~= "None")
+end
+
+local function extraText(q: any): string
+	local t = {}
+	if q.size ~= nil and q.size ~= "Normal" then
+		table.insert(t, q.size)
+	end
+	if q.mutation ~= nil and q.mutation ~= "None" then
+		table.insert(t, q.mutation)
+	end
+	return table.concat(t, " • ")
 end
 
 local Reveal = {}
@@ -211,6 +239,18 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	end
 	local bestRarity = AnimalStats.rarity[best.rarity]
 	local bestColor = Color3.fromHex(bestRarity.color)
+	local bestQ = qualityOf(results[1])
+	for _, r in results do
+		local q = qualityOf(r)
+		if (Q_RANK[q.shine or "None"] or 0) > (Q_RANK[bestQ.shine or "None"] or 0) then
+			bestQ = q
+		end
+	end
+	bestQ.shine = bestQ.shine or "None"
+	local qRank = Q_RANK[bestQ.shine] or 0
+	local qColor = if qRank > 0 then Color3.fromHex(AnimalStats.shine[bestQ.shine].color :: string) else bestColor
+	local qPower = 2 + qRank * 3 + (if extraFlair(bestQ) then 1 else 0) -- 2..9, egg pop strength
+	local shakeOn = State.data == nil or State.data.settings.screenShake ~= false
 
 	local screen = Ui.screen("Reveal", 15)
 	screen.IgnoreGuiInset = true -- letterbox bars reach the very top
@@ -312,101 +352,75 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			task.wait()
 		end
 	end
+	-- The species is what you hooked; the egg is its own roll for QUALITY (Normal / Shiny / Prismatic,
+	-- plus size and mutation). Rarity color sets the backdrop; the egg look and the pop follow quality.
+	tint.BackgroundColor3 = bestColor
+	tint.BackgroundTransparency = 0.6
 	if climb then
-		-- The animal is already rolled; this reveals its rarity one tier at a time from Common.
-		-- Every step up punches: slam text, egg pop, shockwave, sparks, shake and a rising tick.
-		-- The last tier stamps in ("LOCKED IN") - no fake attempt at the next tier.
-		local final = bestRarity.order
-		local eggPos = UDim2.fromScale(0.5, 0.45)
-		for _, tier in Rarities do
-			if tier.order > final or skipped then
-				break
-			end
-			local color = Color3.fromHex(tier.color)
-			local up = tier.order > 1
-			local last = tier.order == final
-			egg3d:setColor(color)
-			egg3d:crack((tier.order - 1) / math.max(1, final))
-			for _, ray in eggRays:GetChildren() do
-				(ray :: Frame).BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.4)
-			end
-			tint.BackgroundColor3 = color
-			tint.BackgroundTransparency = 0
-			status.Text = if last and up
-				then `{tier.id:upper()}!!`
-				elseif up then `{tier.id:upper()}!  ⬆`
-				else tier.id:upper()
-			status.TextColor3 = color
-			intensity = (tier.order - 1) / math.max(1, #Rarities - 1)
-			Sfx.play("tick", 0.8 + tier.order * 0.14)
-			if not reduced then
-				statusScale.Scale = if up then 2.2 else 1.4
-				tween(statusScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
-				if up then
-					eggScale.Scale = 1.5 + tier.order * 0.05
-					tween(eggScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
-					shockwave(stage, eggPos, color, 360 + tier.order * 60)
-					sparks(stage, eggPos, color, 10 + tier.order * 3, 180 + tier.order * 25)
-					shakeFrame(stage, 4 + tier.order * 2.5, 0.25)
-					if tier.order >= 4 then
-						Sfx.play("pop", 0.9 + tier.order * 0.05)
-					end
-				end
-			end
-			if last then
-				-- stamp: the result locks in
-				task.wait(0.15)
-				Sfx.play(if tier.order >= 4 then "boom" else "pop")
-				if not reduced then
-					local stamp = Ui.label("LOCKED IN!", {
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.new(0.5, 0, 0.65, 84),
-						Size = UDim2.fromOffset(360, 44),
-						Rotation = -6,
-						TextColor3 = Color3.new(1, 1, 1),
-						ZIndex = 5,
-						Parent = stage,
-					})
-					local stampScale = Ui.make("UIScale", { Scale = 3, Parent = stamp })
-					tween(stampScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-					task.delay(0.2, function()
-						shakeFrame(stage, 10 + tier.order * 3, 0.3)
-						shockwave(stage, eggPos, Color3.new(1, 1, 1), 900)
-					end)
-				end
-			end
-			tween(tint, 0.5, { BackgroundTransparency = 0.6 })
-			waitFor(if tier.order < final then Economy.fishing.climbStep else 0.6)
+		-- suspense: the egg wobbles while the quality rolls (the Fast Reveal pass skips this)
+		status.Text = "Rolling quality..."
+		status.TextColor3 = Color3.new(1, 1, 1)
+		local t0 = os.clock()
+		while not skipped and os.clock() - t0 < 1.2 do
+			intensity = (os.clock() - t0) / 1.2 * 0.6
+			egg3d:crack(intensity - 0.2)
+			task.wait()
 		end
 	else
 		waitFor(hatchSeconds)
 	end
-	-- anticipation: the egg cracks all the way and shakes hardest (longer for rarer, none when skipped)
+	-- quality lands: the egg turns gold / rainbow; bigger punch for better quality
+	local eggPos = UDim2.fromScale(0.5, 0.45)
+	egg3d:setQuality(bestQ.shine)
+	status.Text = qualityText(bestQ.shine) .. (if extraFlair(bestQ) then `  + {extraText(bestQ)}` else "")
+	status.TextColor3 = qColor
+	Sfx.play("tick", 1 + qRank * 0.4)
+	if qRank > 0 then
+		Sfx.play("tick", 1.6 + qRank * 0.3) -- chime layer (a second one for Prismatic below)
+	end
+	if not reduced then
+		statusScale.Scale = 1.4 + qRank * 0.4
+		tween(statusScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+		if qRank > 0 then
+			eggScale.Scale = 1.3 + qRank * 0.15
+			tween(eggScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+			shockwave(stage, eggPos, qColor, 400 + qRank * 200)
+			sparks(stage, eggPos, qColor, 12 + qRank * 10, 200 + qRank * 60)
+		end
+		if extraFlair(bestQ) then
+			sparks(stage, eggPos, Color3.new(1, 1, 1), 8, 160)
+		end
+	end
+	if qRank == 2 then
+		task.delay(0.15, Sfx.play, "tick", 2.4)
+	end
+	waitFor(0.5 + qRank * 0.3)
+	-- anticipation: the egg cracks all the way and shakes hardest (longer for better quality, none when skipped)
 	egg3d:crack(1)
 	if not reduced and not skipped then
 		intensity = 1
 		Sfx.play("tick", 0.6)
 		eggScale.Scale = 1.08
 		tween(eggScale, 0.2, { Scale = 0.9 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-		waitFor(0.2 + bestRarity.order * 0.04)
+		waitFor(0.2 + qRank * 0.15)
 	end
 	shake:Disconnect()
-	-- POP: shell shards fly, ring + sparks in the rarity color, louder for rarer
-	egg3d:pop(screen, bestRarity.order, reduced)
-	Sfx.play("pop", 1 + bestRarity.order * 0.04)
-	if bestRarity.order >= 4 then
-		Sfx.play("boom", 0.9 + bestRarity.order * 0.05)
+	-- POP: shell shards fly, ring + sparks in the quality color, louder for better quality
+	egg3d:pop(screen, qPower, reduced)
+	Sfx.play("pop", 1 + qPower * 0.04)
+	if qRank > 0 then
+		Sfx.play("boom", 0.9 + qPower * 0.05)
 	end
 	if not reduced then
 		local at = UDim2.fromOffset(
 			eggFrame.AbsolutePosition.X + eggFrame.AbsoluteSize.X / 2,
 			eggFrame.AbsolutePosition.Y + eggFrame.AbsoluteSize.Y / 2
 		)
-		sparks(screen, at, bestColor, 18 + bestRarity.order * 3, 300 + bestRarity.order * 20)
-		shockwave(screen, at, bestColor, 900 + bestRarity.order * 60)
+		sparks(screen, at, qColor, 14 + qPower * 3, 260 + qPower * 25)
+		shockwave(screen, at, qColor, 700 + qPower * 80)
 		shockwave(screen, at, Color3.new(1, 1, 1), 500)
-		if bestRarity.order >= 6 then
-			shakeFrame(stage, 6 + bestRarity.order * 2, 0.25)
+		if qRank == 2 and shakeOn then
+			shakeFrame(stage, 12, 0.3)
 		end
 	end
 	tint:Destroy()
@@ -418,7 +432,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	-- 2. flash
 	if not reduced then
 		local flash = Ui.make("Frame", {
-			BackgroundColor3 = bestColor:Lerp(Color3.new(1, 1, 1), 0.6),
+			BackgroundColor3 = qColor:Lerp(Color3.new(1, 1, 1), 0.6),
 			Size = UDim2.fromScale(1, 1),
 			ZIndex = 5,
 			Parent = screen,
@@ -437,9 +451,8 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 		local animal = results[1].animal
 		local shine = AnimalStats.shine[animal.shine or "None"]
 		local prismatic = shine.id == "Prismatic"
-		local color = if shine.color
-			then Color3.fromHex(shine.color)
-			else Color3.fromHex(AnimalStats.rarity[animal.rarity].color)
+		local color = Color3.fromHex(AnimalStats.rarity[animal.rarity].color) -- rarity stays the base color
+		local shineColor = if shine.color then Color3.fromHex(shine.color) else color
 		card = Ui.make("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5), -- so the pop-in scales from the center
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -447,7 +460,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			Size = UDim2.fromScale(1, 1),
 			Parent = screen,
 		})
-		local glow = rays(card, color:Lerp(Color3.new(1, 1, 1), 0.5), UDim2.fromScale(0.5, 0.52), 760)
+		local glow = rays(card, shineColor:Lerp(Color3.new(1, 1, 1), 0.5), UDim2.fromScale(0.5, 0.52), 760)
 		local _, model = preview(card, animal, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.52),
@@ -483,22 +496,23 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 				Parent = card,
 			})
 		end
+		-- quality line: the egg's own roll, always shown
+		local quality = Ui.label(if shine.id == "None" then "Normal quality" else `{qualityText(shine.id)} income`, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.31),
+			Size = UDim2.fromScale(0.6, if shine.id == "None" then 0.05 else 0.08),
+			TextColor3 = if shine.id == "None" then Ui.colors.muted else shineColor,
+			ZIndex = 4,
+			Parent = card,
+		})
 		if shine.id ~= "None" then
-			local banner = Ui.label(if prismatic then "🌈 PRISMATIC! 🌈" else "✨ SHINY! ✨", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.31),
-				Size = UDim2.fromScale(0.6, 0.08),
-				TextColor3 = color,
-				ZIndex = 4,
-				Parent = card,
-			})
-			local bannerScale = Ui.make("UIScale", { Parent = banner })
+			local bannerScale = Ui.make("UIScale", { Parent = quality })
 			table.insert(
 				conns,
 				RunService.RenderStepped:Connect(function()
 					bannerScale.Scale = 1 + 0.08 * math.sin(os.clock() * 7)
 					if prismatic then
-						banner.TextColor3 = Color3.fromHSV((os.clock() * 0.5) % 1, 0.55, 1)
+						quality.TextColor3 = Color3.fromHSV((os.clock() * 0.5) % 1, 0.55, 1)
 					end
 				end)
 			)

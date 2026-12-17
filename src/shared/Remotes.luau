@@ -21,6 +21,7 @@ return {
 	ClaimQuest = "ClaimQuest", -- client -> server: (questId)
 	ClaimDaily = "ClaimDaily", -- client -> server: () today's login reward
 	ClaimAchievement = "ClaimAchievement", -- client -> server: (achievementId)
+	ClaimPlaytime = "ClaimPlaytime", -- client -> server: (index) playtime gift tier (Economy.playtime)
 	ClaimMilestone = "ClaimMilestone", -- client -> server: (k) collection milestone k, 0 = all reached
 	Equip = "Equip", -- client -> server: ("title" | "hook", id) "" unequips a title
 	Announce = "Announce", -- server -> other clients: { userId, name, species, rarity, shine } on an Epic+ catch

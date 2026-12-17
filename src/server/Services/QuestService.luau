@@ -10,6 +10,7 @@ local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local DataService = require(script.Parent.DataService)
 local ZooService = require(script.Parent.ZooService)
 local Net = require(script.Parent.Parent.Net)
@@ -174,6 +175,16 @@ local function onClaimDaily(player: Player)
 	give(player, data, Progress.dailyReward(n), `Day {n} reward`)
 end
 
+-- Playtime gift i: reached today and not claimed (playtimeClaimable also handles the day reset).
+local function onClaimPlaytime(player: Player, i: number)
+	local data = DataService.get(player)
+	if data == nil or not table.find(Progress.playtimeClaimable(data, os.time()), i) then
+		return
+	end
+	data.playtime.claimed[tostring(i)] = true
+	give(player, data, Economy.playtime[i], "🎁 Playtime gift")
+end
+
 local QuestService = {}
 
 function QuestService.start()
@@ -196,6 +207,9 @@ function QuestService.start()
 	Net.on("ClaimQuest", 4, function(id)
 		return type(id) == "string" and #id <= 64
 	end, onClaimQuest)
+	Net.on("ClaimPlaytime", 4, function(i)
+		return type(i) == "number" and i == math.floor(i) and i >= 1 and i <= #Economy.playtime
+	end, onClaimPlaytime)
 	Net.on("ClaimDaily", 2, function()
 		return true
 	end, onClaimDaily)

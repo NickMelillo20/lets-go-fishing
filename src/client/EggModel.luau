@@ -2,6 +2,7 @@
 -- A real 3D egg in a ViewportFrame: egg silhouette (round bottom, narrower top), speckles, a soft shine
 -- and hidden crack lines. Used as the dive lure and the hatch egg in the reveal.
 -- egg:idle(now, shake, calm) bobs, sways, spins and squashes it; egg:crack(0..1) shows the cracks;
+-- egg:setQuality(shine) dresses it for the egg's quality roll (plain / gold Shiny / rainbow Prismatic).
 -- egg:pop(layer, power, calm) hides it and throws shell shards out (callers add flash/rings/sound).
 
 local TweenService = game:GetService("TweenService")
@@ -47,10 +48,12 @@ export type Egg = {
 	vp: ViewportFrame,
 	model: Model,
 	setColor: (self: Egg, color: Color3) -> (),
+	setQuality: (self: Egg, shine: string) -> (),
 	crack: (self: Egg, amount: number) -> (),
 	idle: (self: Egg, now: number, shake: number, calm: boolean) -> (),
 	pop: (self: Egg, layer: Instance, power: number, calm: boolean) -> (),
 	color: Color3,
+	quality: string,
 	shell: { Part },
 	speckles: { Part },
 	cracks: { Part },
@@ -83,6 +86,7 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 		vp = vp,
 		model = model,
 		color = color,
+		quality = "None",
 		shell = {},
 		speckles = {},
 		cracks = {},
@@ -141,6 +145,22 @@ function EggModel.setColor(self: Egg, color: Color3)
 	end
 end
 
+-- "None" keeps the plain egg; "Shiny" = gold shell with glowing speckles; "Prismatic" = rainbow
+-- (idle() cycles the hue, 1 turn per 2 s).
+function EggModel.setQuality(self: Egg, shine: string)
+	self.quality = shine
+	if shine == "None" then
+		return
+	end
+	if shine == "Shiny" then
+		self:setColor(Color3.fromHex("#FFC83D"))
+	end
+	for _, p in self.speckles do
+		p.Material = Enum.Material.Neon
+		p.Color = Color3.fromHex("#FFF6C8")
+	end
+end
+
 -- 0 = whole, 1 = fully cracked (segments appear from the middle outward)
 function EggModel.crack(self: Egg, amount: number)
 	local n = #self.cracks
@@ -154,6 +174,16 @@ end
 -- Call every frame. shake 0..1 = anticipation (harder wobble, faster jitter).
 function EggModel.idle(self: Egg, now: number, shake: number, calm: boolean)
 	local t = now + self.seed
+	if self.quality == "Prismatic" then
+		local hue = (now * 0.5) % 1
+		self.color = Color3.fromHSV(hue, 0.55, 1)
+		for _, p in self.shell do
+			p.Color = self.color
+		end
+		for _, p in self.speckles do
+			p.Color = Color3.fromHSV((hue + 0.5) % 1, 0.4, 1)
+		end
+	end
 	if calm then
 		self.model:PivotTo(CFrame.Angles(0, t * 0.5, 0))
 		return

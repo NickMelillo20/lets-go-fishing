@@ -8,6 +8,7 @@ local Economy = require(Shared.Config.Economy)
 local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
 local Formulas = require(Shared.Util.Formulas)
+local Playtime = require(Shared.Util.Playtime)
 
 local DAY = 86400
 local WEEK = DAY * 7
@@ -178,9 +179,22 @@ function Progress.dailyReward(streakDay: number): any
 	return Quests.streak[math.min(streakDay, #Quests.streak)]
 end
 
+-- Adds play seconds (server tick), resetting on a new UTC day. Returns true if the client should be
+-- synced now: the day rolled or a gift tier was just reached.
+function Progress.playtimeTick(data: any, now: number, seconds: number): boolean
+	local p, changed = Playtime.tick(data.playtime, Progress.day(now), seconds, Economy.playtime)
+	data.playtime = p
+	return changed
+end
+
+-- Indexes of playtime gifts (Economy.playtime) reached today and not yet claimed.
+function Progress.playtimeClaimable(data: any, now: number?): { number }
+	return Playtime.claimable(data.playtime, Progress.day(now or os.time()), Economy.playtime)
+end
+
 -- Anything waiting to be claimed (drives the "!" badge).
 function Progress.anyClaimable(data: any, now: number): boolean
-	if Progress.dailyNext(data, now) ~= nil then
+	if Progress.dailyNext(data, now) ~= nil or #Progress.playtimeClaimable(data, now) > 0 then
 		return true
 	end
 	local today = data.quests.day == Progress.day(now)

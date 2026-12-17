@@ -19,13 +19,13 @@ Single currency: coins. Constants: `src/shared/Config/Economy.luau`. Formulas: `
 | Shine | Shiny 1/100 (x3 income), Prismatic 1/1000 (x10 income), both x timing grade | `Config/Shines` |
 | Milestones | every 5 unique discoveries (species x variant), forever; hand-claimed; +1% luck each, plus coins (250 / 1K / 5K / 25K / 100K / 500K / 2.5M), titles, a decoration, a hook | `Economy.milestones` |
 | Boosts | 2x luck / 2x coins; time stacks | coin potions cost 600 s / 300 s of income (min 400) |
-| Quests | coins = 300-600 s of income (daily), up to 3600 s (weekly); coin-earning goals use `goalSeconds` (10 min / 30 min / 5 h of current income, at least the fixed `goal`; `Progress.questTarget`); login streak 120-900 s or boosts; resets on a missed day | `Config/Quests` |
+| Quests | coin rewards = `coinSeconds` of current income, at least `minCoins` (`Progress.rewardCoins`). Bands (v2.6): daily 120-180 s (floor 50-100), weekly 600-1200 s (floor 250-500), achievements 120-600 s (floor 50-500), login streak day 1 60 s .. day 7 a 2x coin boost of 600 s plus 2x luck 30 min. A 2x coin boost of s seconds counts as s seconds of income. One-purchase weeklies (upgrade aquarium, buy water/plants) give 2x luck, not gold. Big achievements give luck, titles and decorations. `tests/config.spec.luau` caps each kind. Coin-earning goals use `goalSeconds` (10 min / 30 min / 5 h of current income, at least the fixed `goal`; `Progress.questTarget`); the streak resets on a missed day | `Config/Quests` |
 | Sell | `income * 60` per animal not placed and not locked | |
 | Sink time | `min(5, 1 + depth/60) * 0.9^reelLevel` s, plus 5 s of aim time; holding S sinks 2.2x faster | `fishing.dive` |
 | Animal income | `round(species.baseIncome * rarity * mutation * size)`, at least 1, then `* variant` (Normal 1, Shiny 3, Prismatic 10): always a whole number. `species.baseIncome = income.rarity[r] * income.region[i]`; each region's 2nd Common uses `income.commonSecond` (tests check every species) | `Economy.income`. Coral Cove: Common 1 and 3, Uncommon 7, Rare 12, Epic 20, Legendary 30, Mythic 50 (Prismatic Mythic 500/s), Secret 100. Region: 1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000. A region's Secret loses to an Epic 3 regions deeper and a Common 4 regions deeper |
 | Player income | `sum(placed) * (1 + 0.1 * incomeLevel) * (1 + water.coins + regionAwards)` | `AnimalStats.coinMult` |
 | Accrued | `rate * max(0, now - last)` | |
-| Offline | `rate * 0.5 * clamp(now - lastLogout, 0, 8h)` | |
+| Offline | `rate * 0.25 * clamp(now - lastLogout, 0, 8h)`: at most 2 h of income per return (v2.6, was 4 h) | `Economy.offline` |
 
 ## Faucets and sinks
 Faucets: placed-animal income, offline income, quests, milestones, achievements, selling spares.

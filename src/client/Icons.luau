@@ -206,6 +206,15 @@ draw.odds = function(root) -- red die showing five
 	end
 end
 
+draw.gift = function(root) -- present with a bow
+	shape(root, 0.34, 0.2, 0.3, 0.22, C.gold, { ring = true, r = 0.5, rot = -20 })
+	shape(root, 0.66, 0.2, 0.3, 0.22, C.gold, { ring = true, r = 0.5, rot = 20 })
+	shape(root, 0.5, 0.64, 0.74, 0.56, C.pink, { r = 0.15, z = 2 })
+	shape(root, 0.5, 0.4, 0.88, 0.2, C.pink, { r = 0.25, z = 3 })
+	shape(root, 0.5, 0.62, 0.16, 0.64, C.gold, { r = 0.15, z = 4 })
+	shape(root, 0.5, 0.26, 0.16, 0.14, C.gold, { r = 0.5, z = 5 })
+end
+
 draw.close = function(root) -- X
 	union(root, {
 		{ 0.5, 0.5, 0.92, 0.24, 45, 0.5 },
@@ -228,6 +237,7 @@ Icons.names = {
 	"aquarium",
 	"odds",
 	"close",
+	"gift",
 }
 
 local function fallback(root: Frame)
