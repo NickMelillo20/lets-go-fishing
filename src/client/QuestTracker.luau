@@ -16,6 +16,11 @@ local QuestPanel = require(script.Parent.QuestPanel)
 
 local claimQuest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimQuest") :: RemoteEvent
 
+-- play-time quests count seconds: show them as minutes
+local function amount(q: any, n: number): string
+	return if q.stat == "playSeconds" then `{n // 60}m` else NumberFormat.short(n)
+end
+
 -- Best quest to show: { q, period, progress, target } or nil when every active quest is claimed.
 local function pick(data: any, now: number): any
 	local best, bestKey = nil, -1
@@ -190,7 +195,7 @@ return function(screen: ScreenGui): GuiObject
 		current = shown
 		local done = shown.progress >= shown.target
 		nameLabel.Text = shown.q.text
-		countLabel.Text = `{NumberFormat.short(shown.progress)} / {NumberFormat.short(shown.target)}`
+		countLabel.Text = `{amount(shown.q, shown.progress)} / {amount(shown.q, shown.target)}`
 		local goal = UDim2.fromScale(math.clamp(shown.progress / math.max(shown.target, 1), 0, 1), 1)
 		if same and not Ui.calm() then
 			TweenService:Create(fill, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Size = goal }):Play()

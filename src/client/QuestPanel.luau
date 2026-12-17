@@ -186,6 +186,11 @@ local function streakStrip(data: any, list: Instance, now: number)
 	end
 end
 
+-- play-time quests count seconds: show them as minutes
+local function amount(q: any, n: number): string
+	return if q.stat == "playSeconds" then `{n // 60}m` else NumberFormat.short(n)
+end
+
 local function questCard(data: any, list: Instance, q: any, period: any, order: number)
 	local progress = Progress.questProgress(data, q, period)
 	local claimed = period.claimed[q.id] == true
@@ -219,7 +224,7 @@ local function questCard(data: any, list: Instance, q: any, period: any, order: 
 		BackgroundColor3 = if done then Ui.colors.good else Ui.colors.blue,
 		Parent = bar,
 	}, { Ui.corner(11), Ui.shine() })
-	Ui.label(`{NumberFormat.short(math.min(progress, target))}/{NumberFormat.short(target)}`, {
+	Ui.label(`{amount(q, math.min(progress, target))}/{amount(q, target)}`, {
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 2,
 		Parent = bar,
