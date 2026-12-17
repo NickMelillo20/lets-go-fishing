@@ -167,6 +167,8 @@ local weekly = {
 }
 
 local achievements = {
+	-- the very first quest every player sees (the tracker pins it until claimed): pays for the 100-coin rod
+	{ id = "first1", text = "Catch a fish", stat = "hatches", goal = 1, minCoins = 100 },
 	{ id = "catch10", text = "Catch 10 animals", stat = "hatches", goal = 10, coinSeconds = 120, minCoins = 50 },
 	{ id = "catch100", text = "Catch 100 animals", stat = "hatches", goal = 100, coinSeconds = 300, minCoins = 250 },
 	{ id = "catch1000", text = "Catch 1,000 animals", stat = "hatches", goal = 1000, luck = 0.05 },

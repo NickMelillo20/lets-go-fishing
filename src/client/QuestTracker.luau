@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
@@ -15,6 +16,8 @@ local Ui = require(script.Parent.Ui)
 local QuestPanel = require(script.Parent.QuestPanel)
 
 local claimQuest = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimQuest") :: RemoteEvent
+local claimAchievement = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimAchievement") :: RemoteEvent
+local FIRST = AnimalStats.achievement.first1 -- pinned until claimed
 
 -- play-time quests count seconds: show them as minutes
 local function amount(q: any, n: number): string
@@ -23,6 +26,10 @@ end
 
 -- Best quest to show: { q, period, progress, target } or nil when every active quest is claimed.
 local function pick(data: any, now: number): any
+	if FIRST and not data.achievements[FIRST.id] then
+		local progress = math.min(AnimalStats.achievementProgress(data, FIRST), FIRST.goal)
+		return { q = FIRST, achievement = true, progress = progress, target = FIRST.goal }
+	end
 	local best, bestKey = nil, -1
 	local function consider(quests: { any }, period: any)
 		for _, q in quests do
@@ -86,7 +93,11 @@ return function(screen: ScreenGui): GuiObject
 	stroke.Parent = root
 	Ui.pressable(root, function()
 		if current and current.progress >= current.target then
-			claimQuest:FireServer(current.q.id)
+			if current.achievement then
+				claimAchievement:FireServer(current.q.id)
+			else
+				claimQuest:FireServer(current.q.id)
+			end
 		else
 			openPanel()
 		end
