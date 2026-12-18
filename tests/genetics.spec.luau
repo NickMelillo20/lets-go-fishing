@@ -124,10 +124,10 @@ return function(test)
 			return (c.Shiny or 0) / n, (c.Prismatic or 0) / n
 		end
 		local shiny, prism = rates(1, 400_000)
-		assert(math.abs(shiny - 0.01) < 0.001, `Shiny {shiny}`)
+		assert(math.abs(shiny - 0.0155) < 0.001, `Shiny {shiny}`) -- 1/64, minus the rarer tiers checked first
 		assert(math.abs(prism - 0.001) < 0.0003, `Prismatic {prism}`)
 		local shiny2 = rates(2, 400_000)
-		assert(math.abs(shiny2 - 0.02) < 0.0015, `PERFECT doubles Shiny {shiny2}`)
+		assert(math.abs(shiny2 - 0.031) < 0.002, `PERFECT doubles Shiny {shiny2}`)
 		local q = Genetics.rollQuality(Shines, Mutations, Sizes, 1, function()
 			return 0.999
 		end)

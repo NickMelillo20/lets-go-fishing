@@ -525,8 +525,11 @@ function AnimalBuilder.applyShine(model: Model, shine: string?)
 	if shine == nil or shine == "None" then
 		return
 	end
-	local prismatic = shine == "Prismatic"
+	local prismatic = shine == "Prismatic" or shine == "Celestial" or shine == "Cosmic"
 	model:SetAttribute("Shine", shine)
+	if shine == "Good" or shine == "Great" then
+		return -- small tiers: no look change
+	end
 	local i = 0
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") and p.Name ~= "Root" and p.Name ~= "Eye" then

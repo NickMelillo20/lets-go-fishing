@@ -193,9 +193,12 @@ local function tagLine(animal: any, oneIn: number?): string
 	return if #tags > 0 then table.concat(tags, " • ") else "Normal size"
 end
 
-local Q_ORDER = { "None", "Shiny", "Prismatic" }
+-- quality ladder, Normal first (Config/Shines is rarest first)
+local TIERS = table.clone(AnimalStats.shines)
+table.sort(TIERS, function(a, b)
+	return a.oneIn < b.oneIn
+end)
 local SHAKE = 0.6 -- s per egg shake in the quality climb
-local Q_RANK = { None = 0, Shiny = 1, Prismatic = 2 }
 
 -- The egg's own quality roll (server sends result.quality; older results carry it on the animal).
 local function qualityOf(r: any): any
@@ -203,11 +206,13 @@ local function qualityOf(r: any): any
 	return r.quality or { shine = a.shine, size = a.size, mutation = a.mutation }
 end
 
+-- "SHINY! ×3  1/64" (Normal: "Normal")
 local function qualityText(shine: string?): string
-	return if shine == "Prismatic"
-		then "🌈 PRISMATIC! ×10"
-		elseif shine == "Shiny" then "✨ SHINY! ×3"
-		else "Normal"
+	local t = AnimalStats.shine[shine or "None"]
+	if t.oneIn <= 1 then
+		return "Normal"
+	end
+	return `{string.upper(t.name)}! ×{t.incomeMult}  1/{NumberFormat.short(t.oneIn)}`
 end
 
 local function extraFlair(q: any): boolean
@@ -244,12 +249,12 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	local bestQ = qualityOf(results[1])
 	for _, r in results do
 		local q = qualityOf(r)
-		if (Q_RANK[q.shine or "None"] or 0) > (Q_RANK[bestQ.shine or "None"] or 0) then
+		if AnimalStats.shineRank(q.shine) > AnimalStats.shineRank(bestQ.shine) then
 			bestQ = q
 		end
 	end
 	bestQ.shine = bestQ.shine or "None"
-	local qRank = Q_RANK[bestQ.shine] or 0
+	local qRank = AnimalStats.shineRank(bestQ.shine)
 	local qColor = if qRank > 0 then Color3.fromHex(AnimalStats.shine[bestQ.shine].color :: string) else bestColor
 	local qPower = 2 + qRank * 3 + (if extraFlair(bestQ) then 1 else 0) -- 2..9, egg pop strength
 	local shakeOn = State.data == nil or State.data.settings.screenShake ~= false
@@ -359,25 +364,38 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	tint.BackgroundColor3 = bestColor
 	tint.BackgroundTransparency = 0.6
 	if climb then
-		-- suspense: the egg shakes once, then once more for every quality step it climbs
-		-- (Normal -> Shiny -> Prismatic), changing look on each step. Fast Reveal skips this.
-		-- Server timing: FishingService revealAt (SHAKE s per shake).
-		status.Text = "Rolling quality..."
+		-- the luck climb: the egg bounces once per tier. Beat the tier -> BIG bounce, rank up, show its
+		-- 1/N; miss -> small bounce and a crack, climb over. Real server result, no fake near-miss.
+		-- Fast Reveal skips this. Server timing: FishingService revealAt (SHAKE s per bounce).
+		status.Text = "Normal  1/1"
 		status.TextColor3 = Color3.new(1, 1, 1)
-		for step = 0, qRank do
+		for step = 1, qRank + 1 do
+			local up = step <= qRank
 			local t0 = os.clock()
 			while not skipped and os.clock() - t0 < SHAKE do
 				local k = (os.clock() - t0) / SHAKE
-				intensity = math.sin(k * math.pi) * (0.35 + step * 0.15)
-				egg3d:crack(step * 0.25 + k * 0.15 - 0.2)
+				intensity = math.sin(k * math.pi) * (if up then 0.5 + step * 0.08 else 0.3)
 				task.wait()
 			end
 			intensity = 0
-			if step > 0 and not skipped then
-				egg3d:setQuality(Q_ORDER[step + 1])
-				status.Text = qualityText(Q_ORDER[step + 1]) .. "!"
-				status.TextColor3 = Color3.fromHex(AnimalStats.shine[Q_ORDER[step + 1]].color :: string)
-				Sfx.play("tick", 1.2 + step * 0.4)
+			if skipped then
+				break
+			end
+			local tier = TIERS[step + 1]
+			if up and tier then
+				egg3d:setQuality(tier.id)
+				status.Text = qualityText(tier.id)
+				status.TextColor3 = Color3.fromHex(tier.color :: string)
+				Sfx.play("tick", 1.1 + step * 0.15)
+				if not reduced then
+					eggScale.Scale = 1.25 + step * 0.04
+					tween(eggScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+					statusScale.Scale = 1.5
+					tween(statusScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+				end
+			elseif tier then
+				egg3d:crack(0.5) -- missed the next tier: it cracks
+				Sfx.play("tick", 0.7)
 			end
 		end
 	else
@@ -405,7 +423,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			sparks(stage, eggPos, Color3.new(1, 1, 1), 8, 160)
 		end
 	end
-	if qRank == 2 then
+	if qRank >= 5 then
 		task.delay(0.15, Sfx.play, "tick", 2.4)
 	end
 	waitFor(0.5 + qRank * 0.3)
@@ -433,7 +451,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 		sparks(screen, at, qColor, 14 + qPower * 3, 260 + qPower * 25)
 		shockwave(screen, at, qColor, 700 + qPower * 80)
 		shockwave(screen, at, Color3.new(1, 1, 1), 500)
-		if qRank == 2 and shakeOn then
+		if qRank >= 5 and shakeOn then
 			shakeFrame(stage, 12, 0.3)
 		end
 	end
@@ -464,7 +482,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	if #results == 1 then
 		local animal = results[1].animal
 		local shine = AnimalStats.shine[animal.shine or "None"]
-		local prismatic = shine.id == "Prismatic"
+		local prismatic = shine.indexAs == "Prismatic"
 		local color = Color3.fromHex(AnimalStats.rarity[animal.rarity].color) -- rarity stays the base color
 		local shineColor = if shine.color then Color3.fromHex(shine.color) else color
 		card = Ui.make("Frame", {

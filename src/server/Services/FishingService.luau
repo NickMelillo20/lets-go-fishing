@@ -212,7 +212,7 @@ function onPick(player: Player, index: number)
 	DataService.markDirty(player)
 
 	-- client: catch beat, egg shakes 0.6 s per quality step, quality pop (bigger for Shiny/Prismatic), reveal
-	local qRank = if result.animal.shine == "Prismatic" then 2 elseif result.animal.shine == "Shiny" then 1 else 0
+	local qRank = AnimalStats.shineRank(result.animal.shine)
 	local revealAt = CATCH_BEAT + 0.6 * (qRank + 1) + 0.7 + qRank * 0.45 + 0.2 -- Reveal: SHAKE per step, then the pop
 	busyUntil[player] = os.clock() + revealAt + REEL_UP
 	Net.fire(player, "FishResult", {

@@ -51,7 +51,17 @@ function AnimalStats.income(a: any): number
 		AnimalStats.rarity[a.rarity].incomeMult,
 		AnimalStats.mutation[a.mutation].incomeMult,
 		AnimalStats.size[a.size].incomeMult
-	) * AnimalStats.shine[a.shine or "None"].incomeMult
+	) * AnimalStats.shine[a.shine or "None"].incomeMult // 1
+end
+
+-- Quality tier rank: 0 = Normal .. #Shines - 1 (the reveal bounces once per rank).
+function AnimalStats.shineRank(id: string?): number
+	for i, s in Shines do
+		if s.id == (id or "None") then
+			return #Shines - i
+		end
+	end
+	return 0
 end
 
 function AnimalStats.speciesName(id: string): string
@@ -82,7 +92,8 @@ end
 
 -- Index key of one species x variant ("Clownfish:None", "Clownfish:Shiny", ...).
 function AnimalStats.discoveryKey(species: string, shine: string?): string
-	return `{species}:{shine or "None"}`
+	local s = AnimalStats.shine and AnimalStats.shine[shine or "None"]
+	return `{species}:{if s then s.indexAs else shine or "None"}`
 end
 
 -- Records a catch in the index; true if this species x variant is new (counts toward milestones).
@@ -102,7 +113,7 @@ end
 
 -- Unique discoveries possible: every species in every variant.
 function AnimalStats.indexTotal(): number
-	return #Species * #Shines
+	return #Species * 3 -- index variants: Normal, Shiny, Prismatic (Shines indexAs)
 end
 
 function AnimalStats.milestoneAt(k: number): number

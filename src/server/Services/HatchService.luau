@@ -38,7 +38,6 @@ local function oneIn(egg: any, luck: number, r: any): number
 	return math.max(1, math.floor(1 / p + 0.5))
 end
 local busyUntil: { [Player]: number } = {}
-local Q_RANK = { None = 0, Shiny = 1, Prismatic = 2 } -- same ranks as Reveal.luau
 
 local HatchService = {}
 
@@ -183,7 +182,7 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 			end
 			local rarity = AnimalStats.rarity[res.animal.rarity]
 			local shine = AnimalStats.shine[res.animal.shine]
-			if rarity.announce ~= "none" or shine.id == "Prismatic" then
+			if rarity.announce ~= "none" or shine.indexAs == "Prismatic" then
 				-- shortcut: "global" announces only to this server; cross-server needs MessagingService (post-MVP)
 				Net.fireAll("Notify", {
 					kind = "announce",
@@ -247,7 +246,7 @@ local function onHatch(player: Player, eggId: string, count: number)
 	-- the client reveal runs 0.7 + 0.45 * qRank s longer for the best quality (Reveal.luau)
 	local qRank = 0
 	for _, r in results do
-		qRank = math.max(qRank, Q_RANK[r.quality.shine] or 0)
+		qRank = math.max(qRank, AnimalStats.shineRank(r.quality.shine))
 	end
 	local reveal = hatch + 0.7 + 0.45 * qRank
 	busyUntil[player] = os.clock() + reveal

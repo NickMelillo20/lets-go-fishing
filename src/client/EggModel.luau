@@ -8,6 +8,7 @@
 local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Ui)
+local AnimalStats = require(game:GetService("ReplicatedStorage").Shared.Game.AnimalStats)
 
 local INK = Color3.fromRGB(40, 30, 50)
 local CENTER = Vector3.new(0, 0.35, 0) -- middle of the egg (bottom -1, top 1.75)
@@ -148,12 +149,13 @@ end
 -- "None" keeps the plain egg; "Shiny" = gold shell with glowing speckles; "Prismatic" = rainbow
 -- (idle() cycles the hue, 1 turn per 2 s).
 function EggModel.setQuality(self: Egg, shine: string)
-	self.quality = shine
-	if shine == "None" then
+	local tier = AnimalStats.shine[shine]
+	self.quality = if tier and tier.indexAs == "Prismatic" then "Prismatic" else shine -- rainbow tiers
+	if shine == "None" or tier == nil then
 		return
 	end
-	if shine == "Shiny" then
-		self:setColor(Color3.fromHex("#FFC83D"))
+	if self.quality ~= "Prismatic" then
+		self:setColor(Color3.fromHex(tier.color :: string))
 	end
 	for _, p in self.speckles do
 		p.Material = Enum.Material.Neon

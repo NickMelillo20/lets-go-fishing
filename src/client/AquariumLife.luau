@@ -60,7 +60,8 @@ local function addFish(model: Instance)
 			return
 		end
 		local hues = {}
-		if model:GetAttribute("Shine") == "Prismatic" then
+		local shine = model:GetAttribute("Shine")
+		if shine == "Prismatic" or shine == "Celestial" or shine == "Cosmic" then
 			for _, part in model:GetDescendants() do
 				if part:IsA("BasePart") and part.Transparency < 1 then
 					local h, sat, v = part.Color:ToHSV()

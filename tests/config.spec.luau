@@ -190,7 +190,8 @@ return function(test)
 		local cove = Economy.income.rarity
 		assert(cove.Legendary >= 20 and cove.Mythic * 10 == 500, "region 1: Legendary 20+, Prismatic Mythic 500/s")
 		for _, sh in Shines do
-			assert(sh.incomeMult == math.floor(sh.incomeMult), `{sh.id} incomeMult not whole`)
+			-- halves allowed (Good x1.5): AnimalStats.income floors the final number
+			assert(sh.incomeMult * 2 == math.floor(sh.incomeMult * 2), `{sh.id} incomeMult not a half step`)
 		end
 	end)
 
@@ -284,12 +285,17 @@ return function(test)
 		assert(Economy.milestones.every == 5 and Economy.milestones.luckEach == 0.01, "milestones")
 	end)
 
-	test("variants: Normal 98.9 / Shiny 1 / Prismatic 0.1, income x1 / x3 / x10", function()
+	test("quality ladder: rarer tiers pay more, Shiny 1/64 x3, Prismatic 1/1000 x10", function()
 		local by = {}
 		for _, s in Shines do
 			by[s.id] = s
 		end
-		assert(by.Shiny.oneIn == 100 and by.Shiny.incomeMult == 3)
+		assert(by.Shiny.oneIn == 64 and by.Shiny.incomeMult == 3)
+		for i = 2, #Shines do
+			local a, b = Shines[i - 1], Shines[i]
+			assert(a.oneIn > b.oneIn and a.incomeMult > b.incomeMult, `{a.id} rarer and richer than {b.id}`)
+			assert(({ None = true, Shiny = true, Prismatic = true })[b.indexAs], `{b.id} indexAs`)
+		end
 		assert(by.Prismatic.oneIn == 1000 and by.Prismatic.incomeMult == 10)
 		assert(by.None.incomeMult == 1)
 	end)
