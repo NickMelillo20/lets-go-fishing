@@ -52,12 +52,12 @@ local byPlayer: { [Player]: Plot } = {}
 local dockPart: BasePart? = nil
 local TRAIN_CENTER = Vector3.new(-26, 0, -20) -- mirror of the shop across the north path
 
-local WOOD = Color3.fromHex("#8B5A2B")
+local WOOD = Color3.fromHex("#C47A3A") -- warm toy-box wood
 local INK = Color3.fromHex("#14161F")
-local GRASS = Color3.fromHex("#57D83C")
+local GRASS = Color3.fromHex("#5CE03E")
 local SAND = Color3.fromHex("#D9B77E")
 -- blue-grey paths: yellow and white guide arrows on top read clearly (sand washed them out)
-local PATH = Color3.fromHex("#55607A")
+local PATH = Color3.fromHex("#4467D4") -- saturated toy blue, still dark enough for the arrows
 
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -368,8 +368,8 @@ local function buildMap()
 	Lighting.GeographicLatitude = 20
 	Lighting.Brightness = 3
 	-- cartoon preset: dark sides stay light grey-blue, soft shadows, mobile keeps view distance
-	Lighting.Ambient = Color3.fromRGB(140, 145, 160)
-	Lighting.OutdoorAmbient = Color3.fromRGB(160, 165, 180)
+	Lighting.Ambient = Color3.fromRGB(150, 150, 165)
+	Lighting.OutdoorAmbient = Color3.fromRGB(165, 165, 175)
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 0.5
 	Lighting.GlobalShadows = true
@@ -385,19 +385,22 @@ local function buildMap()
 		end
 		e.Parent = Lighting
 	end
-	effect("ColorCorrectionEffect", { Saturation = 0.3, Contrast = 0.08, Brightness = 0.03 })
+	effect(
+		"ColorCorrectionEffect",
+		{ Saturation = 0.38, Contrast = 0.1, Brightness = 0.04, TintColor = Color3.fromRGB(255, 248, 236) }
+	)
 	effect("BloomEffect", { Intensity = 0.4, Size = 24, Threshold = 0.95 }) -- only Neon glows
 	effect("Atmosphere", {
-		Density = 0.22,
+		Density = 0.16,
 		Offset = 0.1,
-		Color = Color3.fromRGB(199, 225, 255),
+		Color = Color3.fromRGB(170, 215, 255),
 		Decay = Color3.fromRGB(110, 160, 220),
 		Glare = 0,
 		Haze = 0.6,
 	})
 	local clouds = Instance.new("Clouds")
-	clouds.Cover = 0.55
-	clouds.Density = 0.6
+	clouds.Cover = 0.45
+	clouds.Density = 0.8
 	clouds.Color = Color3.new(1, 1, 1)
 	clouds.Parent = Workspace.Terrain
 
@@ -425,7 +428,7 @@ local function buildMap()
 		Size = Vector3.new(10, 0.2, 48),
 		Position = Vector3.new(0, 0.1, -26),
 		Color = PATH,
-		Material = Enum.Material.Slate,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = map,
 	})
 	part({
@@ -433,7 +436,7 @@ local function buildMap()
 		Size = Vector3.new(10, 0.2, 14),
 		Position = Vector3.new(0, 0.1, 11),
 		Color = PATH,
-		Material = Enum.Material.Slate,
+		Material = Enum.Material.SmoothPlastic,
 		Parent = map,
 	})
 	part({
@@ -498,14 +501,39 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 		})
 		part({
 			Name = "Trim",
-			Size = Vector3.new(1, 1, len + 1),
-			CFrame = cf + Vector3.new(0, y0 + 0.5, 0),
-			Color = Color3.fromHex("#2B6CB0"),
+			Size = Vector3.new(1.4, 1.4, len + 1),
+			CFrame = cf + Vector3.new(0, y0 + 0.7, 0),
+			Color = Color3.fromHex("#2F7BFF"),
 			Material = Enum.Material.SmoothPlastic,
 			Parent = parent,
 		})
 	end
 	local x0, x1, z0, z1 = cx - sx / 2, cx + sx / 2, cz - sz / 2, cz + sz / 2
+	-- chunky toy frame: candy-pink round posts with sunny ball caps at the corners and the doorway
+	local function post(x: number, z: number)
+		part({
+			Name = "Post",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(TANK_H + 0.6, 1.8, 1.8),
+			CFrame = CFrame.new(x, y0 + (TANK_H + 0.6) / 2, z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromHex("#FF5FA2"),
+			Material = Enum.Material.SmoothPlastic,
+			Parent = parent,
+		})
+		part({
+			Name = "PostCap",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 2.6,
+			Position = Vector3.new(x, y0 + TANK_H + 1, z),
+			Color = Color3.fromHex("#FFD23F"),
+			Material = Enum.Material.SmoothPlastic,
+			CastShadow = false,
+			Parent = parent,
+		})
+	end
+	for _, c in { { x0, z0 }, { x1, z0 }, { x0, z1 }, { x1, z1 }, { cx - gap / 2, z0 }, { cx + gap / 2, z0 } } do
+		post(c[1], c[2])
+	end
 	wall(Vector3.new(x0, 0, z0), Vector3.new(x0, 0, z1))
 	wall(Vector3.new(x1, 0, z0), Vector3.new(x1, 0, z1))
 	wall(Vector3.new(x0, 0, z1), Vector3.new(x1, 0, z1))
@@ -525,7 +553,7 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 		Position = Vector3.new(cx, y0 + (TANK_H - 0.6) / 2, cz),
 		Color = WATER_COLOR,
 		Material = Enum.Material.SmoothPlastic,
-		Transparency = 0.62,
+		Transparency = 0.7, -- clear water, light tint
 		CanCollide = false,
 		CanQuery = false,
 		CastShadow = false,
@@ -601,12 +629,88 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 			Parent = parent,
 		})
 	end
+	local pebbleColors = { "#FFFFFF", "#FFB3C7", "#9FE6FF", "#FFE08A", "#C7A6FF" }
+	for _ = 1, 12 do -- candy pebbles on the sand
+		local s = rng:NextNumber(0.7, 1.1)
+		part({
+			Name = "Pebble",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * s,
+			Position = spot() + Vector3.new(0, s * 0.15, 0), -- half-buried
+			Color = Color3.fromHex(pebbleColors[rng:NextInteger(1, #pebbleColors)]),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = parent,
+		})
+	end
+	-- toy castle in the back-left corner: a keep, two round towers with ball roofs, a dark door
+	local castle = Vector3.new(x0 + 3, y0, z1 - 2.3) -- tucked in the corner, behind decorSpot 1
+	local function castlePart(name: string, shape: Enum.PartType, size: Vector3, cf: CFrame, hex: string)
+		part({
+			Name = name,
+			Shape = shape,
+			Size = size,
+			CFrame = cf,
+			Color = Color3.fromHex(hex),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			Parent = parent,
+		})
+	end
+	local up = CFrame.Angles(0, 0, math.rad(90))
+	castlePart(
+		"Castle",
+		Enum.PartType.Block,
+		Vector3.new(3.4, 3, 2.4),
+		CFrame.new(castle + Vector3.new(0, 1.5, 0)),
+		"#FFE3B3"
+	)
+	for _, dx in { -1.9, 1.9 } do
+		castlePart(
+			"Castle",
+			Enum.PartType.Cylinder,
+			Vector3.new(4.4, 1.6, 1.6),
+			CFrame.new(castle + Vector3.new(dx, 2.2, 0)) * up,
+			"#FFC9DE"
+		)
+		castlePart(
+			"Castle",
+			Enum.PartType.Ball,
+			Vector3.one * 2,
+			CFrame.new(castle + Vector3.new(dx, 4.6, 0)),
+			"#7B5CFF"
+		)
+	end
+	castlePart(
+		"Castle",
+		Enum.PartType.Block,
+		Vector3.new(1.1, 1.6, 0.3),
+		CFrame.new(castle + Vector3.new(0, 0.8, -1.25)),
+		"#5A3A8C"
+	)
 	for i = 1, 3 do
+		local ventPos = Vector3.new(x0 + sx * i / 4, y0, z1 - 1.5)
+		part({
+			Name = "VentRing",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.5, 1.8, 1.8),
+			CFrame = CFrame.new(ventPos + Vector3.new(0, 0.25, 0)) * up,
+			Color = Color3.fromHex("#3ED3B0"),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = parent,
+		})
 		local vent = part({
 			Name = "Vent",
-			Size = Vector3.new(1, 0.4, 1),
-			Position = Vector3.new(x0 + sx * i / 4, y0 + 0.2, z1 - 1.5),
-			Color = Color3.fromHex("#5B6575"),
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.one * 1.1,
+			Position = ventPos + Vector3.new(0, 0.5, 0),
+			Color = Color3.fromHex("#9FFFF0"),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CastShadow = false,
 			Parent = parent,
 		})
 		local bubbles = Instance.new("ParticleEmitter")

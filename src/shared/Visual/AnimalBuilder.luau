@@ -46,23 +46,30 @@ end
 local function fishBody(c: Ctx, w: number, h: number, l: number, cy: number)
 	local look = c.look
 	c.add("Body", Vector3.new(w, h, l), CFrame.new(0, cy, 0), c.body)
-	c.add("Belly", Vector3.new(w * 0.82, h * 0.55, l * 0.8), CFrame.new(0, cy - h * 0.2, -l * 0.02), c.accent)
-	eyes(c, w * 0.36, cy + h * 0.14, -l * 0.3, math.min(w, h) * 0.32)
-	-- forked tail, dorsal and pectoral fins
+	c.add("Belly", Vector3.new(w * 0.86, h * 0.6, l * 0.82), CFrame.new(0, cy - h * 0.18, -l * 0.04), c.accent)
+	-- tapered tail stalk: blends the body into the tail so the silhouette curves instead of stacking blobs
+	c.add("Body", Vector3.new(w * 0.5, h * 0.5, l * 0.42), CFrame.new(0, cy + h * 0.02, l * 0.4), c.body)
+	eyes(c, w * 0.36, cy + h * 0.14, -l * 0.3, math.min(w, h) * 0.38)
+	-- chunky lens-shaped fins (thick ellipsoids, no thin slivers): forked tail, dorsal, pectorals
 	for _, sy in { -1, 1 } do
 		c.add(
 			"Fin",
-			Vector3.new(0.1, h * 0.7, l * 0.3),
-			CFrame.new(0, cy + sy * h * 0.2, l * 0.56) * CFrame.Angles(rad(sy * 38), 0, 0),
+			Vector3.new(0.24, h * 0.75, l * 0.34),
+			CFrame.new(0, cy + sy * h * 0.22, l * 0.62) * CFrame.Angles(rad(sy * 34), 0, 0),
 			c.fin
 		)
 	end
-	c.add("Fin", Vector3.new(0.1, h * 0.5, l * 0.5), CFrame.new(0, cy + h * 0.48, l * 0.05), c.fin)
+	c.add(
+		"Fin",
+		Vector3.new(0.24, h * 0.55, l * 0.55),
+		CFrame.new(0, cy + h * 0.44, l * 0.08) * CFrame.Angles(rad(-12), 0, 0),
+		c.fin
+	)
 	for _, sx in { -1, 1 } do
 		c.add(
 			"Fin",
-			Vector3.new(0.08, h * 0.32, l * 0.24),
-			CFrame.new(sx * w * 0.5, cy - h * 0.12, -l * 0.05) * CFrame.Angles(0, 0, rad(sx * 30)),
+			Vector3.new(0.2, h * 0.36, l * 0.28),
+			CFrame.new(sx * w * 0.5, cy - h * 0.12, -l * 0.04) * CFrame.Angles(rad(-20), 0, rad(sx * 32)),
 			c.fin
 		)
 	end

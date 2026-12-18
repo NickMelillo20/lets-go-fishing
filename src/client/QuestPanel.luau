@@ -1,11 +1,12 @@
 --!strict
 -- Quests panel: Daily | Weekly tabs with a reset timer, a 7-day login streak strip, and one card per
 -- quest (icon, name, bar, prize chip or a pulsing CLAIM). Claimed cards sink to the bottom and fade.
--- Opened only from the top quest tracker (QuestTracker).
+-- "Catch a fish" (achievement first1) is pinned on top until claimed. Opened from the Quests tile in the left menu.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
@@ -14,6 +15,8 @@ local Ui = require(script.Parent.Ui)
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local claimQuest = remotes:WaitForChild("ClaimQuest") :: RemoteEvent
 local claimDaily = remotes:WaitForChild("ClaimDaily") :: RemoteEvent
+local claimAchievement = remotes:WaitForChild("ClaimAchievement") :: RemoteEvent
+local FIRST = AnimalStats.achievement.first1
 
 local screen = Ui.screen("QuestPanel", 5)
 local openContent: Frame? = nil
@@ -195,16 +198,19 @@ local function amount(q: any, n: number): string
 end
 
 local function questCard(data: any, list: Instance, q: any, period: any, order: number)
-	local progress = Progress.questProgress(data, q, period)
-	local claimed = period.claimed[q.id] == true
-	local target = Progress.questTarget(q, data)
+	local pinned = q == FIRST -- the first-catch achievement, pinned on top until claimed
+	local progress = if pinned
+		then AnimalStats.achievementProgress(data, q)
+		else Progress.questProgress(data, q, period)
+	local claimed = not pinned and period.claimed[q.id] == true
+	local target = if pinned then q.goal else Progress.questTarget(q, data)
 	local done = progress >= target
-	-- claimable first, then in progress, claimed last
+	-- pinned first, then claimable, then in progress, claimed last
 	local rank = if claimed then 2 elseif done then 0 else 1
 	local card = Ui.make(if claimed then "CanvasGroup" else "Frame", {
-		BackgroundColor3 = Ui.colors.panelLight,
+		BackgroundColor3 = if pinned then Color3.fromHex("#FFB938") else Ui.colors.panelLight,
 		Size = UDim2.new(1, -10, 0, 64),
-		LayoutOrder = 10 + rank * 100 + order,
+		LayoutOrder = if pinned then -1 else 10 + rank * 100 + order,
 		Parent = list,
 	}, { Ui.corner(14), Ui.stroke(if done and not claimed then Ui.colors.good else Ui.colors.ink, 3) })
 	local icon = Ui.icon(STAT_ICON[q.stat] or "quests", 40)
@@ -224,7 +230,7 @@ local function questCard(data: any, list: Instance, q: any, period: any, order: 
 	}, { Ui.corner(11) })
 	Ui.make("Frame", {
 		Size = UDim2.fromScale(math.clamp(progress / math.max(target, 1), 0.04, 1), 1),
-		BackgroundColor3 = if done then Ui.colors.good else Ui.colors.blue,
+		BackgroundColor3 = if done then Ui.colors.good else Color3.fromHex("#3FC5FF"), -- bright toy sky blue
 		Parent = bar,
 	}, { Ui.corner(11), Ui.shine() })
 	Ui.label(`{amount(q, math.min(progress, target))}/{amount(q, target)}`, {
@@ -249,7 +255,11 @@ local function questCard(data: any, list: Instance, q: any, period: any, order: 
 		end
 	elseif done then
 		local b = Ui.button("CLAIM", Ui.colors.good, function()
-			claimQuest:FireServer(q.id)
+			if pinned then
+				claimAchievement:FireServer(q.id)
+			else
+				claimQuest:FireServer(q.id)
+			end
 		end, {
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, -8, 0.5, 0),
@@ -287,7 +297,11 @@ local function render(force: boolean?)
 	end
 	local now = os.time()
 	local period, quests = periodFor(data, tab)
+	local pinFirst = FIRST ~= nil and not data.achievements[FIRST.id]
 	local parts = { tab, tostring(Progress.dailyNext(data, now)), tostring(data.daily.streak) }
+	if pinFirst then
+		table.insert(parts, tostring(AnimalStats.achievementProgress(data, FIRST)))
+	end
 	for _, which in { "daily", "weekly" } do
 		local p, qs = periodFor(data, which)
 		for _, q in qs or {} do
@@ -308,7 +322,7 @@ local function render(force: boolean?)
 		local on = which == tab
 		local b = Ui.button(
 			if which == "daily" then "Daily" else "Weekly",
-			if on then Ui.colors.orange else Ui.colors.panelLight,
+			if on then Ui.colors.orange else Color3.fromHex("#4FA8FF"),
 			function()
 				if tab ~= which then
 					tab = which
@@ -335,6 +349,9 @@ local function render(force: boolean?)
 	list.Position = UDim2.fromOffset(0, 50)
 	list.Size = UDim2.new(1, 0, 1, -50)
 	streakStrip(data, list, now)
+	if pinFirst then
+		questCard(data, list, FIRST, nil, 0)
+	end
 	if quests then
 		for i, q in quests do
 			questCard(data, list, q, period, i)

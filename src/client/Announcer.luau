@@ -35,7 +35,7 @@ local function show(msg: any)
 	local phrase = table.concat(words, " ")
 	local article = if string.find(phrase, "^[AEIOUaeiou]") then "an" else "a"
 
-	local top = 164 * Ui.scaleFactor() -- under the goal text, quest tracker and its ALL QUESTS tab (ends ~154)
+	local top = 70 * Ui.scaleFactor() -- just under the goal text (ends ~56)
 	local banner = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, -140),

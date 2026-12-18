@@ -1,6 +1,6 @@
 --!strict
 -- Always-on HUD: one coin pill (interpolated between syncs, "+" opens the Shop) with a reach chip under
--- it, the goal text, the quest tracker (the only way into Quests), a 4-tile menu (Shop, Index, Rewards, Inventory), a
+-- it, the goal text, a 5-tile menu (Shop, Quests, Index, Rewards, Inventory), a
 -- settings gear and boost timers. Coins fly to the
 -- pill on every gain and from it on every spend.
 
@@ -20,7 +20,7 @@ local ZooPanel = require(script.Parent.ZooPanel)
 local IndexPanel = require(script.Parent.IndexPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local RewardsPanel = require(script.Parent.RewardsPanel)
-local QuestTracker = require(script.Parent.QuestTracker)
+local QuestPanel = require(script.Parent.QuestPanel)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 local PlaytimePanel = require(script.Parent.PlaytimePanel)
 -- Upgrades, Rods and Aquarium open from their world stalls; odds from the Index.
@@ -125,14 +125,11 @@ local objectiveStroke = objectiveLabel:FindFirstChildOfClass("UIStroke") :: UISt
 objectiveStroke.Thickness = 3
 local objectiveScale = Ui.make("UIScale", { Parent = objectiveLabel })
 
--- under the goal: the quest closest to done (tap = claim or open Quests; red dot = something to claim)
-local tracker = QuestTracker(screen)
-
--- left: one column of 4 square tiles
+-- left: one column of 5 square tiles
 local menu = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 14, 0.45, 0),
-	Size = UDim2.fromOffset(84, 4 * 84 + 3 * 10),
+	Size = UDim2.fromOffset(84, 5 * 84 + 4 * 10),
 	BackgroundTransparency = 1,
 	Parent = screen,
 }, {
@@ -147,26 +144,33 @@ local shopTile = Ui.tile(
 	Ui.toggle("ShopPanel", ShopPanel.open),
 	{ LayoutOrder = 1, Parent = menu }
 )
+local questTile = Ui.tile(
+	"quests",
+	"Quests",
+	Ui.colors.orange,
+	Ui.toggle("QuestPanel", QuestPanel.open),
+	{ LayoutOrder = 2, Parent = menu }
+)
 Ui.tile(
 	"index",
 	"Index",
 	Ui.colors.purple,
 	Ui.toggle("IndexPanel", IndexPanel.open),
-	{ LayoutOrder = 2, Parent = menu }
+	{ LayoutOrder = 3, Parent = menu }
 )
 local rewardTile = Ui.tile(
 	"rewards",
 	"Rewards",
 	Color3.fromHex("#FF6FB5"),
 	Ui.toggle("RewardsPanel", RewardsPanel.open),
-	{ LayoutOrder = 3, Parent = menu }
+	{ LayoutOrder = 4, Parent = menu }
 )
 Ui.tile(
 	"inventory",
 	"Inventory",
 	Ui.colors.blue,
 	Ui.toggle("ZooPanel", ZooPanel.open),
-	{ LayoutOrder = 4, Parent = menu }
+	{ LayoutOrder = 5, Parent = menu }
 )
 
 -- Shop tile: slow gold/pink outline sweep (the one always-on accent)
@@ -212,6 +216,8 @@ local function badge(tile: GuiObject): Frame
 	return dot
 end
 local rewardBadge = badge(rewardTile) -- milestones, achievements
+local questBadge = badge(questTile) -- daily/weekly quests, streak, playtime, pinned first catch
+local FIRST = AnimalStats.achievement.first1
 
 -- Playtime gift: a second column beside the Shop tile (same anchor and scale as the menu, so it follows it
 -- on touch). Caption counts down to the next gift, or reads CLAIM! with a pulse and gold glow.
@@ -279,7 +285,6 @@ Ui.onInput(function(input)
 	giftColumn.AnchorPoint, giftColumn.Position = menu.AnchorPoint, menu.Position
 	objectiveLabel.Position = if touch then UDim2.new(0.45, 0, 0, 10) else UDim2.new(0.5, 0, 0, 10)
 	objectiveLabel.Size = if touch then UDim2.new(0.36, 0, 0, 40) else UDim2.new(0.46, 0, 0, 46)
-	tracker.Position = if touch then UDim2.new(0.45, 0, 0, 52) else UDim2.new(0.5, 0, 0, 60)
 	boostList.Position = UDim2.new(1, -10, 0, 6 + 184 * Ui.scaleFactor())
 end)
 
@@ -427,6 +432,12 @@ task.spawn(function()
 			luckFrame.Visible = luck > 0
 			coinFrame.Visible = coins > 0
 			rewardBadge.Visible = Progress.anyReward(d)
+			questBadge.Visible = Progress.anyClaimable(d, now)
+				or (
+					FIRST ~= nil
+					and not d.achievements[FIRST.id]
+					and AnimalStats.achievementProgress(d, FIRST) >= FIRST.goal
+				)
 			local ready, nextIn, allDone = PlaytimePanel.status()
 			giftReady = ready
 			giftColumn.Visible = not allDone
