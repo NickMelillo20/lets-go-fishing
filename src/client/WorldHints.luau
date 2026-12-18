@@ -150,11 +150,12 @@ task.spawn(function()
 	end
 	-- shaft over a downward-pointing head (two wedges back to back)
 	local shaft = piece("Part", Vector3.new(1.6, 4, 1.6), CFrame.new(0, 4, 0))
-	piece("WedgePart", Vector3.new(1.6, 3, 2.4), CFrame.new(0, 0.5, -1.2) * CFrame.Angles(math.rad(180), 0, 0))
+	-- each wedge is half the head: its vertical edge sits on the center line, the tip points down
+	piece("WedgePart", Vector3.new(1.6, 3, 2.4), CFrame.new(0, 0.5, 1.2) * CFrame.Angles(math.rad(180), 0, 0))
 	piece(
 		"WedgePart",
 		Vector3.new(1.6, 3, 2.4),
-		CFrame.new(0, 0.5, 1.2) * CFrame.Angles(math.rad(180), math.rad(180), 0)
+		CFrame.new(0, 0.5, -1.2) * CFrame.Angles(math.rad(180), math.rad(180), 0)
 	)
 	arrow.PrimaryPart = shaft
 	local hl = Instance.new("Highlight")
