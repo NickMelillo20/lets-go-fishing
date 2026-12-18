@@ -91,6 +91,11 @@ return {
 
 	sellSeconds = 60, -- an animal sells for this many seconds of its income
 
+	-- Super Lucky Cast token (daily quests, streak day 7, Robux): one cast at x luck, x shine chance.
+	superCast = { luck = 5, shine = 3 },
+	-- New players: no Shiny yet -> shine chance x boost for the first catches, a sure Shiny by catch `sure`
+	-- (or on their first Super Lucky Cast).
+	firstShiny = { boost = 15, sure = 6 },
 	fishing = {
 		minPower = 0.7, -- weakest cast still reaches 70% of reach; the timing meter sets the rest
 		-- Timing meter: ping-pong 0..1 over `period` s. Highest grade whose `at` <= value wins;

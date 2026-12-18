@@ -193,6 +193,8 @@ local function tagLine(animal: any, oneIn: number?): string
 	return if #tags > 0 then table.concat(tags, " • ") else "Normal size"
 end
 
+local Q_ORDER = { "None", "Shiny", "Prismatic" }
+local SHAKE = 0.6 -- s per egg shake in the quality climb
 local Q_RANK = { None = 0, Shiny = 1, Prismatic = 2 }
 
 -- The egg's own quality roll (server sends result.quality; older results carry it on the animal).
@@ -357,14 +359,26 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	tint.BackgroundColor3 = bestColor
 	tint.BackgroundTransparency = 0.6
 	if climb then
-		-- suspense: the egg wobbles while the quality rolls (the Fast Reveal pass skips this)
+		-- suspense: the egg shakes once, then once more for every quality step it climbs
+		-- (Normal -> Shiny -> Prismatic), changing look on each step. Fast Reveal skips this.
+		-- Server timing: FishingService revealAt (SHAKE s per shake).
 		status.Text = "Rolling quality..."
 		status.TextColor3 = Color3.new(1, 1, 1)
-		local t0 = os.clock()
-		while not skipped and os.clock() - t0 < 1.2 do
-			intensity = (os.clock() - t0) / 1.2 * 0.6
-			egg3d:crack(intensity - 0.2)
-			task.wait()
+		for step = 0, qRank do
+			local t0 = os.clock()
+			while not skipped and os.clock() - t0 < SHAKE do
+				local k = (os.clock() - t0) / SHAKE
+				intensity = math.sin(k * math.pi) * (0.35 + step * 0.15)
+				egg3d:crack(step * 0.25 + k * 0.15 - 0.2)
+				task.wait()
+			end
+			intensity = 0
+			if step > 0 and not skipped then
+				egg3d:setQuality(Q_ORDER[step + 1])
+				status.Text = qualityText(Q_ORDER[step + 1]) .. "!"
+				status.TextColor3 = Color3.fromHex(AnimalStats.shine[Q_ORDER[step + 1]].color :: string)
+				Sfx.play("tick", 1.2 + step * 0.4)
+			end
 		end
 	else
 		waitFor(hatchSeconds)
@@ -540,7 +554,20 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			ZIndex = 3,
 			Parent = card,
 		})
-		Ui.label(tagLine(animal, results[1].oneIn):upper(), {
+		-- how lucky this was: the real odds of exactly this catch, big and tilted on the card corner
+		local oneIn = results[1].oneIn
+		if oneIn and oneIn > 1 then
+			Ui.label(`1/{NumberFormat.short(oneIn)}`, {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.fromScale(0.98, 0.02),
+				Size = UDim2.fromScale(0.34, 0.1),
+				Rotation = 8,
+				TextColor3 = if oneIn >= 1000 then Color3.fromHex("#FF5CF0") else Color3.fromHex("#FFD23D"),
+				ZIndex = 4,
+				Parent = card,
+			})
+		end
+		Ui.label(tagLine(animal, nil):upper(), {
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.fromScale(0.5, 0.79),
 			Size = UDim2.fromScale(0.5, 0.055),

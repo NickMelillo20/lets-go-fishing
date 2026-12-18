@@ -2,7 +2,7 @@
 -- steps[v] upgrades a save from schema v to v+1, in place on a copy. Append only; never edit old steps.
 -- Pure (no Roblox APIs) so tests/migrations.spec.luau can run it under Lune.
 
-local CURRENT = 9
+local CURRENT = 10
 
 -- Schema 7 snapshot: Normal non-Secret species per region (Config/Eggs at the time), to count completed regions.
 local REGIONS_V7: { { string } } = {
@@ -230,6 +230,9 @@ local steps: { [number]: (data: any) -> () } = {
 	-- 8 -> 9: daily playtime gifts.
 	[8] = function(data)
 		data.playtime = data.playtime or { day = 0, seconds = 0, claimed = {} }
+	end,
+	[9] = function(data)
+		data.superCasts = data.superCasts or 0
 	end,
 }
 

@@ -142,7 +142,12 @@ return function(test)
 
 	test("8 -> 9 adds an empty playtime record", function()
 		local out = Migrations.run({ schemaVersion = 8, coins = 5 })
-		assert(out and out.schemaVersion == 9 and out.coins == 5)
+		assert(out and out.schemaVersion == 10 and out.coins == 5)
 		assert(out.playtime.day == 0 and out.playtime.seconds == 0 and next(out.playtime.claimed) == nil)
+	end)
+
+	test("9 -> 10 adds zero Super Lucky Casts", function()
+		local out = Migrations.run({ schemaVersion = 9, coins = 5 })
+		assert(out and out.schemaVersion == 10 and out.superCasts == 0)
 	end)
 end

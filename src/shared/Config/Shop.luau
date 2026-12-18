@@ -84,6 +84,26 @@ local Shop: { coin: { Item }, robux: { Item }, passes: { Item } } = {
 	},
 	robux = {
 		{
+			id = "superCast1",
+			name = "Super Lucky Cast",
+			icon = "🌟",
+			color = "#FFC233",
+			grants = { superCast = 1 },
+			desc = "Next cast: x5 luck, x3 Shiny/Prismatic chance",
+			robux = 25,
+			productId = 0,
+		},
+		{
+			id = "superCast5",
+			name = "5 Super Lucky Casts",
+			icon = "🌟",
+			color = "#FFA51F",
+			grants = { superCast = 5 },
+			desc = "Five casts at x5 luck, x3 Shiny/Prismatic chance",
+			robux = 99,
+			productId = 0,
+		},
+		{
 			id = "luck1",
 			name = "Lucky Clover",
 			icon = "🍀",

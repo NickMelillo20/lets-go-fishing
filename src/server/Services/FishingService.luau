@@ -51,6 +51,7 @@ local dives: { [Player]: Dive } = {}
 
 local meterStart: { [Player]: number } = {}
 local busyUntil: { [Player]: number } = {}
+local superArmed: { [Player]: boolean } = {} -- Super Lucky Cast armed for the next cast (not saved)
 
 local LUCKY = Economy.events.lucky
 
@@ -127,13 +128,23 @@ local function onCast(player: Player, elapsed: number)
 		* AnimalStats.collectionLuck(data)
 		* AnimalStats.plantLuck(data)
 		* eventLuck(now)
+	local shineMult = grade.mult
+	local super = superArmed[player] and (data.superCasts or 0) > 0
+	if super then
+		data.superCasts -= 1
+		luck *= Economy.superCast.luck
+		shineMult *= Economy.superCast.shine
+		superArmed[player] = nil
+		player:SetAttribute("SuperArmed", false)
+	end
 	local diveSeconds = Economy.fishing.dive.aimSeconds + AnimalStats.sinkSeconds(data, depth)
 
 	-- every swimmer is a real species roll at this cast's luck: the one you hook is the species you keep;
 	-- its variant/size/mutation is the egg's own roll at commit, unseen until the reveal
 	local candidates, targets = {}, {}
 	for i = 1, Economy.fishing.dive.targets do
-		local c = HatchService.candidate(data, egg.id, luck, grade.mult, i == 1)
+		local c = HatchService.candidate(data, egg.id, luck, shineMult, i == 1)
+		c.super = super
 		candidates[i] = c
 		targets[i] = { species = c.animal.species, tier = c.animal.rarity }
 	end
@@ -159,6 +170,7 @@ local function onCast(player: Player, elapsed: number)
 		diveSeconds = diveSeconds,
 		grade = grade.id,
 		targets = targets,
+		super = super or nil,
 	})
 	-- no pick in time: count it as no catch
 	local dive = dives[player]
@@ -199,9 +211,9 @@ function onPick(player: Player, index: number)
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
 	DataService.markDirty(player)
 
-	-- client: catch beat, egg wobbles "rolling quality" 1.2 s, quality pop (bigger for Shiny/Prismatic), reveal
+	-- client: catch beat, egg shakes 0.6 s per quality step, quality pop (bigger for Shiny/Prismatic), reveal
 	local qRank = if result.animal.shine == "Prismatic" then 2 elseif result.animal.shine == "Shiny" then 1 else 0
-	local revealAt = CATCH_BEAT + 1.2 + 0.5 + qRank * 0.45 + 0.2
+	local revealAt = CATCH_BEAT + 0.6 * (qRank + 1) + 0.7 + qRank * 0.45 + 0.2 -- Reveal: SHAKE per step, then the pop
 	busyUntil[player] = os.clock() + revealAt + REEL_UP
 	Net.fire(player, "FishResult", {
 		egg = dive.egg.id,
@@ -265,6 +277,15 @@ function FishingService.start()
 		dives[player] = nil
 		meterStart[player] = nil
 		busyUntil[player] = nil
+		superArmed[player] = nil
+	end)
+	Net.on("UseSuperCast", 4, function(on)
+		return type(on) == "boolean"
+	end, function(player: Player, on: boolean)
+		local data = DataService.get(player)
+		local armed = on and data ~= nil and (data.superCasts or 0) > 0
+		superArmed[player] = armed or nil
+		player:SetAttribute("SuperArmed", armed)
 	end)
 end
 

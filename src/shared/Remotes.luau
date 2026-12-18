@@ -9,6 +9,7 @@ return {
 	FishCast = "FishCast", -- client -> server: (elapsed s since FishStart) meter stopped
 	FishDive = "FishDive", -- server -> client: { egg, depth, luck, diveSeconds, grade, targets = { { tier, species } } }
 	FishPick = "FishPick", -- client -> server: (target index, 0 = none caught) during the dive
+	UseSuperCast = "UseSuperCast", -- client -> server: (on: boolean) arm/disarm a Super Lucky Cast for the next cast
 	FishResult = "FishResult", -- server -> client: { egg, luck, tier, result = { uid, animal, oneIn } }
 	HatchRequest = "HatchRequest", -- client -> server: (eggId, count)
 	HatchResult = "HatchResult", -- server -> client: ({ { uid, animal, oneIn } }, hatchSeconds, eggId)

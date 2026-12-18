@@ -51,8 +51,12 @@ end
 
 -- Adds each granted boost's seconds on top of any time left.
 function Progress.grant(data: any, grants: { [string]: number }, now: number)
-	for id, seconds in grants do
-		data.boosts[id] = math.max(data.boosts[id] or 0, now) + seconds
+	for id, n in grants do
+		if id == "superCast" then
+			data.superCasts = (data.superCasts or 0) + n -- tokens, not seconds
+		else
+			data.boosts[id] = math.max(data.boosts[id] or 0, now) + n
+		end
 	end
 end
 
@@ -65,6 +69,9 @@ function Progress.describeGrants(grants: { [string]: number }, sep: string?): st
 			local time = if s >= 3600 then `{s // 3600}h` else `{s // 60}m`
 			table.insert(parts, `2x {if id == "luck" then "Luck" else "Coins"} {time}`)
 		end
+	end
+	if grants.superCast then
+		table.insert(parts, `🌟 {grants.superCast} Super Lucky Cast`)
 	end
 	return table.concat(parts, sep or " + ")
 end

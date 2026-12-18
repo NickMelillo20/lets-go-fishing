@@ -224,7 +224,12 @@ return function(screen: ScreenGui): GuiObject
 		else
 			prizeLabel.Text = if r.luck then `+{r.luck * 100}%` else "2x"
 		end
-		local kind = if coins > 0 or (r.boost and r.boost.coins) then "coin" else "luck"
+		local b = r.boost or {}
+		local superOnly = b.superCast and not b.luck and not b.coins
+		if superOnly then
+			prizeLabel.Text = `🌟x{b.superCast}`
+		end
+		local kind = if superOnly then "gift" elseif coins > 0 or b.coins then "coin" else "luck"
 		if prizeIcon.Name ~= kind then
 			local nextIcon = Ui.icon(kind, 30)
 			nextIcon.Name = kind

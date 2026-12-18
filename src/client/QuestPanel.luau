@@ -57,6 +57,9 @@ local function prize(data: any, r: any): (string, string)
 		return "luck", `+{r.luck * 100}%`
 	end
 	local b = r.boost or {}
+	if b.superCast and not b.luck and not b.coins then
+		return "gift", `🌟 x{b.superCast}`
+	end
 	if b.luck then
 		return "luck", `2x {duration(b.luck)}`
 	end
@@ -262,11 +265,11 @@ local function questCard(data: any, list: Instance, q: any, period: any, order: 
 			BackgroundColor3 = Ui.colors.panel,
 			Parent = card,
 		}, { Ui.corner(20), Ui.stroke(Ui.colors.ink, 2) })
-		local kind, amount = prize(data, q)
+		local kind, prizeText = prize(data, q)
 		local chipIcon = Ui.icon(kind, 28)
 		chipIcon.Position = UDim2.fromOffset(20, 20)
 		chipIcon.Parent = chip
-		Ui.label(amount, {
+		Ui.label(prizeText, {
 			Position = UDim2.fromOffset(36, 6),
 			Size = UDim2.new(1, -42, 1, -12),
 			TextColor3 = Ui.colors.money,

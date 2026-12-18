@@ -237,8 +237,6 @@ return function(test)
 	test("reward gold stays in its band (seconds of income; 2x coin boost s = s of income)", function()
 		-- kind -> max coinSeconds, max 2x-coin-boost seconds, max minCoins floor
 		local caps = {
-			daily = { 180, 180, 100 },
-			weekly = { 1200, 1200, 500 },
 			achievements = { 600, 0, 500 },
 			streak = { 600, 600, 250 },
 		}
@@ -249,6 +247,16 @@ return function(test)
 				assert(((r.boost and r.boost.coins) or 0) <= cap[2], `{kind} {id}: coin boost > {cap[2]}`)
 				assert((r.minCoins or 0) <= cap[3], `{kind} {id}: minCoins {r.minCoins} > {cap[3]}`)
 				assert((r.minCoins or 0) % 5 == 0 and r.coins == nil, `{kind} {id}: nice floor, no flat coins`)
+			end
+		end
+		-- daily / weekly: boosts only, dailies weaker than weeklies
+		for kind, maxBoost in { daily = 900, weekly = 3600 } do
+			for _, q in Quests[kind] do
+				assert(q.coinSeconds == nil and q.minCoins == nil and q.coins == nil, `{kind} {q.id}: no gold`)
+				assert(q.boost and next(q.boost), `{kind} {q.id}: pays a boost`)
+				for id, n in q.boost do
+					assert(id == "superCast" or n <= maxBoost, `{kind} {q.id}: {id} boost > {maxBoost}`)
+				end
 			end
 		end
 		assert((Quests.streak[1].coinSeconds or 0) <= 60, "login day 1 is about 1 minute of income")

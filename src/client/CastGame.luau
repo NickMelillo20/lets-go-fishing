@@ -24,6 +24,7 @@ local Sfx = require(script.Parent.Sfx)
 local HoldFish = require(script.Parent.HoldFish)
 local RegionPicker = require(script.Parent.RegionPicker)
 local State = require(script.Parent.State)
+local ShopPanel = require(script.Parent.ShopPanel)
 
 local METER_H = 380
 local NO_REPLY = 3 -- s after the cast to wait for the server before giving up
@@ -35,6 +36,7 @@ local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local startRemote = remotes:WaitForChild("FishStart") :: RemoteEvent
 local castRemote = remotes:WaitForChild("FishCast") :: RemoteEvent
 local pickRemote = remotes:WaitForChild("FishPick") :: RemoteEvent
+local superRemote = remotes:WaitForChild("UseSuperCast") :: RemoteEvent
 
 local player = Players.LocalPlayer
 local camera = Workspace.CurrentCamera
@@ -63,9 +65,50 @@ local keyHint = Ui.label(if UserInputService.TouchEnabled then "" else "[E]", {
 	Parent = screen,
 })
 
+-- Super Lucky Cast: arm the next cast (tokens from dailies, streak, Robux). No tokens: opens the Shop;
+-- the player buys from there (the game never prompts a purchase itself).
+local superButton = Ui.button("🌟 SUPER CAST", Color3.fromHex("#FFB020"), function()
+	local count = State.data and State.data.superCasts or 0
+	if count <= 0 then
+		ShopPanel.open()
+	else
+		superRemote:FireServer(not player:GetAttribute("SuperArmed"))
+	end
+end, {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0.5, 142, 1, -24),
+	Size = UDim2.fromOffset(170, 64),
+	Visible = false,
+	Parent = screen,
+})
+local superStroke = Ui.stroke(Color3.fromHex("#FFF3B0"), 0)
+superStroke.Parent = superButton
+local function refreshSuper()
+	local count = State.data and State.data.superCasts or 0
+	local armed = player:GetAttribute("SuperArmed") == true
+	superButton.Text = if count <= 0
+		then "🌟 Get Super Casts"
+		elseif armed then "ARMED x5 luck"
+		else `🌟 SUPER x{count}`
+	superStroke.Thickness = if armed then 5 else 0
+end
+player:GetAttributeChangedSignal("SuperArmed"):Connect(refreshSuper)
+task.spawn(function()
+	while true do
+		if superButton.Visible then
+			refreshSuper()
+		end
+		task.wait(0.5)
+	end
+end)
+
 local function showButton(visible: boolean)
 	castButton.Visible = visible
 	keyHint.Visible = visible
+	superButton.Visible = visible
+	if visible then
+		refreshSuper()
+	end
 	RegionPicker.setVisible(visible)
 end
 

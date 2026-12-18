@@ -48,8 +48,21 @@ end
 
 -- The egg's own quality roll (variant, size, mutation), made at hatch and hidden until the egg pops.
 -- shineMult (cast timing) multiplies the shine chances.
-function HatchService.rollQuality(_data: any, shineMult: number?): { shine: string, size: string, mutation: string }
-	return Genetics.rollQuality(Shines, Mutations, Sizes, shineMult or 1, nextNumber)
+-- New players (no Shiny yet) get a big shine boost and a sure Shiny by catch Economy.firstShiny.sure,
+-- or on their first Super Lucky Cast (sure = true).
+function HatchService.rollQuality(
+	data: any,
+	shineMult: number?,
+	sure: boolean?
+): { shine: string, size: string, mutation: string }
+	local first = Economy.firstShiny
+	local newbie = data and data.stats.shinyFinds == 0
+	local mult = (shineMult or 1) * (if newbie then first.boost else 1)
+	local q = Genetics.rollQuality(Shines, Mutations, Sizes, mult, nextNumber)
+	if newbie and q.shine == "None" and (sure or data.stats.hatches + 1 >= first.sure) then
+		q.shine = "Shiny"
+	end
+	return q
 end
 
 -- Roll one swimmer's SPECIES (and so rarity) without saving it (the dive shows several; only the
@@ -81,7 +94,7 @@ end
 -- Save a hooked species: rolls its quality (unless given), new uid, pity, stats, index.
 -- No yields: the caller's commit stays atomic.
 function HatchService.commit(data: any, c: any, quality: any?): any
-	local q = quality or HatchService.rollQuality(data, c.shineMult)
+	local q = quality or HatchService.rollQuality(data, c.shineMult, c.super)
 	local animal = {
 		species = c.animal.species,
 		rarity = c.animal.rarity,

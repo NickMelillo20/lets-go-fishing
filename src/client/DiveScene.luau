@@ -56,6 +56,11 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		local lucky = Color3.fromHex("#3DDC84")
 		waterTop, waterBottom = waterTop:Lerp(lucky, 0.25), waterBottom:Lerp(lucky, 0.2)
 	end
+	-- Super Lucky Cast: golden water
+	if dive.super then
+		local gold = Color3.fromHex("#FFC233")
+		waterTop, waterBottom = waterTop:Lerp(gold, 0.45), waterBottom:Lerp(gold, 0.3)
+	end
 	local settings = State.data and State.data.settings or {}
 	local calm = settings.reducedMotion == true
 	local shake = settings.screenShake ~= false and not calm

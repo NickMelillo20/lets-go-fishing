@@ -359,6 +359,28 @@ do
 	})
 end
 
+-- Daily and weekly quests pay only 2x boosts (useful at every stage of the game), never gold.
+-- Dailies are short boosts (every 3rd gives a Super Lucky Cast instead); weeklies are long ones.
+local dailyRewards = {
+	{ luck = 600 },
+	{ coins = 600 },
+	{ superCast = 1 },
+	{ luck = 900 },
+	{ coins = 900 },
+	{ superCast = 1 },
+}
+local weeklyRewards = {
+	{ luck = 3600 },
+	{ coins = 3600 },
+	{ luck = 2700, coins = 2700 },
+}
+for _, pool in { { daily, dailyRewards }, { weekly, weeklyRewards } } do
+	for i, q in pool[1] do
+		q.coinSeconds, q.minCoins, q.coins = nil, nil, nil
+		q.boost = table.clone(pool[2][(i - 1) % #pool[2] + 1])
+	end
+end
+
 return {
 	daily = daily,
 	dailyCount = 4, -- picked from `daily` each UTC day
@@ -372,6 +394,6 @@ return {
 		{ coinSeconds = 240, minCoins = 150 },
 		{ boost = { coins = 300 } },
 		{ coinSeconds = 360, minCoins = 250 },
-		{ boost = { luck = 1800, coins = 600 } },
+		{ boost = { luck = 1800, coins = 600, superCast = 1 } },
 	},
 }
