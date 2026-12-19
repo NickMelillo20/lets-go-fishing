@@ -63,6 +63,9 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 	end
 	local settings = State.data and State.data.settings or {}
 	local calm = settings.reducedMotion == true
+	-- a wider bite until the first catch ever, so a new player's first dive pays off
+	local newbie = State.data ~= nil and State.data.stats.hatches == 0
+	local catchPx = CATCH_PX * (if newbie then 1.8 else 1)
 	local shake = settings.screenShake ~= false and not calm
 
 	local root = Ui.make("Frame", {
@@ -494,12 +497,12 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 			if m.target and not done then
 				local center = m.obj.AbsolutePosition + m.obj.AbsoluteSize / 2
 				local dist = (center - lurePos).Magnitude
-				if dist < CATCH_PX then
+				if dist < catchPx then
 					caught = m.target
 					done = true
 				end
 				-- rarity glow flares as the hook gets close (so you know what you're about to grab)
-				local near = math.clamp(1 - (dist - CATCH_PX) / 220, 0, 1)
+				local near = math.clamp(1 - (dist - catchPx) / 220, 0, 1)
 				local g = m.glow :: ImageLabel
 				local gs = (m.glowSize :: number) * (1 + near * 0.45)
 				g.Size = UDim2.fromScale(gs, gs)

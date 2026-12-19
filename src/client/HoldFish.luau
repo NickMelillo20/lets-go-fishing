@@ -201,6 +201,11 @@ local function fadeTeleport(cf: CFrame)
 	TweenService:Create(fade, TweenInfo.new(t), { BackgroundTransparency = 0 }):Play()
 	task.wait(t)
 	character:PivotTo(cf)
+	local camera = Workspace.CurrentCamera
+	if camera then -- look the way you face (into the tank), not back at yourself
+		local eye = cf.Position - cf.LookVector * 14 + Vector3.new(0, 7, 0)
+		camera.CFrame = CFrame.lookAt(eye, cf.Position + cf.LookVector * 6)
+	end
 	task.wait(0.1)
 	TweenService:Create(fade, TweenInfo.new(t * 1.6), { BackgroundTransparency = 1 }):Play()
 	Sfx.play("pop", 1.2)

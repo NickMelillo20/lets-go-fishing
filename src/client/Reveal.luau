@@ -529,7 +529,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			})
 		end
 		-- quality line: the egg's own roll, always shown
-		local quality = Ui.label(if shine.id == "None" then "Normal quality" else `{qualityText(shine.id)} income`, {
+		local quality = Ui.label(if shine.id == "None" then "Normal quality" else qualityText(shine.id), {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.31),
 			Size = UDim2.fromScale(0.6, if shine.id == "None" then 0.05 else 0.08),
@@ -577,8 +577,8 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 		if oneIn and oneIn > 1 then
 			Ui.label(`1/{NumberFormat.short(oneIn)}`, {
 				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(0.98, 0.02),
-				Size = UDim2.fromScale(0.34, 0.1),
+				Position = UDim2.fromScale(0.94, 0.4), -- clear of the letterbox bar and the HUD chips
+				Size = UDim2.fromScale(0.28, 0.14),
 				Rotation = 8,
 				TextColor3 = if oneIn >= 1000 then Color3.fromHex("#FF5CF0") else Color3.fromHex("#FFD23D"),
 				ZIndex = 4,

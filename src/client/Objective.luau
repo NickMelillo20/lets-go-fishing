@@ -12,6 +12,14 @@ return function(d: any): (string, string?)
 	local reach = AnimalStats.maxDepth(d)
 	if d.stats.casts == 0 then
 		return `Follow the YELLOW ARROWS to the dock and {Ui.prompt("press E", "press X", "tap CAST")}!`, "Dock"
+	elseif d.stats.hatches == 0 then
+		return "So close! Cast again and steer the hook INTO a fish!", "Dock"
+	elseif #d.pens == 0 then
+		return "Place your fish in your aquarium to earn coins!", nil
+	elseif not d.achievements.first1 then
+		return "Open QUESTS and claim your 100 coins!", nil
+	elseif d.upgrades.rod == 0 and d.coins >= AnimalStats.upgradeCost("rod", 0) then
+		return "Buy your first rod at the ROD SHOP!", "RodShop"
 	elseif #d.pens < AnimalStats.penCap(d) then
 		return `Fill your aquarium: {#d.pens}/{AnimalStats.penCap(d)}`, "Dock"
 	elseif #AnimalStats.claimableMilestones(d) > 0 then
