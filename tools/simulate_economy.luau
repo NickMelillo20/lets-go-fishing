@@ -65,7 +65,7 @@ end
 local rarityById, mutationById, sizeById, speciesById = byId(Rarities), byId(Mutations), byId(Sizes), byId(Species)
 
 local s = {
-	coins = Economy.startingCoins,
+	coins = 0,
 	pens = {} :: { number }, -- incomes, sorted descending
 	levels = { rod = 0, reel = 0, pens = 0, income = 0, train = 0, water = 0, plants = 0 },
 	reach = Economy.training.startReach,
@@ -132,18 +132,13 @@ local function upgradeCost(name)
 	return Formulas.niceRound(Formulas.expCost(u.base, u.growth, s.levels[name]))
 end
 
--- Puts the animal in a pen if it beats the worst one; whatever drops out is sold (Sell button).
+-- Puts the animal in a pen if it beats the worst one.
 local function place(income)
-	local sold = income
 	if #s.pens < penCap() then
 		table.insert(s.pens, income)
-		sold = 0
 	elseif income > s.pens[#s.pens] then
-		sold = s.pens[#s.pens]
 		s.pens[#s.pens] = income
 	end
-	s.coins += math.floor(sold * Economy.sellSeconds)
-	s.earned += math.floor(sold * Economy.sellSeconds)
 	table.sort(s.pens, function(a, b)
 		return a > b
 	end)

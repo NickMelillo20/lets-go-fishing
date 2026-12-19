@@ -307,25 +307,25 @@ local achievements = {
 -- one "reach the region" achievement per region depth (bestDepth = deepest cast, m)
 for _, d in
 	{
-		-- id number (kept from older depths: saves store claimed ids), region, its Config/Eggs minDepth, flat Reach
-		{ 50, "Kelpwood Forest", 250, 25 },
-		{ 300, "Sapphire Reef", 500, 50 },
-		{ 2000, "Sunken Shipwreck", 1000, 100 },
-		{ 12000, "Twilight Waters", 2500, 250 },
-		{ 80000, "Midnight Trench", 10000, 1000 },
-		{ 500000, "Abyssal Kingdom", 25000, 2500 },
-		{ 3000000, "The Forgotten Deep", 50000, nil },
+		-- region, its Config/Eggs minDepth, flat Reach
+		{ "Kelpwood Forest", 250, 25 },
+		{ "Sapphire Reef", 1000, 100 },
+		{ "Sunken Shipwreck", 2500, 250 },
+		{ "Twilight Waters", 10000, 1000 },
+		{ "Midnight Trench", 25000, 2500 },
+		{ "Abyssal Kingdom", 50000, 5000 },
+		{ "The Forgotten Deep", 100000, nil },
 	}
 do
 	table.insert(achievements, {
-		id = `depth{d[1]}`,
-		text = `Cast down to {d[2]}`,
+		id = `depth{d[2]}`,
+		text = `Cast down to {d[1]}`,
 		stat = "bestDepth",
-		goal = d[3],
-		reach = d[4],
+		goal = d[2],
+		reach = d[3],
 		coinSeconds = 300,
 		minCoins = 100,
-		title = if d[1] == 3000000 then "DeepDiver" else nil,
+		title = if d[3] == nil then "DeepDiver" else nil,
 	})
 end
 table.insert(achievements, {

@@ -72,11 +72,6 @@ function AnimalStats.name(a: any): string
 	return AnimalStats.speciesName(a.species)
 end
 
--- "Normal" | "Shiny" | "Prismatic"
-function AnimalStats.variantName(shine: string?): string
-	return if shine == nil or shine == "None" then "Normal" else shine
-end
-
 -- "Shiny Golden Clownfish": variant and mutation prefixes, for labels and announcements.
 function AnimalStats.fullName(a: any): string
 	local parts = {}
@@ -122,15 +117,6 @@ end
 
 function AnimalStats.milestoneReward(k: number): any
 	return Formulas.milestoneReward(k, Milestones)
-end
-
--- Discoveries toward the next milestone: (have, need), e.g. 3, 5 -> "3/5 to +1% luck".
-function AnimalStats.milestoneProgress(data: any): (number, number)
-	return AnimalStats.discoveries(data) % Milestones.every, Milestones.every
-end
-
-function AnimalStats.milestoneLuck(): number
-	return Milestones.luckEach
 end
 
 -- Milestones reached (by discoveries) but not claimed, lowest first. data.milestones keys are tostring(k).
@@ -247,10 +233,6 @@ function AnimalStats.regionsCompleted(data: any): number
 		n += if AnimalStats.regionStatus(data, egg.id) ~= "none" then 1 else 0
 	end
 	return n
-end
-
-function AnimalStats.sellValue(a: any): number
-	return math.floor(AnimalStats.income(a) * Economy.sellSeconds)
 end
 
 -- Best animals by income (ties: older first), capped to aquarium slots.

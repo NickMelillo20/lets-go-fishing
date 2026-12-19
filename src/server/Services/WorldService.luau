@@ -1145,10 +1145,6 @@ function WorldService.plotOf(player: Player): Plot?
 	return byPlayer[player]
 end
 
-function WorldService.allPlots(): { Plot }
-	return plots
-end
-
 -- Default home spot { x, z } (studs from the floor's center) for the i-th placed animal: the pad grid.
 function WorldService.defaultSpot(plot: Plot, i: number): { x: number, z: number }
 	local pad = plot.pads[(i - 1) % #plot.pads + 1]

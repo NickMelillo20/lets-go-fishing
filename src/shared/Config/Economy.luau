@@ -2,7 +2,6 @@
 -- Every tunable economy constant. Formulas live in Util/Formulas.luau; docs/ECONOMY.md explains each.
 
 return {
-	startingCoins = 0,
 	startingPens = 3, -- aquarium slots before any capacity upgrade
 
 	-- Species.baseIncome = rarity[r] x region[i] coins/s, whole numbers (tests/config.spec.luau checks every
@@ -26,26 +25,26 @@ return {
 		pens = {
 			maxLevel = 11,
 			prices = {
-				20000,
-				350000,
-				1500000,
-				10000000,
-				100000000,
+				10000,
+				100000,
+				850000,
+				4500000,
+				25000000,
+				50000000,
 				150000000,
-				200000000,
 				250000000,
-				750000000,
-				3500000000,
-				7500000000,
+				950000000,
+				1500000000,
+				3000000000,
 			},
 		},
 		-- +20% pond Reach per second per level: on rods in 5s the result is always a whole number
-		train = { maxLevel = 5, perLevel = 0.2, prices = { 100000, 600000, 5000000, 20000000, 150000000 } },
+		train = { maxLevel = 5, perLevel = 0.2, prices = { 45000, 350000, 3500000, 9000000, 30000000 } },
 		income = { base = 2500, growth = 2.3, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
 		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
 		-- prices alternate so a new look comes about every 10 minutes, the first at 5-8 (user call 2026-12-18)
-		water = { maxLevel = 7, prices = { 25000, 650000, 10000000, 100000000, 200000000, 300000000, 350000000 } },
-		plants = { maxLevel = 6, prices = { 8000, 300000, 4000000, 25000000, 150000000, 250000000 } },
+		water = { maxLevel = 7, prices = { 15000, 350000, 4500000, 20000000, 85000000, 250000000, 300000000 } },
+		plants = { maxLevel = 6, prices = { 7500, 75000, 1500000, 10000000, 50000000, 150000000 } },
 	},
 
 	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per second of pond training
@@ -56,20 +55,20 @@ return {
 		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
 		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 5 },
 		{ id = "Driftwood", name = "Driftwood Rod", price = 1000, luck = 1.2, train = 10 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 8500, luck = 1.3, train = 15 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 40000, luck = 1.4, train = 20 },
-		{ id = "Carbon", name = "Carbon Rod", price = 350000, luck = 1.5, train = 25 },
-		{ id = "Coral", name = "Coral Rod", price = 1500000, luck = 1.75, train = 30 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 7500000, luck = 2, train = 35 },
-		{ id = "Pearl", name = "Pearl Rod", price = 25000000, luck = 2.25, train = 40 },
-		{ id = "Riptide", name = "Riptide Rod", price = 100000000, luck = 2.5, train = 50 },
-		{ id = "Storm", name = "Storm Rod", price = 150000000, luck = 2.75, train = 60 },
-		{ id = "Nautilus", name = "Nautilus Rod", price = 200000000, luck = 3, train = 75 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 8000, luck = 1.3, train = 15 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 25000, luck = 1.4, train = 20 },
+		{ id = "Carbon", name = "Carbon Rod", price = 100000, luck = 1.5, train = 25 },
+		{ id = "Coral", name = "Coral Rod", price = 500000, luck = 1.75, train = 30 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 4000000, luck = 2, train = 35 },
+		{ id = "Pearl", name = "Pearl Rod", price = 9000000, luck = 2.25, train = 40 },
+		{ id = "Riptide", name = "Riptide Rod", price = 20000000, luck = 2.5, train = 50 },
+		{ id = "Storm", name = "Storm Rod", price = 55000000, luck = 2.75, train = 60 },
+		{ id = "Nautilus", name = "Nautilus Rod", price = 150000000, luck = 3, train = 75 },
 		{ id = "Abyssal", name = "Abyssal Rod", price = 300000000, luck = 3.25, train = 100 },
-		{ id = "Kraken", name = "Kraken Rod", price = 400000000, luck = 3.5, train = 125 },
-		{ id = "Maelstrom", name = "Maelstrom Rod", price = 900000000, luck = 4, train = 150 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 3500000000, luck = 4.5, train = 200 },
-		{ id = "Trident", name = "Trident Rod", price = 6500000000, luck = 5, train = 250 },
+		{ id = "Kraken", name = "Kraken Rod", price = 650000000, luck = 3.5, train = 125 },
+		{ id = "Maelstrom", name = "Maelstrom Rod", price = 1500000000, luck = 4, train = 150 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 2000000000, luck = 4.5, train = 200 },
+		{ id = "Trident", name = "Trident Rod", price = 3000000000, luck = 5, train = 250 },
 	},
 
 	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second
@@ -114,8 +113,6 @@ return {
 
 	boostMult = 2, -- every timed boost (luck, coins, reach) doubles its stat
 
-	sellSeconds = 60, -- an animal sells for this many seconds of its income
-
 	-- Super Lucky Cast token (daily quests, streak day 7, Robux): one cast at x luck, x shine chance.
 	superCast = { luck = 5, shine = 3 },
 	-- New players: no Shiny yet -> shine chance x boost for the first catches, a sure Shiny by catch `sure`
@@ -144,7 +141,6 @@ return {
 		sinkBase = 1, -- hook travel seconds = min(sinkMax, sinkBase + depth * sinkPerMeter) * reel^level
 		sinkPerMeter = 1 / 60,
 		sinkMax = 5,
-		hatchBatch = 10, -- max eggs per Hatch All (eggs left in saves from before instant hatching)
 	},
 
 	-- hatch of a catch (client HatchStage), seconds per part; the server waits Progress.revealSeconds
@@ -159,7 +155,6 @@ return {
 		name = 0.55, -- letters fill in
 		hold = 1.8, -- result stays up, then you go home (a tap goes sooner)
 	},
-	hatchSeconds = 2.5, -- egg shake before the reveal (skippable on the client)
 
 	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return
 

@@ -1,5 +1,5 @@
 --!strict
--- Screen effects shared by the hatch reveals (HatchStage in the world, Reveal for batches).
+-- Screen effects for the hatch reveal (HatchStage).
 
 local TweenService = game:GetService("TweenService")
 
@@ -152,20 +152,6 @@ local function sparks(parent: Instance, position: UDim2, color: Color3, count: n
 end
 
 -- Shake a frame around its resting position for `seconds`.
-local function shakeFrame(frame: GuiObject, amp: number, seconds: number)
-	local home = frame.Position
-	local rng = Random.new()
-	task.spawn(function()
-		local t0 = os.clock()
-		while os.clock() - t0 < seconds and frame.Parent do
-			local k = 1 - (os.clock() - t0) / seconds
-			frame.Position = home + UDim2.fromOffset(rng:NextNumber(-amp, amp) * k, rng:NextNumber(-amp, amp) * k)
-			task.wait()
-		end
-		frame.Position = home
-	end)
-end
-
 return {
 	confetti = confetti,
 	rays = rays,
@@ -173,5 +159,4 @@ return {
 	tween = tween,
 	shockwave = shockwave,
 	sparks = sparks,
-	shakeFrame = shakeFrame,
 }

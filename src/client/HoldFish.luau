@@ -83,7 +83,7 @@ local function weakest(): string?
 	local best, uid = math.huge, nil
 	for _, u in if d then d.pens else {} do
 		local a = d.animals[u]
-		if a and not a.favorite and AnimalStats.income(a) < best then
+		if a and AnimalStats.income(a) < best then
 			best, uid = AnimalStats.income(a), u
 		end
 	end

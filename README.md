@@ -26,4 +26,4 @@ Original Roblox ocean aquarium simulator (working title). Fish real ocean animal
 - `lune run tools/simulate_economy.luau` economy simulation, writes `out/economy.csv`
 - `stylua --check src tests tools` and `selene src`
 
-See `CLAUDE.md` for layout and rules, `docs/` for design (`docs/SPEC_v2_OCEAN_AQUARIUM.md` is the v2 brief). ProfileStore license: `third_party/`.
+See `CLAUDE.md` for layout and rules, `docs/` for design. ProfileStore license: `third_party/`.

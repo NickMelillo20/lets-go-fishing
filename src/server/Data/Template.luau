@@ -3,15 +3,11 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 13, -- = Migrations.CURRENT, so a new save skips every migration
+	schemaVersion = 1, -- = Migrations.CURRENT, so a new save skips every migration
 
 	coins = 0,
-	level = 1,
-	xp = 0,
 
-	-- Unhatched eggs left from old saves. [uid] = { egg, luck, depth, at }
-	eggs = {},
-	-- Every animal owned (placed or in the inventory). [uid] = { species, rarity, mutation, size, shine, at, locked, favorite }
+	-- Every animal owned (placed or in the inventory). [uid] = { species, rarity, mutation, size, shine, at }
 	animals = {},
 	-- Animal uids placed in the aquarium (the rest are the inventory)
 	pens = {},
@@ -34,8 +30,8 @@ return {
 	quests = { day = 0, base = {}, claimed = {} }, -- day = UTC day number; base = stats at day start
 	weekly = { week = 0, base = {}, claimed = {} }, -- week = UTC week number
 	daily = { day = 0, streak = 0 }, -- last claimed login-reward day and streak length
-	playtime = { day = 0, seconds = 0, claimed = {} },
-	superCasts = 0, -- Super Lucky Cast tokens (daily quests, streak, Robux) -- play seconds this UTC day; claimed[tostring(tier)]
+	playtime = { day = 0, seconds = 0, claimed = {} }, -- play seconds this UTC day; claimed[tostring(tier)]
+	superCasts = 0, -- Super Lucky Cast tokens (daily quests, streak, Robux)
 	ftue = { step = 0 },
 	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false, screenShake = true, region = "" },
 	stats = {

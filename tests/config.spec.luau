@@ -277,7 +277,7 @@ return function(test)
 	end)
 
 	test("ocean: region depths are the user's list, and the cast-down goals match the region depths", function()
-		for i, depth in { 0, 250, 500, 1000, 2500, 10000, 25000, 50000 } do -- user call 2026-12-19
+		for i, depth in { 0, 250, 1000, 2500, 10000, 25000, 50000, 100000 } do -- user call 2026-12-19
 			assert(Eggs[i].minDepth == depth, `{Eggs[i].id} depth`)
 		end
 		local goals = {}
@@ -301,7 +301,7 @@ return function(test)
 		assert(cheap >= 5, "5 rods under 300K")
 		assert(Economy.upgrades.rod.maxLevel == #Economy.rods - 1, "rod maxLevel")
 		assert(Economy.startingPens + Economy.upgrades.pens.maxLevel == 14, "at most 14 slots")
-		assert(#Economy.rods == 17 and Economy.rods[17].price == 6.5e9, "17 rods, the last costs 6.5B")
+		assert(#Economy.rods == 17 and Economy.rods[17].price == 3e9, "17 rods, the last costs 3B")
 		for i = 2, #Economy.rods do
 			local ratio = Economy.rods[i].price / math.max(Economy.rods[i - 1].price, 1)
 			assert(i == 2 or (ratio >= 1.3 and ratio <= 10), `{Economy.rods[i].id} price step {ratio}`)

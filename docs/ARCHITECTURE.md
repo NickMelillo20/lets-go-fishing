@@ -13,8 +13,8 @@
 | WorldService | code-built map (lake, dock, AFK pond, shop + upgrades stalls, guide arrows), 6 aquarium plots, Expand stand, owner badges |
 | ZooService | PlaceFish (at a floor spot, in-plot check; full tank: swap or keep in inventory), StoreFish, PlaceBest, timestamp income, offline income, tank visuals |
 | FishingService | timing meter (FishStart/FishCast, clamped to the server clock), region, luck, dive swimmers (FishDive), pick validation (FishPick: index + time window), AFK pond reach, cooldown |
-| HatchService | rolls and saves animals: rarity, species, mutation, size, variant, pity, "1 in X" odds, uids, index entry, announcements. Also opens eggs left in old saves |
-| EconomyService | rods, reel, income and tank-slot upgrades, selling spares |
+| HatchService | rolls and saves animals: rarity, species, mutation, size, variant, pity, "1 in X" odds, uids, index entry, announcements. |
+| EconomyService | rods, reel, income, pond training and tank-slot upgrades |
 | ShopService | coin potions, Robux boosts via ProcessReceipt (once per PurchaseId), luck game passes (checked each join, player attributes), Studio test grants |
 | QuestService | daily and weekly quests, login streak, achievements, collection milestones, titles and hook skin (Equip) |
 
@@ -23,10 +23,10 @@
 Server -> client: `DataSync` sends the full player snapshot (minus receipts), batched every 0.25 s for dirty players.
 
 ## Data
-- Save schema 6 (`Data/Template.luau`). Key shapes: `animals[uid]`, `pens` (placed uids), `spots[uid] = {x, z}`, `discovered["<species>:<variant>"]`, `milestones`, `achievements`, `titles`, `decorations`, `hooks`, `equipped`, `quests`, `weekly`, `settings`, `stats`.
+- Save schema 1 (`Data/Template.luau`). Key shapes: `animals[uid]`, `pens` (placed uids), `spots[uid] = {x, z}`, `discovered["<species>:<variant>"]`, `milestones`, `achievements`, `titles`, `decorations`, `hooks`, `equipped`, `quests`, `weekly`, `settings`, `stats`.
 - ProfileStore (vendored, `src/server/Vendor`): session lock, 300 s autosave, BindToClose, retries. DataService also saves every 60 s.
 - Load failure: kick, never defaults. Newer schema than server: kick, nothing written.
-- `Data/Migrations.luau` runs on a deep copy before `Reconcile`, so a failed migration is never saved. Step 5 -> 6 maps old hybrids to the ocean animal of the same region and rarity slot and rebuilds the Index.
+- `Data/Migrations.luau` runs on a deep copy before `Reconcile`, so a failed migration is never saved.
 - `DataService.onRelease` lets services write session state (e.g. accrued income) before the save is released.
 - shortcut: full snapshot per sync, fine for hundreds of animals; switch to per-key diffs if payloads pass ~50 KB.
 
@@ -35,7 +35,7 @@ Each species in `Config/Species.luau` has a `look` (body plan, colors, flags). `
 
 ## Client
 - `CastGame`: dock cast and meter, then `DiveScene` (full-screen dive over `FishDive.targets`; hold S, Down or the button to sink faster; `FishPick(i)` back to the server). `FishingFx` (rod, bobber, splash) is shared with `PondFishing` (local AFK loop, visual only).
-- `Reveal`: rarity-specific catch reveal.
+- `HatchStage`: the egg reveal in the world; `RevealFx`: its screen effects.
 - `HoldFish`: after a catch, teleport home holding the animal; placement ring (green = valid); PLACE sends `PlaceFish(uid, x, z, replaceUid?)`; swap, store or buy a slot when full.
 - `AquariumLife` swims placed animals and sways seaweed locally.
 - Panels: `ZooPanel` (inventory), `IndexPanel`, `RewardsPanel`, `QuestPanel`, `ShopPanel`, `UpgradePanel`, `SettingsPanel`, `EggPanel` (old-save eggs). `TitleTags` shows equipped titles. `Hud` has the badges, milestone bar and luck stat.

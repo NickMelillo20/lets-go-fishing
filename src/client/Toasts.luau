@@ -39,7 +39,7 @@ local function routine(kind: string, text: string): boolean
 	if kind == "good" then
 		return not (string.find(text, "unlocked") or string.find(text, "forever"))
 	end
-	if kind == "bad" and (string.find(text, "^Need ") or string.find(text, "^Nothing to sell")) then
+	if kind == "bad" and string.find(text, "^Need ") then
 		local button = Ui.pressed()
 		if button then
 			Ui.deny(button)

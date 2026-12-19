@@ -13,13 +13,10 @@ return {
 	FishResult = "FishResult", -- server -> client: { egg, luck, tier, result = { uid, animal, oneIn } }
 	PondBoost = "PondBoost", -- server -> client: (window s) a 2x Reach pop-up opened at the pond, 0 = it closed
 	ClaimPondBoost = "ClaimPondBoost", -- client -> server: () claim the open pond pop-up
-	HatchRequest = "HatchRequest", -- client -> server: (eggId, count)
-	HatchResult = "HatchResult", -- server -> client: ({ { uid, animal, oneIn } }, hatchSeconds, eggId)
 	BuyUpgrade = "BuyUpgrade", -- client -> server: (upgradeId)
 	PlaceFish = "PlaceFish", -- client -> server: (uid, x, z, replaceUid?) place an animal at a floor spot in your aquarium
 	StoreFish = "StoreFish", -- client -> server: (uid) move a placed animal back to the inventory
 	PlaceBest = "PlaceBest", -- client -> server: () fill the tank with your best fish
-	SellExtras = "SellExtras", -- client -> server: () sell every animal not in a pen and not locked
 	BuyItem = "BuyItem", -- client -> server: (shopItemId) coin items; Robux items only in Studio test mode
 	ClaimQuest = "ClaimQuest", -- client -> server: (questId)
 	ClaimDaily = "ClaimDaily", -- client -> server: () today's login reward

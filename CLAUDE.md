@@ -15,7 +15,7 @@ Roblox aquarium simulator. It was called "Splice Zoo" until 2026-12-19; the proj
 **Progression and collection:**
 - Index: every animal in 3 variants (Normal, Shiny, Prismatic). New entries give no luck by themselves.
 - Milestones: every 5 unique discoveries, forever (`Economy.milestones`). Each gives +1% luck, claimed by hand in Rewards; some add coins, titles or decorations.
-- Economy (v3.0): every shown number is built from 5s and 10s (`Formulas.niceRound`: 15K, 20K, 250K); only % increases may break that. Region 5 at about 10 min, last region about 52 min, last rod about 2.4 h (simulated); players start at 0 m, first milestone 50 m; pond Reach 1 m/s at start, then multiples of 5, 250 m/s with the last rod, +20% per Pond Training level; region depths 0 / 250 / 500 / 1,000 / 2,500 / 10,000 / 25,000 / 50,000 m (the user's list, do not change); income = rarity (Common 5 .. Mythic 100, Secret 200) x region (1 / 2 / 5 / 15 / 50 / 150 / 500 / 2000); variant x1 / x3 / x10; 17 rods, 4 new ones in the first 10 min; 14 tank slots at most; the next upgrade is never much more than 10 min away before the last region.
+- Economy (v3.0): every shown number is built from 5s and 10s (`Formulas.niceRound`: 15K, 20K, 250K); only % increases may break that. Region 5 at about 20 min, last region about 1.2 h, last rod about 2.4 h (simulated); players start at 0 m, first milestone 50 m; pond Reach 1 m/s at start, then multiples of 5, 250 m/s with the last rod, +20% per Pond Training level; region depths 0 / 250 / 1,000 / 2,500 / 10,000 / 25,000 / 50,000 / 100,000 m (the user's list, do not change); income = rarity (Common 5 .. Mythic 100, Secret 200) x region (1 / 2 / 5 / 15 / 50 / 150 / 500 / 2000); variant x1 / x3 / x10; 17 rods, 4 new ones in the first 10 min; 14 tank slots at most; the next upgrade is never much more than 10 min away before the last region.
 - 8 ocean regions (Coral Cove to The Forgotten Deep), 8 animals each (64).
 - Animals are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
 
@@ -35,7 +35,7 @@ Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable d
   - `Net.luau`;
   - `Vendor/ProfileStore.luau`.
 - `src/client` -> StarterPlayerScripts.Client. Key modules:
-  - CastGame (cast), DiveScene (steer), HatchStage (one egg, in the world), Reveal (batch hatch), RevealFx (shared effects);
+  - CastGame (cast), DiveScene (steer), HatchStage (the egg, in the world), RevealFx (its screen effects);
   - HoldFish (carry and place), AquariumLife (swimming), Hud;
   - panels, Sfx.
 - `assets/`: Blender sources. `tools/blender/`: generators. `tests/`: Lune specs. `tools/simulate_economy.luau`.

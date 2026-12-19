@@ -1,22 +1,18 @@
 --!strict
 -- Hatching. All rolls happen here; the client only gets results and plays the animation.
--- Casts hatch their egg at once (FishingService -> HatchService.roll). Eggs left in old saves
--- hatch from the Eggs panel, highest luck first. Animals are saved immediately and placed in
--- pens when the client's reveal ends.
+-- FishingService calls candidate and commit, then finish once the client's reveal has played.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
-local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
 local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local Shines = require(ReplicatedStorage.Shared.Config.Shines)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
-local Analytics = require(script.Parent.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local Net = require(script.Parent.Parent.Net)
 
@@ -38,7 +34,6 @@ local function oneIn(egg: any, luck: number, r: any): number
 		* chanceOf(Sizes, r.size)
 	return math.max(1, math.floor(1 / p + 0.5))
 end
-local busyUntil: { [Player]: number } = {}
 
 local HatchService = {}
 
@@ -102,8 +97,6 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		size = q.size,
 		shine = q.shine,
 		at = os.time(),
-		locked = false,
-		favorite = false,
 	}
 	local odds = oneIn(c.egg, c.luck, animal)
 	local shine = AnimalStats.shine[animal.shine]
@@ -147,11 +140,6 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		newDiscovery = new,
 		regionAward = regionAward,
 	}
-end
-
--- Roll and save in one step (eggs left in old saves).
-function HatchService.roll(data: any, eggId: string, luck: number, shineMult: number?): any
-	return HatchService.commit(data, HatchService.candidate(data, eggId, luck, shineMult, true))
 end
 
 -- After the client's reveal has played: tell the player about new rewards and announce rare catches.
@@ -213,71 +201,6 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 				end
 			end
 		end
-	end)
-end
-
--- Hatching eggs still in the bag (saves from before casts hatched instantly).
-local function onHatch(player: Player, eggId: string, count: number)
-	local data = DataService.get(player)
-	if data == nil then
-		return
-	end
-	if busyUntil[player] and os.clock() < busyUntil[player] then
-		return
-	end
-
-	local uids = {}
-	for uid, e in data.eggs do
-		if e.egg == eggId then
-			table.insert(uids, uid)
-		end
-	end
-	if #uids == 0 then
-		return
-	end
-	table.sort(uids, function(a, b)
-		return data.eggs[a].luck > data.eggs[b].luck
-	end)
-
-	local firstHatch = data.stats.hatches == 0
-	local results = {}
-	for i = 1, math.min(count, #uids) do
-		local eggUid = uids[i]
-		table.insert(results, HatchService.roll(data, eggId, data.eggs[eggUid].luck))
-		data.eggs[eggUid] = nil
-	end
-	DataService.markDirty(player)
-
-	local hatch = Economy.hatchSeconds
-	-- one egg plays the HatchStage timeline; a batch runs 0.7 + 0.45 * qRank s longer for its best quality (Reveal)
-	local qRank = 0
-	for _, r in results do
-		qRank = math.max(qRank, AnimalStats.shineRank(r.quality.shine))
-	end
-	local reveal = hatch + 0.7 + 0.45 * qRank
-	if #results == 1 then
-		local a = results[1].animal
-		reveal = Progress.revealSeconds(qRank, a.size ~= "Normal" or a.mutation ~= "None")
-	end
-	busyUntil[player] = os.clock() + reveal
-	Net.fire(player, "HatchResult", results, hatch, eggId)
-	HatchService.finish(player, results, reveal)
-	if firstHatch then
-		Analytics.onboarding(player, 3, "FirstHatch")
-	end
-end
-
-function HatchService.start()
-	Net.on("HatchRequest", 3, function(eggId, count)
-		return type(eggId) == "string"
-			and AnimalStats.egg[eggId] ~= nil
-			and type(count) == "number"
-			and count == math.floor(count)
-			and count >= 1
-			and count <= Economy.fishing.hatchBatch
-	end, onHatch)
-	Players.PlayerRemoving:Connect(function(player)
-		busyUntil[player] = nil
 	end)
 end
 
