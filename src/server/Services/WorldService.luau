@@ -11,7 +11,7 @@ local Eggs = require(ReplicatedStorage.Shared.Config.Eggs)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 
-local PLOT_COUNT = 6 -- set the place's Max Players to 6 to match
+local PLOT_COUNT = 4 -- set the place's Max Players to 4 to match
 local PLOT_SPACING = 34
 local PLOT_Z = 42 -- tanks start 20 studs south of spawn
 local PLOT_SIZE = Vector3.new(30, 0.6, 44)
@@ -23,7 +23,7 @@ local LAKE_NEAR, LAKE_FAR = -42, -126 -- z of shore and far side
 local LAKE_DEPTH = 24
 local DOCK_LENGTH = 34
 -- The world is a T: the dock lawn and lake (|x| < LAKE_X), then the wider aquarium row south of LAWN_END.
-local ROW_X = 102 -- half width of the aquarium row
+local ROW_X = 68 -- half width of the aquarium row
 local LAWN_END, ROW_END = -4, 66 -- z where the row opens up, and the line behind the tanks
 local HILL_OUT = 24 -- hill centers sit this far outside the border
 

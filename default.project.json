@@ -13,6 +13,9 @@
         "Client": { "$path": "src/client" }
       }
     },
+    "Players": {
+      "$properties": { "MaxPlayers": 4 }
+    },
     "Workspace": {
       "$properties": { "StreamingEnabled": true }
     }
