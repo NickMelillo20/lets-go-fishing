@@ -77,8 +77,8 @@ task.spawn(function()
 			})
 			local l = Ui.label(
 				`+{if d.reach - lastReach < 10
-					then string.format("%.1f", d.reach - lastReach)
-					else NumberFormat.short(d.reach - lastReach)}m 🎯`,
+					then string.format("%.1fm", d.reach - lastReach)
+					else NumberFormat.meters(d.reach - lastReach)} 🎯`,
 				{
 					Size = UDim2.fromScale(1, 1),
 					TextColor3 = Color3.fromHex("#FF8A7A"),

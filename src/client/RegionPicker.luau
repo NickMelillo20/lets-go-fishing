@@ -38,12 +38,12 @@ function RegionPicker.rangeText(data: any, id: string): string
 	if lo == nil or hi == nil then
 		return ""
 	end
-	return `{NumberFormat.short(lo)} - {NumberFormat.short(math.round(hi))} m`
+	return `{NumberFormat.meters(lo)} - {NumberFormat.meters(math.round(hi))}`
 end
 
 -- Auto mode's depth range: anything from the surface to your reach.
 function RegionPicker.autoRangeText(data: any): string
-	return `0 - {NumberFormat.short(math.round(AnimalStats.maxDepth(data)))} m`
+	return `0 - {NumberFormat.meters(AnimalStats.maxDepth(data))}`
 end
 
 -- "🔒" when locked, else "found/total" plus ✓ (complete) or ★ (secret found).

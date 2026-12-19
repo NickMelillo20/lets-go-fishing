@@ -299,27 +299,29 @@ local achievements = {
 		luck = 0.05,
 		title = "OceanExplorer",
 	},
-	{ id = "train1h", text = "Fish at the pond for 1 hour", stat = "trainSeconds", goal = 3600, coinSeconds = 600 },
+	{ id = "train1h", text = "Fish at the pond for 1 hour", stat = "trainSeconds", goal = 3600, reach = 500 },
 	{ id = "train10h", text = "Fish at the pond for 10 hours", stat = "trainSeconds", goal = 36000, luck = 0.03 },
 	{ id = "play10h", text = "Play for 10 hours", stat = "playSeconds", goal = 36000, luck = 0.03 },
 }
 -- one "reach the region" achievement per region depth (bestDepth = deepest cast, m)
 for _, d in
 	{
-		{ 50, "Kelpwood Forest" },
-		{ 300, "Sapphire Reef" },
-		{ 2000, "Sunken Shipwreck" },
-		{ 12000, "Twilight Waters" },
-		{ 80000, "Midnight Trench" },
-		{ 500000, "Abyssal Kingdom" },
-		{ 3000000, "The Forgotten Deep" },
+		-- id number (kept from older depths: saves store claimed ids), region, its Config/Eggs minDepth, flat Reach
+		{ 50, "Kelpwood Forest", 500, 100 },
+		{ 300, "Sapphire Reef", 2500, 250 },
+		{ 2000, "Sunken Shipwreck", 6000, 500 },
+		{ 12000, "Twilight Waters", 12000, 750 },
+		{ 80000, "Midnight Trench", 22000, 1000 },
+		{ 500000, "Abyssal Kingdom", 35000, 1500 },
+		{ 3000000, "The Forgotten Deep", 50000, nil },
 	}
 do
 	table.insert(achievements, {
 		id = `depth{d[1]}`,
 		text = `Cast down to {d[2]}`,
 		stat = "bestDepth",
-		goal = d[1],
+		goal = d[3],
+		reach = d[4],
 		coinSeconds = 300,
 		minCoins = 100,
 		title = if d[1] == 3000000 then "DeepDiver" else nil,
@@ -359,25 +361,30 @@ do
 	})
 end
 
--- Daily and weekly quests pay only 2x boosts (useful at every stage of the game), never gold.
--- Dailies are short boosts (every 3rd gives a Super Lucky Cast instead); weeklies are long ones.
+-- Daily and weekly quests pay 2x boosts or flat Reach (metres), never gold: useful at every stage of the game.
+-- Dailies are small (some give a Super Lucky Cast instead); weeklies are big.
 local dailyRewards = {
-	{ luck = 600 },
-	{ coins = 600 },
-	{ superCast = 1 },
-	{ luck = 900 },
-	{ coins = 900 },
-	{ superCast = 1 },
+	{ boost = { luck = 600 } },
+	{ boost = { coins = 600 } },
+	{ boost = { superCast = 1 } },
+	{ reach = 150 },
+	{ boost = { luck = 900 } },
+	{ boost = { coins = 900 } },
+	{ boost = { superCast = 1 } },
+	{ boost = { reach = 600 } },
 }
 local weeklyRewards = {
-	{ luck = 3600 },
-	{ coins = 3600 },
-	{ luck = 2700, coins = 2700 },
+	{ boost = { luck = 3600 } },
+	{ reach = 1000 },
+	{ boost = { coins = 3600 } },
+	{ boost = { reach = 3600 } },
+	{ boost = { luck = 2700, coins = 2700 } },
 }
 for _, pool in { { daily, dailyRewards }, { weekly, weeklyRewards } } do
 	for i, q in pool[1] do
 		q.coinSeconds, q.minCoins, q.coins = nil, nil, nil
-		q.boost = table.clone(pool[2][(i - 1) % #pool[2] + 1])
+		local reward = pool[2][(i - 1) % #pool[2] + 1]
+		q.boost, q.reach = reward.boost, reward.reach
 	end
 end
 
@@ -391,9 +398,9 @@ return {
 		{ coinSeconds = 60, minCoins = 50 },
 		{ coinSeconds = 120, minCoins = 100 },
 		{ boost = { luck = 900 } },
-		{ coinSeconds = 240, minCoins = 150 },
+		{ reach = 300 },
 		{ boost = { coins = 300 } },
-		{ coinSeconds = 360, minCoins = 250 },
+		{ boost = { reach = 1800 } },
 		{ boost = { luck = 1800, coins = 600, superCast = 1 } },
 	},
 }

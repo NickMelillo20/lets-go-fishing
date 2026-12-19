@@ -46,10 +46,26 @@ return function(test)
 	test("2 -> 3: line level becomes reach, Rod Luck becomes a rod", function()
 		local out = Migrations.run({
 			schemaVersion = 2,
-			upgrades = { line = 2, rodLuck = 9, reel = 1, pens = 3, income = 4 },
+			upgrades = { line = 10, rodLuck = 9, reel = 1, pens = 3, income = 4 },
 		})
-		assert(out and math.abs(out.reach - 31.25) < 1e-9)
+		assert(out and math.abs(out.reach - 20 * 1.25 ^ 10 * 0.5) < 1e-6) -- halved by step 10 (1000 m -> 500 m)
 		assert(out.upgrades.rod == 2 and out.upgrades.reel == 1 and out.upgrades.line == nil)
+	end)
+
+	test("10 -> 11: Reach and deepest cast keep their region in the shallower ocean", function()
+		for old, new in
+			{ [20] = 20, [1000] = 500, [6000] = 1500, [15000000] = 35000, [50000000] = 50000, [9e9] = 100000 }
+		do
+			local out = Migrations.run({
+				schemaVersion = 10,
+				reach = old,
+				stats = { bestDepth = old },
+				boosts = { luck = 5, coins = 0 },
+			})
+			assert(out and math.abs(out.reach - new) < 1e-6, `{old} -> {out and out.reach}`)
+			assert(old == 20 or out.stats.bestDepth == out.reach)
+			assert(out.boosts.reach == 0 and out.boosts.luck == 5)
+		end
 	end)
 
 	test("3 -> 4: animals get a shine; boosts, quests, daily added", function()
@@ -142,12 +158,12 @@ return function(test)
 
 	test("8 -> 9 adds an empty playtime record", function()
 		local out = Migrations.run({ schemaVersion = 8, coins = 5 })
-		assert(out and out.schemaVersion == 10 and out.coins == 5)
+		assert(out and out.schemaVersion == Migrations.CURRENT and out.coins == 5)
 		assert(out.playtime.day == 0 and out.playtime.seconds == 0 and next(out.playtime.claimed) == nil)
 	end)
 
 	test("9 -> 10 adds zero Super Lucky Casts", function()
 		local out = Migrations.run({ schemaVersion = 9, coins = 5 })
-		assert(out and out.schemaVersion == 10 and out.superCasts == 0)
+		assert(out and out.schemaVersion == Migrations.CURRENT and out.superCasts == 0)
 	end)
 end

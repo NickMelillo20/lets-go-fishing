@@ -168,7 +168,7 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 	end
 	local trailNext, trailIndex = 0, 0
 
-	local depthLabel = Ui.label("0 m", {
+	local depthLabel = Ui.label("0m", {
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, 74),
 		Size = UDim2.fromOffset(360, 60),
@@ -309,7 +309,7 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 			ZIndex = 25,
 			Parent = root,
 		})
-		Ui.label(`{e.name} zone  {NumberFormat.short(e.minDepth)} m`, {
+		Ui.label(`{e.name} zone  {NumberFormat.meters(e.minDepth)}`, {
 			AnchorPoint = Vector2.new(0, 1),
 			Position = UDim2.new(0, 20, 0, -4),
 			Size = UDim2.fromOffset(420, 34),
@@ -400,7 +400,7 @@ function DiveScene.play(parent: Instance, dive: any, onPick: (number) -> ())
 		travel += dt * speed / PACE
 		local t = math.min(1, travel / duration)
 		local depth = dive.depth * (1 - (1 - t) ^ 2)
-		depthLabel.Text = `{NumberFormat.short(depth)} m`
+		depthLabel.Text = NumberFormat.meters(depth)
 		timerFill.Size = UDim2.fromScale(1 - t, 1)
 
 		water.Color = ColorSequence.new(waterTop:Lerp(waterBottom, t * 0.7), waterTop:Lerp(waterBottom, 0.5 + t * 0.5))

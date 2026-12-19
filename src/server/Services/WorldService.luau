@@ -285,21 +285,20 @@ local function buildDock(map: Folder)
 	})
 	local dockTitle = billboard(sign, "🎣 FISHING DOCK\nStand on the dock + press E", 0, UDim2.fromScale(14, 4))
 	dockTitle.TextColor3 = Color3.fromHex("#FFD23F")
-	-- zone list on a board on the shore right of the dock entrance, facing spawn. Out of the
+	-- zone list on a board on the right shore, facing inland. Out of the
 	-- fishing camera's view (it looks out over the lake).
 	local zones = part({
 		Name = "ZoneSign",
-		Size = Vector3.new(12, 6, 0.5),
-		Position = Vector3.new(15, 5, LAKE_NEAR + 4),
+		Size = Vector3.new(13, 9, 0.5),
+		Position = Vector3.new(29, 5.5, LAKE_NEAR + 4), -- past the Upgrades stall; the left shore clashes with the pond text
 		Color = WOOD,
 		Material = Enum.Material.Wood,
 		CanCollide = false,
 		Parent = map,
 	})
 	local zoneText = {}
-	for n, egg in Eggs do
-		table.insert(zoneText, `{egg.name} {NumberFormat.short(egg.minDepth)}m`)
-		table.insert(zoneText, if n % 2 == 0 then "\n" else "   ")
+	for _, egg in Eggs do
+		table.insert(zoneText, `{egg.name}  {NumberFormat.meters(egg.minDepth)}`)
 	end
 	local surface = Instance.new("SurfaceGui")
 	surface.Face = Enum.NormalId.Back -- +Z, toward the shore
@@ -314,7 +313,7 @@ local function buildDock(map: Folder)
 	zoneLabel.TextScaled = true
 	zoneLabel.TextColor3 = Color3.new(1, 1, 1)
 	zoneLabel.TextStrokeTransparency = 0.2
-	zoneLabel.Text = "EGG ZONES (cast depth)\n" .. table.concat(zoneText)
+	zoneLabel.Text = "OCEAN ZONES\n" .. table.concat(zoneText, "\n")
 	zoneLabel.Parent = surface
 end
 

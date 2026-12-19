@@ -35,22 +35,22 @@ return {
 	-- Saves store the rod level (index - 1), so a save past Pearl maps to the rod now at that index.
 	rods = {
 		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 1.5 },
-		{ id = "Driftwood", name = "Driftwood Rod", price = 500, luck = 1.2, train = 2 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 2500, luck = 1.3, train = 3 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 10000, luck = 1.45, train = 4 },
-		{ id = "Carbon", name = "Carbon Rod", price = 35000, luck = 1.6, train = 5.5 },
-		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.75, train = 7 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 1.95, train = 9 },
-		{ id = "Pearl", name = "Pearl Rod", price = 1000000, luck = 2.15, train = 13 },
-		{ id = "Riptide", name = "Riptide Rod", price = 2000000, luck = 2.35, train = 19 },
-		{ id = "Storm", name = "Storm Rod", price = 5000000, luck = 2.6, train = 28 },
-		{ id = "Nautilus", name = "Nautilus Rod", price = 10000000, luck = 2.85, train = 40 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 25000000, luck = 3.15, train = 60 },
-		{ id = "Kraken", name = "Kraken Rod", price = 50000000, luck = 3.5, train = 90 },
-		{ id = "Maelstrom", name = "Maelstrom Rod", price = 100000000, luck = 3.9, train = 135 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 500000000, luck = 4.4, train = 200 },
-		{ id = "Trident", name = "Trident Rod", price = 1000000000, luck = 5, train = 300 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 1.1 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 500, luck = 1.2, train = 1.2 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 2500, luck = 1.3, train = 1.3 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 10000, luck = 1.45, train = 1.4 },
+		{ id = "Carbon", name = "Carbon Rod", price = 35000, luck = 1.6, train = 1.5 },
+		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.75, train = 1.6 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 1.95, train = 1.7 },
+		{ id = "Pearl", name = "Pearl Rod", price = 1000000, luck = 2.15, train = 1.8 },
+		{ id = "Riptide", name = "Riptide Rod", price = 2000000, luck = 2.35, train = 1.9 },
+		{ id = "Storm", name = "Storm Rod", price = 5000000, luck = 2.6, train = 2 },
+		{ id = "Nautilus", name = "Nautilus Rod", price = 10000000, luck = 2.85, train = 2.1 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 25000000, luck = 3.15, train = 2.2 },
+		{ id = "Kraken", name = "Kraken Rod", price = 50000000, luck = 3.5, train = 2.4 },
+		{ id = "Maelstrom", name = "Maelstrom Rod", price = 100000000, luck = 3.9, train = 2.6 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 500000000, luck = 4.4, train = 2.8 },
+		{ id = "Trident", name = "Trident Rod", price = 1000000000, luck = 5, train = 3 },
 	},
 
 	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second
@@ -73,27 +73,27 @@ return {
 			{ coins = 250 }, -- 5
 			{ coins = 1000 }, -- 10
 			{ coins = 5000 }, -- 15
-			{ title = "Collector" }, -- 20
+			{ title = "Collector", reach = 250 }, -- 20
 			{ coins = 25000 }, -- 25
-			{ decoration = "TreasureChest" }, -- 30
+			{ decoration = "TreasureChest", reach = 300 }, -- 30
 			{ coins = 100000 }, -- 35
-			{ cosmetic = "GoldenHook" }, -- 40
+			{ cosmetic = "GoldenHook", reach = 400 }, -- 40
 			{ coins = 500000 }, -- 45
 			{ coins = 2500000 }, -- 50
-			{}, -- 55
-			{}, -- 60
-			{}, -- 65
-			{}, -- 70
-			{}, -- 75
-			{}, -- 80
-			{}, -- 85
-			{}, -- 90
-			{}, -- 95
+			{ reach = 500 }, -- 55
+			{ reach = 500 }, -- 60
+			{ reach = 500 }, -- 65
+			{ reach = 750 }, -- 70
+			{ reach = 750 }, -- 75
+			{ reach = 750 }, -- 80
+			{ reach = 1000 }, -- 85
+			{ reach = 1000 }, -- 90
+			{ reach = 1000 }, -- 95
 			{ title = "OceanLegend" }, -- 100
 		},
 	},
 
-	boostMult = 2, -- every timed boost (luck, coins) doubles its stat
+	boostMult = 2, -- every timed boost (luck, coins, reach) doubles its stat
 
 	sellSeconds = 60, -- an animal sells for this many seconds of its income
 
@@ -144,9 +144,9 @@ return {
 	playtime = {
 		{ at = 120, boost = { luck = 300 } },
 		{ at = 300, boost = { coins = 300 } },
-		{ at = 600, boost = { luck = 600 } },
+		{ at = 600, boost = { reach = 600 } },
 		{ at = 1200, boost = { coins = 900 } },
-		{ at = 1800, boost = { luck = 1200 } },
+		{ at = 1800, boost = { luck = 1200, reach = 1200 } },
 		{ at = 3600, boost = { coins = 1800, luck = 1800 } },
 	},
 

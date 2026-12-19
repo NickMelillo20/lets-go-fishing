@@ -13,7 +13,7 @@ Single currency: coins. Constants: `src/shared/Config/Economy.luau`. Formulas: `
 | Rods | fixed list in `Economy.rods` (17); old saves keep their level index, so a save past Pearl lands on the rod now at that index | Twig 0, Bamboo 100, Driftwood 500, Fiberglass 2.5K, Seaglass 10K, Carbon 35K, Coral 100K, Tidecaller 250K, Pearl 1M, Riptide 2M, Storm 5M, Nautilus 10M, Abyssal 25M, Kraken 50M, Maelstrom 100M, Leviathan 500M, Trident 1B; luck 1 ... 5 (about x1.1 per rod); train 1 / 1.5 / 2 / 3 / 4 / 5.5 / 7 / 9 / 13 / 19 / 28 / 40 / 60 / 90 / 135 / 200 / 300 |
 | Reach | starts 20 m; `+ rod.train x 1` per second at the AFK pond (a new player gains 1 m/s) | `training.perSecond` |
 | Cast depth | `reach * (0.7 + 0.3 * meter)` | meter 0..1 from the timing bar |
-| Region | deepest `Config/Eggs` entry with `minDepth <= depth` | 0 / 1K / 11K / 60K / 550K / 3M / 15M / 50M m |
+| Region | deepest `Config/Eggs` entry with `minDepth <= depth` | 0 / 500 / 2,500 / 6,000 / 12,000 / 22,000 / 35,000 / 50,000 m |
 | Cast luck | `clamp((1 + zoneFrac) * rod.luck, 1, 15)`, then x plants (1-1.65), x timing grade (1-2) x luck boost (2) x luck charms (1.5, 2) x collection luck | zoneFrac = progress through the region, 0..1 |
 | Collection luck | `1 + claimed milestones + claimed achievements` (no per-discovery luck) | `Economy.milestones`, `Config/Quests` |
 | Shine | Shiny 1/100 (x3 income), Prismatic 1/1000 (x10 income), both x timing grade | `Config/Shines` |
@@ -37,6 +37,10 @@ Display via `NumberFormat.short` (floors, never rounds up). Values under 10 keep
 
 ## Simulation
 `lune run tools/simulate_economy.luau [seed]` plays a greedy always-active player against the real config and RNG, printing every buy in the first hour, rods / water / plants after that, checkpoints at 5, 15, 30, 45, 60 min and 2-200 h (coins held and lifetime earned), and the first-catch and completion time of each region. Writes `out/economy.csv`.
+
+### Results after the depth rework (seeds 1-3, 2026-12-18)
+
+First catch per region: Kelpwood 16 min, Sapphire Reef 1.1 h, Shipwreck 2.3 h, Twilight 4.0 h, Midnight Trench 6.5 h, Abyssal 9.2 h, Forgotten Deep 12.5 h. 1M earned at 38 min. The sim counts one-time Reach rewards; daily and weekly Reach and 2x Reach boosts make a real player a little faster. The older table below is from before this change (its Reach and region columns no longer apply).
 
 ### Results (seeds 1-3, 2026-12-16, v2.5 spread income, 17 rods, ramped slots)
 Player model: active nonstop; in each 2-minute cycle fishes first, then trains the last 40% while a region is out of reach; buys the cheapest affordable upgrade (rod, reel, slot, income, water, plants); earns region awards and milestone luck. Region choice (`settings.region`): every 4th cast goes to the shallowest region not yet complete. One catch takes 20 s plus sink time (meter, 8 s on-screen aim, reveal, carry home and place, walk back); before v2.5 the sim assumed 2 s, which ran about 3x too many catches. Not modelled: boosts, quest and milestone coins, offline income, shines.

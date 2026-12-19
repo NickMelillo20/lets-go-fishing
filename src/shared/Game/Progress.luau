@@ -63,11 +63,11 @@ end
 -- "2x Luck 1h + 2x Coins 15m" (sep joins the parts)
 function Progress.describeGrants(grants: { [string]: number }, sep: string?): string
 	local parts = {}
-	for _, id in { "luck", "coins" } do
+	for _, id in { "luck", "coins", "reach" } do
 		local s = grants[id]
 		if s then
-			local time = if s >= 3600 then `{s // 3600}h` else `{s // 60}m`
-			table.insert(parts, `2x {if id == "luck" then "Luck" else "Coins"} {time}`)
+			local time = if s >= 3600 then `{s // 3600}h` else `{s // 60} min`
+			table.insert(parts, `2x {id:sub(1, 1):upper()}{id:sub(2)} {time}`)
 		end
 	end
 	if grants.superCast then

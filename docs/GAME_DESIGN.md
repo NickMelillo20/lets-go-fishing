@@ -23,13 +23,13 @@ User asked to model the loop on the "range" collector genre (e.g. Snipe For Anim
 | Region | Reach | Secret chance |
 |---|---|---|
 | Coral Cove | 0 m | 0.01% |
-| Kelpwood Forest | 1K m | 0.01% |
-| Sapphire Reef | 11K m | 0.01% |
-| Sunken Shipwreck | 60K m | 0.01% |
-| Twilight Waters | 170K m | 0.01% |
-| Midnight Trench | 1.5M m | 0.01% |
-| Abyssal Kingdom | 8M m | 0.01% |
-| The Forgotten Deep | 50M m | 0.01% |
+| Kelpwood Forest | 500 m | 0.01% |
+| Sapphire Reef | 2,500 m | 0.01% |
+| Sunken Shipwreck | 6,000 m | 0.01% |
+| Twilight Waters | 12,000 m | 0.01% |
+| Midnight Trench | 22,000 m | 0.01% |
+| Abyssal Kingdom | 35,000 m | 0.01% |
+| The Forgotten Deep | 50,000 m | 0.01% |
 
 8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income = rarity base x region multiplier, always whole coins/s (`Economy.income`). Rarity base: Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Mythic 6, Secret 20, so a Prismatic (x10) Mythic earns 60/s in Coral Cove and a Shiny (x3) Common 3/s. Region multipliers 1 / 2 / 6 / 25 / 120 / 600 / 3000 / 15000. Even a region's Secret is out-earned 3-4 regions deeper, so old catches get replaced.
 New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.luau`. Animals are built from Roblox primitives by `Visual/AnimalBuilder` (a `look` per species).
@@ -51,7 +51,7 @@ New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.lua
 | 0:15 | First cast and dive |
 | 0:30 | Catch (Uncommon+), carry it home, place it, coins tick |
 | 0:25 | First buy (reel 25, then Bamboo Rod 100); a buy every 0.3-3 min for the first 45 min |
-| ~16 min | Kelpwood Forest (1K m) |
+| ~16 min | Kelpwood Forest (500 m) |
 | ~1 h | Pearl Rod (1M), the 9th rod; 13 slots; Sapphire Reef at ~1.2 h |
 | ~6.3 h | Twilight Waters |
 | ~120 h | The Forgotten Deep (sim, see ECONOMY.md) |

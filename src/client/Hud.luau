@@ -77,7 +77,7 @@ local gearIcon = Ui.icon("settings", 50)
 gearIcon.Position = UDim2.fromScale(0.5, 0.5)
 gearIcon.Parent = gear
 
--- reach chip: "1.2Km reach"; while training at the pond it reads "+X m/s" in green and pulses
+-- reach chip: "1,200m reach"; while training at the pond it reads "+X m/s" in green and pulses
 local reachChip = Ui.make("Frame", {
 	Position = UDim2.fromOffset(24, 84 + 6),
 	Size = UDim2.fromOffset(216, 42),
@@ -254,13 +254,13 @@ RunService.RenderStepped:Connect(function()
 	giftStroke.Thickness = if giftReady then 4 else 3
 end)
 
--- under the pill: active boost timers
+-- under the Lucky Waters chip (same parent, so it scales and moves with it): active boost timers
 local boostList = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, -16, 0, 192),
-	Size = UDim2.fromOffset(240, 90),
+	Position = UDim2.new(1, 0, 0, 84 + 6 + 42 + 6 + 40 + 8),
+	Size = UDim2.fromOffset(240, 134),
 	BackgroundTransparency = 1,
-	Parent = screen,
+	Parent = topRight,
 }, { Ui.make("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Right }) })
 local function boostChip(color: Color3): TextLabel
 	local chip = Ui.make("Frame", {
@@ -273,8 +273,9 @@ local function boostChip(color: Color3): TextLabel
 end
 local luckChip = boostChip(Ui.colors.good)
 local coinChip = boostChip(Ui.colors.orange)
-Ui.fit(boostList)
+local reachBoostChip = boostChip(Ui.colors.blue)
 local luckFrame, coinFrame = luckChip.Parent :: Frame, coinChip.Parent :: Frame
+local reachBoostFrame = reachBoostChip.Parent :: Frame
 
 -- Touch: the thumbstick owns the bottom-left, so the menu hugs the top-left and the goal text narrows
 -- to fit between the menu and the pill. Mouse/gamepad: menu mid-left.
@@ -285,7 +286,6 @@ Ui.onInput(function(input)
 	giftColumn.AnchorPoint, giftColumn.Position = menu.AnchorPoint, menu.Position
 	objectiveLabel.Position = if touch then UDim2.new(0.45, 0, 0, 10) else UDim2.new(0.5, 0, 0, 10)
 	objectiveLabel.Size = if touch then UDim2.new(0.36, 0, 0, 40) else UDim2.new(0.46, 0, 0, 46)
-	boostList.Position = UDim2.new(1, -10, 0, 6 + 184 * Ui.scaleFactor())
 end)
 
 local function clock(seconds: number): string
@@ -405,7 +405,7 @@ local function onData(d: any)
 	lastReach = d.reach
 	local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond * State.pondMult()
 	reachRate = if perSecond < 10 then string.format("%.2g", perSecond) else NumberFormat.short(perSecond)
-	reachLabel.Text = `{NumberFormat.short(d.reach)}m reach`
+	reachLabel.Text = `{NumberFormat.meters(d.reach)} reach`
 	local goal = Objective(d)
 	if goal ~= objectiveLabel.Text then
 		objectiveLabel.Text = goal
@@ -431,6 +431,9 @@ task.spawn(function()
 			coinChip.Text = `💰 2x Coins {clock(coins)}`
 			luckFrame.Visible = luck > 0
 			coinFrame.Visible = coins > 0
+			local reach = Progress.boostLeft(d, "reach", now)
+			reachBoostChip.Text = `🎯 2x Reach {clock(reach)}`
+			reachBoostFrame.Visible = reach > 0
 			rewardBadge.Visible = Progress.anyReward(d)
 			questBadge.Visible = Progress.anyClaimable(d, now)
 				or (
@@ -445,8 +448,8 @@ task.spawn(function()
 			giftCaption.TextColor3 = if ready then Ui.colors.accent else Ui.colors.text
 			local training = os.clock() < trainingUntil
 			reachLabel.Text = if training
-				then `{NumberFormat.short(d.reach)}m  +{reachRate}m/s`
-				else `{NumberFormat.short(d.reach)}m reach`
+				then `{NumberFormat.meters(d.reach)}  +{reachRate}m/s`
+				else `{NumberFormat.meters(d.reach)} reach`
 			reachLabel.TextColor3 = if training then Ui.colors.money else Ui.colors.text
 		end
 		local serverNow = workspace:GetServerTimeNow()

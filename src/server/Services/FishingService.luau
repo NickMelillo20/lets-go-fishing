@@ -16,6 +16,7 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local PondBoost = require(ReplicatedStorage.Shared.Util.PondBoost)
 local Analytics = require(script.Parent.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
@@ -252,6 +253,7 @@ end
 
 -- One loop for every player in the circle.
 local function trainTick()
+	local now = os.time()
 	for _, player in Players:GetPlayers() do
 		local data = DataService.get(player)
 		if data == nil then
@@ -269,12 +271,16 @@ local function trainTick()
 			continue
 		end
 		local before = data.reach
-		data.reach += AnimalStats.rod(data).train * Economy.training.perSecond * mult
+		data.reach += AnimalStats.rod(data).train * Economy.training.perSecond * mult * Progress.boostMult(
+			data,
+			"reach",
+			now
+		)
 		data.stats.trainSeconds += 1
 		DataService.markDirty(player)
 		for _, egg in AnimalStats.eggs do
 			if before < egg.minDepth and data.reach >= egg.minDepth then
-				notify(player, "good", `Reach {egg.minDepth}m: {egg.name}s unlocked! Go fish deep!`)
+				notify(player, "good", `Reach {NumberFormat.meters(egg.minDepth)}: {egg.name}s unlocked! Go fish deep!`)
 			end
 		end
 	end

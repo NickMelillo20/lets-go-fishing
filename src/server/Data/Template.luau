@@ -30,7 +30,7 @@ return {
 	hooks = {}, -- [hookId] = true: lure skins
 	equipped = {}, -- { title = id?, hook = id? }
 
-	boosts = { luck = 0, coins = 0 }, -- os.time() each boost runs until
+	boosts = { luck = 0, coins = 0, reach = 0 }, -- os.time() each boost runs until
 	quests = { day = 0, base = {}, claimed = {} }, -- day = UTC day number; base = stats at day start
 	weekly = { week = 0, base = {}, claimed = {} }, -- week = UTC week number
 	daily = { day = 0, streak = 0 }, -- last claimed login-reward day and streak length

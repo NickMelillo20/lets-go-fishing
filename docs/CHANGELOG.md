@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Depth rework (save v11): region depths 0 / 500 / 2,500 / 6,000 / 12,000 / 22,000 / 35,000 / 50,000 m; rod pond speed 1 to 3 m/s (was 1 to 300). Old saves keep their region. Depths always show in whole metres.
+- Flat Reach and 2x Reach boosts in daily and weekly quests, login streak, playtime gifts, milestones and cast-down goals. Cast-down goals now match the real region depths.
 - AFK pond pop-up: a "2x REACH!" button appears every 8-18 s for 4 s; claiming it doubles Reach gain for 5 s (`Economy.training.boost`).
 - Enclosed world: hills, fence and invisible walls around a T-shaped map; dock path with the three stalls and AFK pond beside it; lake 96 x 100, dock 20 studs farther out.
 - Economy v2.6, reward gold nerf (2026-12-17):

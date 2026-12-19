@@ -50,7 +50,7 @@ local function clock(s: number): string
 end
 
 local function span(s: number): string
-	return if s >= 3600 then `{s // 3600}h` else `{s // 60}m`
+	return if s >= 3600 then `{s // 3600}h` else `{s // 60} min`
 end
 
 local function claimedAt(d: any, i: number): boolean
@@ -98,19 +98,19 @@ local function card(list: Instance, i: number, tier: any, d: any): GuiObject?
 	})
 	-- reward: one icon + line per boost kind (luck green, coins gold); the 1 hour gift has both
 	local kinds = {}
-	for _, id in { "luck", "coins" } do
+	for _, id in { "luck", "coins", "reach" } do
 		if tier.boost[id] then
 			table.insert(kinds, id)
 		end
 	end
 	for k, id in kinds do
-		local icon = Ui.icon(if id == "luck" then "luck" else "coin", if #kinds > 1 then 40 else 54)
+		local icon = Ui.icon(if id == "coins" then "coin" else id, if #kinds > 1 then 40 else 54)
 		icon.Position = UDim2.new((2 * k - 1) / (2 * #kinds), 0, 0, 68)
 		icon.Parent = frame
-		Ui.label(`{Economy.boostMult}x {if id == "luck" then "Luck" else "Coins"} {span(tier.boost[id])}`, {
+		Ui.label(`{Economy.boostMult}x {id:sub(1, 1):upper()}{id:sub(2)} {span(tier.boost[id])}`, {
 			Position = UDim2.fromOffset(4, 100 + (k - 1) * 22),
 			Size = UDim2.new(1, -8, 0, 20),
-			TextColor3 = if id == "luck" then Ui.colors.money else GOLD,
+			TextColor3 = if id == "luck" then Ui.colors.money elseif id == "reach" then Ui.colors.blue else GOLD,
 			Parent = frame,
 		})
 	end

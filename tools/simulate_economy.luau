@@ -26,6 +26,7 @@ local Rarities = require("../src/shared/Config/Rarities")
 local Mutations = require("../src/shared/Config/Mutations")
 local Sizes = require("../src/shared/Config/Sizes")
 local Aquarium = require("../src/shared/Config/Aquarium")
+local Quests = require("../src/shared/Config/Quests")
 local Formulas = require("../src/shared/Util/Formulas")
 local Genetics = require("../src/shared/Util/Genetics")
 local NumberFormat = require("../src/shared/Util/NumberFormat")
@@ -257,6 +258,7 @@ end
 local rows =
 	{ "seconds,coins,income_per_s,reach,best_egg,rod,reel,pens,income_lvl,water,plants,hatches,species,best_rarity" }
 local checkpoint = 1
+local paid = {}
 local firstSeen = {} -- egg id -> seconds when first caught
 
 for t = 0, CHECKPOINTS[#CHECKPOINTS] do
@@ -267,6 +269,19 @@ for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 	s.earned += inc
 	if before < 1e6 and s.earned >= 1e6 then
 		print(string.format("%5.1fm  earned 1M total", t / 60))
+	end
+	-- one-time flat Reach: cast-down goals and collection milestones (daily / weekly Reach and 2x boosts not modelled)
+	for _, q in Quests.achievements do
+		if q.stat == "bestDepth" and q.reach and not paid[q.id] and Eggs[s.bestEgg].minDepth >= q.goal then
+			paid[q.id] = true
+			s.reach += q.reach
+		end
+	end
+	for k = 1, count(s.species) // Economy.milestones.every do
+		if not paid[k] then
+			paid[k] = true
+			s.reach += (Economy.milestones.rewards[k] or {}).reach or 0
+		end
 	end
 	local nextZone = Eggs[eggIndexAt(s.reach) + 1]
 	local training = nextZone ~= nil and (t % 120) >= 120 * (1 - TRAIN_SHARE)

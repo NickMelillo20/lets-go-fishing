@@ -41,4 +41,10 @@ function NumberFormat.short(n: number): string
 	return sign .. s .. SUFFIXES[tier + 1]
 end
 
+-- Depths and Reach always read in whole metres, never shortened: 12345.6 -> "12,345m"
+function NumberFormat.meters(n: number): string
+	local digits = string.format("%d", math.floor(n))
+	return (digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) .. "m"
+end
+
 return NumberFormat

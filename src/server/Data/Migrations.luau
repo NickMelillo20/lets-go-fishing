@@ -2,7 +2,7 @@
 -- steps[v] upgrades a save from schema v to v+1, in place on a copy. Append only; never edit old steps.
 -- Pure (no Roblox APIs) so tests/migrations.spec.luau can run it under Lune.
 
-local CURRENT = 10
+local CURRENT = 11
 
 -- Schema 7 snapshot: Normal non-Secret species per region (Config/Eggs at the time), to count completed regions.
 local REGIONS_V7: { { string } } = {
@@ -233,6 +233,26 @@ local steps: { [number]: (data: any) -> () } = {
 	end,
 	[9] = function(data)
 		data.superCasts = data.superCasts or 0
+	end,
+
+	-- 10 -> 11: shallower ocean (region 8 from 50,000,000 m to 50,000 m). Reach and deepest cast keep their region
+	-- and how far into it they were. 2x Reach boost added.
+	[10] = function(data)
+		local old = { 0, 1000, 11000, 60000, 550000, 3000000, 15000000, 50000000, 100000000 }
+		local new = { 0, 500, 2500, 6000, 12000, 22000, 35000, 50000, 100000 }
+		local function convert(m: number): number
+			for i = #old - 1, 1, -1 do
+				if m >= old[i] then
+					return new[i] + math.min(1, (m - old[i]) / (old[i + 1] - old[i])) * (new[i + 1] - new[i])
+				end
+			end
+			return m
+		end
+		data.reach = math.max(20, convert(data.reach or 0)) -- 20 = the starting Reach
+		data.stats = data.stats or {}
+		data.stats.bestDepth = convert(data.stats.bestDepth or 0)
+		data.boosts = data.boosts or {}
+		data.boosts.reach = data.boosts.reach or 0
 	end,
 }
 

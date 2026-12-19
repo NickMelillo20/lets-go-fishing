@@ -27,4 +27,12 @@ return function(test)
 			assert(got == c[2], `{c[1]} -> {got}, want {c[2]}`)
 		end
 	end)
+
+	test("meters: whole metres with commas, never K or M", function()
+		for n, want in
+			{ [0] = "0m", [999.9] = "999m", [1000] = "1,000m", [50000] = "50,000m", [1234567] = "1,234,567m" }
+		do
+			assert(NumberFormat.meters(n) == want, `{n} -> {NumberFormat.meters(n)}`)
+		end
+	end)
 end

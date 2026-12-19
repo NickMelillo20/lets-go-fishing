@@ -51,6 +51,16 @@ local function give(player: Player, data: any, reward: any, title: string)
 		data.stats.coinsEarned += coins
 		table.insert(parts, `{NumberFormat.short(coins)} coins`)
 	end
+	if reward.reach then
+		local before = data.reach
+		data.reach += reward.reach
+		table.insert(parts, `+{NumberFormat.meters(reward.reach)} Reach`)
+		for _, egg in AnimalStats.eggs do
+			if before < egg.minDepth and data.reach >= egg.minDepth then
+				table.insert(parts, `{egg.name} unlocked`)
+			end
+		end
+	end
 	if reward.boost then
 		Progress.grant(data, reward.boost, os.time())
 		table.insert(parts, Progress.describeGrants(reward.boost))

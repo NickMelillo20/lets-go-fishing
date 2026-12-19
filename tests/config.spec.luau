@@ -250,18 +250,33 @@ return function(test)
 				assert((r.minCoins or 0) % 5 == 0 and r.coins == nil, `{kind} {id}: nice floor, no flat coins`)
 			end
 		end
-		-- daily / weekly: boosts only, dailies weaker than weeklies
+		-- daily / weekly: 2x boosts or flat Reach, never gold; dailies weaker than weeklies
 		for kind, maxBoost in { daily = 900, weekly = 3600 } do
+			local maxReach = if kind == "daily" then 150 else 1000
 			for _, q in Quests[kind] do
 				assert(q.coinSeconds == nil and q.minCoins == nil and q.coins == nil, `{kind} {q.id}: no gold`)
-				assert(q.boost and next(q.boost), `{kind} {q.id}: pays a boost`)
-				for id, n in q.boost do
+				assert((q.boost and next(q.boost)) or q.reach, `{kind} {q.id}: pays a boost or Reach`)
+				assert((q.reach or 0) <= maxReach, `{kind} {q.id}: Reach > {maxReach}`)
+				for id, n in q.boost or {} do
 					assert(id == "superCast" or n <= maxBoost, `{kind} {q.id}: {id} boost > {maxBoost}`)
 				end
 			end
 		end
 		assert((Quests.streak[1].coinSeconds or 0) <= 60, "login day 1 is about 1 minute of income")
 		assert(Economy.offline.ratio * Economy.offline.capSeconds <= 2 * 3600, "offline pays at most 2 h of income")
+	end)
+
+	test("ocean: region 8 at 50,000 m, and the cast-down goals match the region depths", function()
+		assert(Eggs[8].minDepth == 50000, "region 8 depth")
+		local goals = {}
+		for _, q in Quests.achievements do
+			if q.stat == "bestDepth" then
+				table.insert(goals, q.goal)
+			end
+		end
+		for i = 2, #Eggs do
+			assert(goals[i - 1] == Eggs[i].minDepth, `{Eggs[i].id}: goal {goals[i - 1]}`)
+		end
 	end)
 
 	test("prices: cheap first hour, rods in order, nice numbers", function()

@@ -47,10 +47,10 @@ local STAT_ICON = {
 }
 
 local function duration(secs: number): string
-	return if secs >= 3600 then `{secs // 3600}h` else `{secs // 60}m`
+	return if secs >= 3600 then `{secs // 3600}h` else `{secs // 60} min`
 end
 
--- Prize as (icon name, short amount): coins, permanent luck, or a 2x boost with its length.
+-- Prize as (icon name, short amount): coins, permanent luck, flat Reach, or a 2x boost with its length.
 local function prize(data: any, r: any): (string, string)
 	local coins = Progress.rewardCoins(data, r)
 	if coins > 0 then
@@ -59,7 +59,13 @@ local function prize(data: any, r: any): (string, string)
 	if r.luck then
 		return "luck", `+{r.luck * 100}%`
 	end
+	if r.reach then
+		return "reach", `+{NumberFormat.meters(r.reach)}`
+	end
 	local b = r.boost or {}
+	if b.reach then
+		return "reach", `2x {duration(b.reach)}`
+	end
 	if b.superCast and not b.luck and not b.coins then
 		return "gift", `🌟 x{b.superCast}`
 	end
@@ -194,7 +200,10 @@ end
 
 -- play-time quests count seconds: show them as minutes
 local function amount(q: any, n: number): string
-	return if q.stat == "playSeconds" then `{n // 60}m` else NumberFormat.short(n)
+	return if q.stat == "playSeconds"
+		then `{n // 60} min`
+		elseif q.stat == "bestDepth" then NumberFormat.meters(n)
+		else NumberFormat.short(n)
 end
 
 local function questCard(data: any, list: Instance, q: any, period: any, order: number)

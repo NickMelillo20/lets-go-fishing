@@ -39,6 +39,9 @@ local function rewardText(data: any, r: any): string
 	if r.luck then
 		table.insert(parts, `🍀 +{r.luck * 100}% luck`)
 	end
+	if r.reach then
+		table.insert(parts, `🎯 +{NumberFormat.meters(r.reach)} Reach`)
+	end
 	if r.boost then
 		table.insert(parts, Progress.describeGrants(r.boost))
 	end
@@ -303,7 +306,7 @@ local function render(force: boolean?)
 			`✨ Shiny / Prismatic caught: {s.shinyFinds}`,
 			`🌌 Secrets caught: {s.secretFinds}`,
 			`💰 Best income: {NumberFormat.short(s.bestIncome)}/s`,
-			`🎯 Deepest cast: {NumberFormat.short(s.bestDepth)} m`,
+			`🎯 Deepest cast: {NumberFormat.meters(s.bestDepth)}`,
 			`💰 Coins earned: {NumberFormat.short(s.coinsEarned)}`,
 		}
 	do

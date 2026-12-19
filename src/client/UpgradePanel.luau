@@ -22,7 +22,7 @@ local rodsButton: TextLabel? = nil
 
 -- current reach (grows every second at the pond, so this updates in place); rods are sold at the Rod Shop stand
 local function rodsText(data: any): string
-	return `🎯 {NumberFormat.short(AnimalStats.maxDepth(data))}m reach  •  rods: see the 🎣 Rod Shop stand`
+	return `🎯 {NumberFormat.meters(AnimalStats.maxDepth(data))} reach  •  rods: see the 🎣 Rod Shop stand`
 end
 
 local function render(force: boolean?)

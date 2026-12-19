@@ -31,7 +31,7 @@ return function(d: any): (string, string?)
 	end
 	for _, egg in AnimalStats.eggs do
 		if reach < egg.minDepth then
-			return `AFK at the FISHING POND: Reach {NumberFormat.short(reach)}/{NumberFormat.short(egg.minDepth)}m for {egg.name}`,
+			return `AFK at the FISHING POND: Reach {NumberFormat.meters(reach)} / {NumberFormat.meters(egg.minDepth)} for {egg.name}`,
 				"TrainingPond"
 		end
 	end

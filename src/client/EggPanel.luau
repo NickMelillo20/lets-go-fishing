@@ -110,10 +110,10 @@ local function render(force: boolean?)
 			if s
 				then `best luck x{string.format("%.2f", s.bestLuck)}`
 				elseif egg.minDepth == 0 then "any cast"
-				elseif
-					egg.minDepth > AnimalStats.maxDepth(data)
-				then `🔒 needs {NumberFormat.short(egg.minDepth)} m reach`
-				else `cast below {NumberFormat.short(egg.minDepth)} m`,
+				elseif egg.minDepth > AnimalStats.maxDepth(data) then `🔒 needs {NumberFormat.meters(
+					egg.minDepth
+				)} reach`
+				else `cast below {NumberFormat.meters(egg.minDepth)}`,
 			{
 				Position = UDim2.fromOffset(54, 32),
 				Size = UDim2.new(1, -184, 0, 20),
