@@ -7,6 +7,7 @@
 ## Now
 - [ ] User playtest of the new pacing: rods, slots, plants and water at the times in docs/ECONOMY.md (simulated so far)
 - [ ] Claim the 50 m reward by hand in Rewards (only the logic was checked)
+- [ ] Buy a Pond Training level in a live game (only the logic was checked)
 - [ ] Check the phone layout on a device
 - [ ] Check the Index with unlocked fish, and claim a region reward
 - [ ] Test saves: publish the place, enable Studio API access, rejoin and check data persists
