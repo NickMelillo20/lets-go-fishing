@@ -184,13 +184,18 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 			local shine = AnimalStats.shine[res.animal.shine]
 			if rarity.announce ~= "none" or shine.indexAs == "Prismatic" then
 				-- shortcut: "global" announces only to this server; cross-server needs MessagingService (post-MVP)
-				Net.fireAll("Notify", {
+				local news = {
 					kind = "announce",
 					color = shine.color or rarity.color,
 					text = if res.animal.rarity == "Secret"
 						then `🌌 SECRET! {player.DisplayName} caught the {AnimalStats.fullName(res.animal)}!`
 						else `{player.DisplayName} caught a {res.animal.rarity} {AnimalStats.fullName(res.animal)}!`,
-				})
+				}
+				for _, other in Players:GetPlayers() do
+					if other ~= player then -- the catcher already has the result card
+						Net.fire(other, "Notify", news)
+					end
+				end
 			end
 			-- banner + Visit button for everyone else (client)
 			if rarity.order >= 4 then

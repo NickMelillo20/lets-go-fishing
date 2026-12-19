@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "rabbit-view",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["tools/rabbit-view/server.py"],
+      "port": 8787
+    }
+  ]
+}
