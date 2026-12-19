@@ -14,7 +14,7 @@
 - [ ] Check the Index with unlocked fish, and claim a region reward
 - [ ] Test saves: publish the place, enable Studio API access, rejoin and check data persists
 - [ ] Create the developer products and game passes on the Creator Dashboard; set `productId` / `gamePassId` in `Config/Shop.luau` (placeholders now)
-- [ ] Back up the repo: no git remote is set, so all commits are on one computer
+- [x] Back up the repo: private GitHub repo `lets-go-fishing` (2026-12-19)
 
 ## Next
 - [ ] First dive at 0 m of Reach: the depth counter stays at 0 m
