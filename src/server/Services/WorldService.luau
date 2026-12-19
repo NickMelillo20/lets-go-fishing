@@ -18,11 +18,14 @@ local PLOT_SIZE = Vector3.new(30, 0.6, 44)
 local PAD_COLUMNS, PAD_ROWS, PAD_GAP = 4, 5, 7
 
 -- Lake: a hole in the ground filled with terrain water. X and Z ranges in studs.
-local LAKE_X = 70 -- half width
-local LAKE_NEAR, LAKE_FAR = -50, -150 -- z of shore and far side
+local LAKE_X = 48 -- half width, also the half width of the dock lawn
+local LAKE_NEAR, LAKE_FAR = -70, -170 -- z of shore and far side
 local LAKE_DEPTH = 24
 local DOCK_LENGTH = 34
-local GROUND = 300 -- half size of the ground
+-- The world is a T: the dock lawn and lake (|x| < LAKE_X), then the wider aquarium row south of LAWN_END.
+local ROW_X = 102 -- half width of the aquarium row
+local LAWN_END, ROW_END = -4, 70 -- z where the row opens up, and the line behind the tanks
+local HILL_OUT = 24 -- hill centers sit this far outside the border
 
 export type Plot = {
 	index: number,
@@ -50,7 +53,7 @@ export type Plot = {
 local plots: { Plot } = {}
 local byPlayer: { [Player]: Plot } = {}
 local dockPart: BasePart? = nil
-local TRAIN_CENTER = Vector3.new(-26, 0, -20) -- mirror of the shop across the north path
+local TRAIN_CENTER = Vector3.new(-26, 0, -26) -- left of the dock path, across from the Rod Shop
 
 local WOOD = Color3.fromHex("#C47A3A") -- warm toy-box wood
 local INK = Color3.fromHex("#14161F")
@@ -95,7 +98,24 @@ local function billboard(adornee: BasePart, text: string, offsetY: number, size:
 	return label
 end
 
--- Ground with a rectangular hole for the lake: 4 slabs around it.
+-- Closed outline of the playable area, pushed `out` studs outward. The last leg is the far shore.
+local function outline(out: number): { Vector3 }
+	local lawn, row, far = LAKE_X + out, ROW_X + out, LAKE_FAR - out
+	local shoulder, back = LAWN_END - out, ROW_END + out
+	return {
+		Vector3.new(lawn, 0, far),
+		Vector3.new(lawn, 0, shoulder),
+		Vector3.new(row, 0, shoulder),
+		Vector3.new(row, 0, back),
+		Vector3.new(-row, 0, back),
+		Vector3.new(-row, 0, shoulder),
+		Vector3.new(-lawn, 0, shoulder),
+		Vector3.new(-lawn, 0, far),
+		Vector3.new(lawn, 0, far),
+	}
+end
+
+-- Ground only under the playable area and its ring of hills, with a rectangular hole for the lake.
 local function buildGround()
 	-- smooth terrain grass (top at y = 0); the lake basin is carved out of it below
 	local terrain = Workspace.Terrain
@@ -105,7 +125,27 @@ local function buildGround()
 		(terrain :: any).Decoration = true -- animated grass blades (not settable everywhere)
 	end)
 	-- voxels are 4 studs with partial occupancy: this block puts the smooth surface at y = 0
-	terrain:FillBlock(CFrame.new(0, -6, 0), Vector3.new(GROUND * 2, 8, GROUND * 2), Enum.Material.Grass)
+	local margin = HILL_OUT + 20 -- past the outer foot of the hills
+	for _, area in
+		{
+			{ LAKE_X + margin, LAKE_FAR - margin, LAWN_END },
+			{ ROW_X + margin, LAWN_END - margin, ROW_END + margin },
+		}
+	do
+		local halfX, z0, z1 = area[1], area[2], area[3]
+		terrain:FillBlock(CFrame.new(0, -6, (z0 + z1) / 2), Vector3.new(halfX * 2, 8, z1 - z0), Enum.Material.Grass)
+	end
+	-- rolling hills hide everything past the border (terrain, so no parts)
+	local ring, n = outline(HILL_OUT), 0
+	for i = 1, #ring - 1 do
+		local a, b = ring[i], ring[i + 1]
+		local steps = math.ceil((b - a).Magnitude / 20)
+		for k = 0, steps - 1 do
+			n += 1
+			local height = 10 + (n * 7) % 5
+			terrain:FillBall(a:Lerp(b, k / steps) + Vector3.new(0, height - 20, 0), 20, Enum.Material.Grass)
+		end
+	end
 	local lakeCenterZ = (LAKE_NEAR + LAKE_FAR) / 2
 	local lakeSize = Vector3.new(LAKE_X * 2, LAKE_DEPTH, LAKE_NEAR - LAKE_FAR)
 	-- sand walls under the ground slabs, so looking into the water doesn't show the void
@@ -122,6 +162,56 @@ local function buildGround()
 		Vector3.new(lakeSize.X, 4, lakeSize.Z),
 		Enum.Material.Sand
 	)
+end
+
+-- Invisible walls all the way round (lake included) and a toy fence along the land side.
+local function buildBorder(map: Folder)
+	local folder = Instance.new("Folder")
+	folder.Name = "Border"
+	folder.Parent = map
+	local function fence(name: string, cf: CFrame, size: Vector3, color: string)
+		part({
+			Name = name,
+			Size = size,
+			CFrame = cf,
+			Color = Color3.fromHex(color),
+			CanCollide = false, -- the wall around it does the blocking
+			CanQuery = false,
+			CastShadow = false,
+			Parent = folder,
+		})
+	end
+	local ring = outline(1)
+	for i = 1, #ring - 1 do
+		local a, b = ring[i], ring[i + 1]
+		part({
+			Name = "Wall",
+			Size = Vector3.new(2, 100, (b - a).Magnitude + 2),
+			CFrame = CFrame.lookAt((a + b) / 2, b) + Vector3.new(0, 20, 0),
+			Transparency = 1,
+			CastShadow = false,
+			Parent = folder,
+		})
+		if i < #ring - 1 then -- no fence on the far shore; the lawn's sides stop at the water
+			a = Vector3.new(a.X, 0, math.max(a.Z, LAKE_NEAR))
+			b = Vector3.new(b.X, 0, math.max(b.Z, LAKE_NEAR))
+			local cf, length = CFrame.lookAt((a + b) / 2, b), (b - a).Magnitude
+			for _, y in { 1.5, 3 } do
+				fence("Rail", cf + Vector3.new(0, y, 0), Vector3.new(0.5, 0.8, length), "#FFFFFF")
+			end
+			local steps = math.ceil(length / 12)
+			for k = 0, steps do
+				if k > 0 or i == 1 then -- corners belong to the leg that ends there
+					fence(
+						"FencePost",
+						CFrame.new(a:Lerp(b, k / steps) + Vector3.yAxis * 2),
+						Vector3.new(1.4, 4.4, 1.4),
+						"#FF6B5E"
+					)
+				end
+			end
+		end
+	end
 end
 
 local function buildDock(map: Folder)
@@ -188,7 +278,7 @@ local function buildDock(map: Folder)
 		Size = Vector3.new(1, 1, 1),
 		Transparency = 1,
 		CanCollide = false,
-		Position = Vector3.new(-14, 9, LAKE_NEAR + 4),
+		Position = Vector3.new(0, 15, LAKE_NEAR + 4),
 		Color = WOOD,
 		Material = Enum.Material.Wood,
 		Parent = map,
@@ -232,7 +322,17 @@ end
 local function buildStall(map: Folder, name: string, pos: Vector3, stripe: string, label: string, objectText: string)
 	local model = Instance.new("Model")
 	model.Name = name
-	local origin = CFrame.new(pos) * CFrame.Angles(0, math.rad(90), 0) -- faces the path (-X)
+	local side = math.sign(pos.X)
+	local origin = CFrame.new(pos) * CFrame.Angles(0, math.rad(90 * side), 0) -- faces the dock path (x = 0)
+	local reach = math.abs(pos.X) - 7.5 -- path edge (x = 5) to the counter
+	part({
+		Name = "Apron",
+		Size = Vector3.new(reach, 0.2, 8),
+		Position = Vector3.new(side * (5 + reach / 2), 0.1, pos.Z),
+		Color = PATH,
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
 	local function at(x: number, y: number, z: number): CFrame
 		return origin * CFrame.new(x, y, z)
 	end
@@ -409,32 +509,40 @@ local function buildMap()
 	map.Parent = Workspace
 
 	buildGround()
+	buildBorder(map)
 	buildDock(map)
-	buildStall(map, "Shop", Vector3.new(26, 0, -20), "#3ED34A", "🛒 SHOP", "Boosts & Lucky Charms")
-	buildStall(map, "RodShop", Vector3.new(25, 0, -9), "#FF9F1C", "🎣 ROD SHOP", "Fishing Rods")
-	buildStall(map, "Upgrades", Vector3.new(24, 0, 2), "#2F9BFF", "⭐ UPGRADES", "Reel & Income")
+	-- staggered so no two signs overlap from the spawn view
+	buildStall(map, "RodShop", Vector3.new(16, 0, -22), "#FF9F1C", "🎣 ROD SHOP", "Fishing Rods")
+	buildStall(map, "Upgrades", Vector3.new(14, 0, -50), "#2F9BFF", "⭐ UPGRADES", "Reel & Income")
+	buildStall(map, "Shop", Vector3.new(-14, 0, -52), "#3ED34A", "🛒 SHOP", "Boosts & Lucky Charms")
 	buildTrainingPond(map)
 	-- yellow = the main goal (fish), white = everything else
 	local yellow, white = Color3.fromHex("#FFD23F"), Color3.new(1, 1, 1)
 	buildGuide(map, "Dock", Vector3.new(0, 0.2, -6), Vector3.new(0, 0.2, LAKE_NEAR + 2), yellow)
-	buildGuide(map, "Train", Vector3.new(-5, 0.2, -20), Vector3.new(-26 + Economy.training.radius, 0.2, -20), white)
-	buildGuide(map, "Shop", Vector3.new(5, 0.2, -20), Vector3.new(22, 0.2, -20), white)
-	buildGuide(map, "RodShop", Vector3.new(6, 0.2, -9), Vector3.new(21, 0.2, -9), white)
-	buildGuide(map, "Upgrades", Vector3.new(7, 0.2, 2), Vector3.new(20, 0.2, 2), white)
+	local pondEdge = TRAIN_CENTER + Vector3.new(Economy.training.radius, 0.2, 0)
+	buildGuide(map, "Train", Vector3.new(-5, 0.2, TRAIN_CENTER.Z), pondEdge, white)
 	buildGuide(map, "Zoo", Vector3.new(0, 0.2, 6), Vector3.new(0, 0.2, PLOT_Z - PLOT_SIZE.Z / 2 - 8), white)
 
 	part({
 		Name = "PathNorth",
-		Size = Vector3.new(10, 0.2, 48),
-		Position = Vector3.new(0, 0.1, -26),
+		Size = Vector3.new(10, 0.2, -LAKE_NEAR - 2),
+		Position = Vector3.new(0, 0.1, (LAKE_NEAR - 2) / 2),
 		Color = PATH,
 		Material = Enum.Material.SmoothPlastic,
 		Parent = map,
 	})
 	part({
-		Name = "PathSouth",
-		Size = Vector3.new(10, 0.2, 14),
-		Position = Vector3.new(0, 0.1, 11),
+		Name = "PathPond",
+		Size = Vector3.new(-5 - pondEdge.X, 0.2, 6),
+		Position = Vector3.new((pondEdge.X - 5) / 2, 0.1, TRAIN_CENTER.Z),
+		Color = PATH,
+		Material = Enum.Material.SmoothPlastic,
+		Parent = map,
+	})
+	part({
+		Name = "PathSouth", -- ends where PlotRoad starts
+		Size = Vector3.new(10, 0.2, 8),
+		Position = Vector3.new(0, 0.1, 9),
 		Color = PATH,
 		Material = Enum.Material.SmoothPlastic,
 		Parent = map,

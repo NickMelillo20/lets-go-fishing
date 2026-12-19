@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Enclosed world: hills, fence and invisible walls around a T-shaped map; dock path with the three stalls and AFK pond beside it; lake 96 x 100, dock 20 studs farther out.
 - Economy v2.6, reward gold nerf (2026-12-17):
   - Worst before: weekly 2x-coin boosts of 2 h (wcatch400, wearn) = 120 min of income; weeklies wcatch / wlegend / wplay and achievement mythic1 = 60 min; one-upgrade weeklies paid 30-45 min; dailies 5-15 min each (4 a day); legend1 / catch100 / slots10 / train1h = 30 min; login day 7 = 30 min of 2x coins.
   - Now (minutes of current income): daily 2-3, weekly 10-20, achievements 2-10, login day 1 = 1 .. day 7 = 10 (2x coins 10 min + 2x luck 30 min). Flat floors cut to 50-500 (were up to 5,000).
