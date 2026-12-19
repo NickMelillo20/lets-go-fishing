@@ -67,7 +67,7 @@ local rarityById, mutationById, sizeById, speciesById = byId(Rarities), byId(Mut
 local s = {
 	coins = Economy.startingCoins,
 	pens = {} :: { number }, -- incomes, sorted descending
-	levels = { rod = 0, reel = 0, pens = 0, income = 0, water = 0, plants = 0 },
+	levels = { rod = 0, reel = 0, pens = 0, income = 0, train = 0, water = 0, plants = 0 },
 	reach = Economy.training.startReach,
 	pity = {},
 	hatches = 0,
@@ -296,7 +296,7 @@ for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 	local nextZone = Eggs[eggIndexAt(s.reach) + 1]
 	local training = nextZone ~= nil and (t % 120) >= 120 * (1 - TRAIN_SHARE)
 	if training then
-		s.reach += Economy.training.perSecond * Economy.rods[s.levels.rod + 1].train
+		s.reach += Economy.training.perSecond * Economy.rods[s.levels.rod + 1].train * (1 + Economy.upgrades.train.perLevel * s.levels.train)
 	elseif t >= s.nextCast then
 		s.nextCast = t + castAndHatch()
 	end

@@ -6,6 +6,7 @@
 
 - [x] Egg ranks up before it hatches, new Index, Reach and coins bottom left (2026-12-18)
 - [x] Progression rework, save v12 (2026-12-19): 0 m start, 50 m first milestone, 17 whole-number rods, 14 slot cap, depths to 400,000 m, weaker playtime gifts. Tests 63/63.
+- [x] Clean numbers, Pond Training upgrade, daily rewards week, luck stat, zone progress bar, Index flash and quest "!" fixes (2026-12-19, save v13)
 
 ## Now
 - [ ] User playtest of the new pacing: rods, slots, plants and water at the times in docs/ECONOMY.md (simulated so far)
@@ -18,7 +19,6 @@
 
 ## Next
 - [ ] First dive at 0 m of Reach: the depth counter stays at 0 m
-- [ ] Daily and weekly flat Reach rewards (at most 150 / 1,000 m) are small next to the new depths
 - [ ] Waits grow after about 2 h 30 (only income levels and the collection are left)
 - [ ] Shop menu color does not match the stall; neon tank rims are very bright; CAST buttons flash during the teleport home
 - [ ] Inventory actions: lock, favorite

@@ -4,6 +4,7 @@
 -- 5-tile menu (Shop, Quests, Index, Rewards, Inventory). Coins fly to the counter on every gain and from it
 -- on every spend.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -47,11 +48,12 @@ local gearIcon = Ui.icon("settings", 50)
 gearIcon.Position = UDim2.fromScale(0.5, 0.5)
 gearIcon.Parent = gear
 
--- bottom left: Reach over coins, no boxes, just a big icon and outlined numbers
+-- bottom left: luck, Reach, coins, no boxes, just a big icon and outlined numbers
+local ROW = 50 -- row height; taller on touch, where the small text sits under the number
 local stats = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 1),
 	Position = UDim2.new(0, 14, 1, -10),
-	Size = UDim2.fromOffset(440, 136),
+	Size = UDim2.fromOffset(440, 3 * ROW),
 	BackgroundTransparency = 1,
 	Parent = screen,
 })
@@ -59,22 +61,22 @@ Ui.fit(stats)
 -- one row: icon, big number, small rate right after it
 local function statRow(
 	icon: string,
-	y: number,
+	place: number,
 	color: Color3,
 	rateColor: Color3
 ): (Frame, GuiObject, TextLabel, TextLabel)
 	local row = Ui.make("Frame", {
-		Position = UDim2.fromOffset(0, y),
-		Size = UDim2.new(1, 0, 0, 64),
+		Position = UDim2.fromScale(0, (place - 1) / 3),
+		Size = UDim2.fromScale(1, 1 / 3),
 		BackgroundTransparency = 1,
 		Parent = stats,
 	})
-	local art = Ui.icon(icon, 60)
-	art.Position = UDim2.fromOffset(32, 32)
+	local art = Ui.icon(icon, 46)
+	art.Position = UDim2.new(0, 26, 0.5, 0)
 	art.Parent = row
 	local texts = Ui.make("Frame", {
-		Position = UDim2.fromOffset(74, 0),
-		Size = UDim2.new(1, -74, 1, 0),
+		Position = UDim2.fromOffset(60, 0),
+		Size = UDim2.new(1, -60, 1, 0),
 		BackgroundTransparency = 1,
 		Parent = row,
 	}, {
@@ -95,21 +97,22 @@ local function statRow(
 			LayoutOrder = order,
 			Parent = texts,
 		});
-		(l:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = if size > 40 then 4 else 3
+		(l:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = if size > 30 then 4 else 3
 		return l
 	end
-	return row, art, text(50, color, 1), text(30, rateColor, 2)
+	return row, art, text(40, color, 1), text(26, rateColor, 2)
 end
-local reachRow, _, reachLabel, reachRateLabel = statRow("reach", 0, Color3.fromHex("#5CC8FF"), Ui.colors.accent)
-local pill, coinIcon, coinsLabel, rateLabel = statRow("coin", 70, Ui.colors.money, Ui.colors.accent)
+local _, _, luckStat, luckStatNote = statRow("luck", 1, Color3.fromHex("#7CF08A"), Ui.colors.text)
+local reachRow, _, reachLabel, reachRateLabel = statRow("reach", 2, Color3.fromHex("#5CC8FF"), Ui.colors.accent)
+local pill, coinIcon, coinsLabel, rateLabel = statRow("coin", 3, Ui.colors.money, Ui.colors.accent)
 local pillScale = Ui.make("UIScale", { Parent = pill })
 local reachScale = Ui.make("UIScale", { Parent = reachRow })
 -- small "+" on the coin. Hidden on touch, where the thumbstick owns this corner (the Shop tile does the same).
 local plus = Ui.button("+", Ui.colors.good, Ui.toggle("ShopPanel", ShopPanel.open), {
 	Name = "ShopPlus",
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromOffset(56, 54),
-	Size = UDim2.fromOffset(34, 34),
+	Position = UDim2.new(0, 46, 1, -8),
+	Size = UDim2.fromOffset(28, 28),
 	ZIndex = 3,
 	Parent = pill,
 })
@@ -142,6 +145,37 @@ local objectiveLabel = Ui.label("", {
 })
 local objectiveStroke = objectiveLabel:FindFirstChildOfClass("UIStroke") :: UIStroke
 objectiveStroke.Thickness = 3
+
+-- under it while training at the pond: Reach so far out of what the next zone needs
+local zoneBar = Ui.make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0),
+	BackgroundColor3 = Ui.colors.ink,
+	ClipsDescendants = true,
+	Visible = false,
+	Parent = screen,
+}, { Ui.corner(12), Ui.stroke(Ui.colors.ink, 3) })
+local zoneFill = Ui.make("Frame", {
+	BackgroundColor3 = Ui.colors.blue,
+	Size = UDim2.fromScale(0, 1),
+	Parent = zoneBar,
+}, { Ui.corner(12), Ui.shine() })
+local zoneText = Ui.label("", {
+	Position = UDim2.fromScale(0.03, 0.12),
+	Size = UDim2.fromScale(0.94, 0.76),
+	ZIndex = 2,
+	Parent = zoneBar,
+})
+local function showZone(reach: number)
+	for _, egg in AnimalStats.eggs do
+		if reach < egg.minDepth then
+			zoneFill.Size = UDim2.fromScale(math.max(0.04, reach / egg.minDepth), 1)
+			zoneText.Text = `{NumberFormat.meters(reach)} / {NumberFormat.meters(egg.minDepth)}  •  {egg.name}`
+			return
+		end
+	end
+	zoneFill.Size = UDim2.fromScale(1, 1)
+	zoneText.Text = "Every zone unlocked!"
+end
 local objectiveScale = Ui.make("UIScale", { Parent = objectiveLabel })
 
 -- left: one column of 5 square tiles
@@ -235,7 +269,7 @@ local function badge(tile: GuiObject): Frame
 	return dot
 end
 local rewardBadge = badge(rewardTile) -- milestones, achievements
-local questBadge = badge(questTile) -- daily/weekly quests, streak, playtime, pinned first catch
+local questBadge = badge(questTile) -- daily/weekly quests, daily reward, pinned first catch
 local FIRST = AnimalStats.achievement.first1
 
 -- Playtime gift: a second column beside the Shop tile (same anchor and scale as the menu, so it follows it
@@ -306,16 +340,19 @@ Ui.onInput(function(input)
 	plus.Visible = not touch
 	-- phone: beside the menu tiles, rate under the number, so the row ends before the centered CAST button
 	stats.Position = if touch then UDim2.new(0, 10 + 96 * Ui.scaleFactor(), 1, -10) else UDim2.new(0, 14, 1, -10)
-	for number, small in { [reachLabel] = reachRateLabel, [coinsLabel] = rateLabel } do
+	stats.Size = UDim2.fromOffset(440, 3 * (if touch then 64 else ROW))
+	for number, small in { [luckStat] = luckStatNote, [reachLabel] = reachRateLabel, [coinsLabel] = rateLabel } do
 		local row = (number.Parent :: Instance):FindFirstChildOfClass("UIListLayout") :: UIListLayout
 		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
 		row.Padding = UDim.new(0, if touch then 0 else 10)
-		number.TextSize, small.TextSize = if touch then 36 else 50, if touch then 22 else 30
-		number.Size = UDim2.fromOffset(0, if touch then 38 else 58)
-		small.Size = UDim2.fromOffset(0, if touch then 26 else 38)
+		number.TextSize, small.TextSize = if touch then 36 else 40, if touch then 22 else 26
+		number.Size = UDim2.fromOffset(0, if touch then 38 else 48)
+		small.Size = UDim2.fromOffset(0, if touch then 26 else 34)
 	end
 	objectiveLabel.Position = if touch then UDim2.new(0.45, 0, 0, 10) else UDim2.new(0.5, 0, 0, 10)
 	objectiveLabel.Size = if touch then UDim2.new(0.36, 0, 0, 40) else UDim2.new(0.46, 0, 0, 46)
+	zoneBar.Position = objectiveLabel.Position + UDim2.fromOffset(0, 54)
+	zoneBar.Size = UDim2.new(if touch then 0.36 else 0.32, 0, 0, if touch then 26 else 36)
 end)
 
 local function clock(seconds: number): string
@@ -433,8 +470,9 @@ local function onData(d: any)
 		end
 	end
 	lastReach = d.reach
-	local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond * State.pondMult()
-	reachRate = if perSecond < 10 then string.format("%.2g", perSecond) else NumberFormat.short(perSecond)
+	local perSecond = AnimalStats.trainRate(d) * State.pondMult()
+	reachRate = NumberFormat.short(perSecond)
+	showZone(d.reach)
 	reachLabel.Text = NumberFormat.meters(d.reach)
 	local goal = Objective(d)
 	if goal ~= objectiveLabel.Text then
@@ -478,6 +516,12 @@ task.spawn(function()
 			giftCaption.Text = if ready then "CLAIM!" elseif nextIn then clock(math.max(0, math.ceil(nextIn))) else ""
 			giftCaption.TextColor3 = if ready then Ui.colors.accent else Ui.colors.text
 			local training = os.clock() < trainingUntil
+			zoneBar.Visible = training
+			local event = if luckyActive then Economy.events.lucky.luck else 1
+			local passLuck = Players.LocalPlayer:GetAttribute("PassLuck") or 1
+			local total = AnimalStats.rod(d).luck * Progress.luckBonus(d, now, passLuck, event)
+			luckStat.Text = `x{(string.format("%.2f", total):gsub("%.?0+$", ""))}`
+			luckStatNote.Text = "luck"
 			reachRateLabel.Text = if training then `+{reachRate}m/s` else "reach"
 			reachRateLabel.TextColor3 = if training then Ui.colors.accent else Ui.colors.text
 		end

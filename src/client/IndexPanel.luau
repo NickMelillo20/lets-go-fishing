@@ -31,6 +31,8 @@ local variant = "None"
 local selected = "" -- species id shown on the right
 local lastSig = ""
 local scrollY = 0
+local rightColumn: Frame? = nil
+local outlines: { [string]: { stroke: UIStroke, color: Color3 } } = {} -- species id -> its card outline
 local drawing = 0 -- a newer render stops an older one that is still building
 
 local byRegion: { [string]: { any } } = {}
@@ -91,14 +93,29 @@ local function animalView(parent: Instance, s: any, has: boolean, props: { [stri
 end
 
 local render: (force: boolean?) -> ()
+local details: (parent: Instance, data: any) -> ()
+
+-- Redrawing the whole Index rebuilds 64 models (a visible flash), so a click only swaps what changed.
+local function pick(id: string)
+	if id == selected then
+		return
+	end
+	selected = id
+	for other, o in outlines do
+		o.stroke.Color = if other == id then Color3.new(1, 1, 1) else o.color
+	end
+	if rightColumn and State.data then
+		rightColumn:ClearAllChildren()
+		details(rightColumn, State.data)
+	end
+end
 
 local function card(parent: Instance, data: any, s: any, order: number)
 	local color = Color3.fromHex(AnimalStats.rarity[s.rarity].color)
 	local has = found(data, s.id)
 	local on = s.id == selected
 	local b = Ui.button("", Color3.new(1, 1, 1), function()
-		selected = s.id
-		render(true)
+		pick(s.id)
 	end, { LayoutOrder = order, Parent = parent })
 	for _, c in b:GetChildren() do -- the plain button shine and padding make way for the rarity face
 		if c:IsA("UIGradient") or c:IsA("UIPadding") then
@@ -108,8 +125,10 @@ local function card(parent: Instance, data: any, s: any, order: number)
 	face(color).Parent = b
 	for _, c in b:GetChildren() do
 		if c:IsA("UIStroke") and c.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
-			c.Color = if on then Color3.new(1, 1, 1) else color:Lerp(Ui.colors.ink, 0.55)
+			local rest = color:Lerp(Ui.colors.ink, 0.55)
+			c.Color = if on then Color3.new(1, 1, 1) else rest
 			c.Thickness = 4
+			outlines[s.id] = { stroke = c, color = rest }
 		end
 	end
 	animalView(b, s, has, { Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(1, 0.72), ZIndex = 2 })
@@ -240,7 +259,7 @@ local function regionBlock(list: Instance, data: any, egg: any, y: number)
 end
 
 -- Right column: the selected animal, then its region's reward.
-local function details(parent: Instance, data: any)
+function details(parent: Instance, data: any)
 	local small = Ui.small()
 	local split = if small then 0.47 else 0.56
 	local s = AnimalStats.species[selected]
@@ -358,6 +377,7 @@ function render(force: boolean?)
 	drawing += 1
 	local mine = drawing
 	content:ClearAllChildren()
+	table.clear(outlines)
 
 	local small = Ui.small()
 	local total, have = AnimalStats.indexTotal(), AnimalStats.discoveries(data)
@@ -405,6 +425,7 @@ function render(force: boolean?)
 		BackgroundTransparency = 1,
 		Parent = content,
 	})
+	rightColumn = right
 	details(right, data)
 
 	-- bottom: everything unlocked, all variants
@@ -471,7 +492,8 @@ local IndexPanel = {}
 
 function IndexPanel.open()
 	local frame, content = Ui.panel(screen, "📖 Fish Index", function()
-		openContent = nil
+		openContent, rightColumn = nil, nil
+		table.clear(outlines)
 		drawing += 1
 	end, Ui.colors.blue)
 	-- bigger than other panels: it holds two columns

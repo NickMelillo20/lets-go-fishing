@@ -320,6 +320,12 @@ function AnimalStats.eggAt(depth: number): (any, number)
 	return Eggs[best], best
 end
 
+-- Reach per second at the pond before timed boosts: rod x (1 + the Pond Training upgrade).
+function AnimalStats.trainRate(data: any): number
+	local rate = AnimalStats.rod(data).train * Economy.training.perSecond
+	return math.floor(rate * (1 + Economy.upgrades.train.perLevel * (data.upgrades.train or 0)) + 0.5)
+end
+
 -- How far into its region a depth is, 0..1 (last region: 0 at its start, 1 at double its start).
 function AnimalStats.zoneFrac(depth: number): number
 	local egg, i = AnimalStats.eggAt(depth)

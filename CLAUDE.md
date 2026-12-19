@@ -10,12 +10,12 @@ Roblox aquarium simulator. It was called "Splice Zoo" until 2026-12-19; the proj
 5. You teleport home carrying the animal and place it in your tank yourself.
 6. Animals in the tank earn coins.
 
-**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, at most 14, prices in `Economy.upgrades.pens`). Robux charms give permanent luck.
+**Spending:** coins buy rods, reel, pond training and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, at most 14, prices in `Economy.upgrades.pens`). Robux charms give permanent luck.
 
 **Progression and collection:**
 - Index: every animal in 3 variants (Normal, Shiny, Prismatic). New entries give no luck by themselves.
 - Milestones: every 5 unique discoveries, forever (`Economy.milestones`). Each gives +1% luck, claimed by hand in Rewards; some add coins, titles or decorations.
-- Economy (v2.9): region 5 at about 55 min, last region about 2.1 h, last rod about 2.5 h (simulated); players start at 0 m, first milestone 50 m; reach 1 m/s at start (700 m/s with the last rod, whole numbers only); region depths 0 to 400,000 m; quests, streak, gifts and milestones also pay flat Reach or 2x Reach; income = rarity (Common 1 .. Mythic 50, Secret 100) x region (1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000), whole numbers, min 1/s; variant x1 / x3 / x10; 17 rods, 4 new ones in the first 10 min; 14 tank slots at most; the next upgrade is never much more than 10 min away before the last region; about 1M coins earned by 1 h. Prices and rewards end in 0 or 5.
+- Economy (v3.0): every shown number is built from 5s and 10s (`Formulas.niceRound`: 15K, 20K, 250K); only % increases may break that. Region 5 at about 10 min, last region about 52 min, last rod about 2.4 h (simulated); players start at 0 m, first milestone 50 m; pond Reach 1 m/s at start, then multiples of 5, 250 m/s with the last rod, +20% per Pond Training level; region depths 0 / 250 / 500 / 1,000 / 2,500 / 10,000 / 25,000 / 50,000 m (the user's list, do not change); income = rarity (Common 5 .. Mythic 100, Secret 200) x region (1 / 2 / 5 / 15 / 50 / 150 / 500 / 2000); variant x1 / x3 / x10; 17 rods, 4 new ones in the first 10 min; 14 tank slots at most; the next upgrade is never much more than 10 min away before the last region.
 - 8 ocean regions (Coral Cove to The Forgotten Deep), 8 animals each (64).
 - Animals are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
 

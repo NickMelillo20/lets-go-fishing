@@ -17,25 +17,25 @@ User asked to model the loop on the "range" collector genre (e.g. Snipe For Anim
 5. **Carry and place**: you teleport to your aquarium holding the animal and place it at a floor spot (ring: green = valid). Full tank: swap out your weakest animal, store the catch, or buy a slot. Nothing is deleted.
 6. Placed animals earn coins per second, also offline (25%, 8 h cap). Extra animals can be sold (60 s of income).
 7. Spend coins on **rods** (luck + training speed), reel, income, **tank slots** (Expand stand, start 3), **water colors** (more coins) and **plants** (more luck), and potions. Robux: see MONETIZATION.md.
-8. **Collect**: the Index, milestones, achievements, quests (4 daily and 4 weekly picked from larger pools, 7-day login streak that resets on a missed day). Completing a region (every Normal non-Secret animal) gives +2% coins forever, +3% more once its Secret is found.
+8. **Collect**: the Index, milestones, achievements, quests (4 daily and 4 weekly picked from larger pools, a 7-day daily reward week that resets on a missed day). Completing a region (every Normal non-Secret animal) gives +2% coins forever, +3% more once its Secret is found.
 
 ## Regions
 | Region | Reach | Secret chance |
 |---|---|---|
 | Coral Cove | 0 m | 0.01% |
-| Kelpwood Forest | 1,000 m | 0.01% |
-| Sapphire Reef | 4,500 m | 0.01% |
-| Sunken Shipwreck | 13,000 m | 0.01% |
-| Twilight Waters | 35,000 m | 0.01% |
-| Midnight Trench | 90,000 m | 0.01% |
-| Abyssal Kingdom | 200,000 m | 0.01% |
-| The Forgotten Deep | 400,000 m | 0.01% |
+| Kelpwood Forest | 250 m | 0.01% |
+| Sapphire Reef | 500 m | 0.01% |
+| Sunken Shipwreck | 1,000 m | 0.01% |
+| Twilight Waters | 2,500 m | 0.01% |
+| Midnight Trench | 10,000 m | 0.01% |
+| Abyssal Kingdom | 25,000 m | 0.01% |
+| The Forgotten Deep | 50,000 m | 0.01% |
 
 8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income = rarity base x region multiplier, always whole coins/s (`Economy.income`). Rarity base: Common 1 (the second Common 3), Uncommon 7, Rare 12, Epic 20, Legendary 30, Mythic 50, Secret 100, so a Prismatic (x10) Mythic earns 500/s in Coral Cove and a Shiny (x3) Common 3/s. Region multipliers 1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000. Even a region's Secret is out-earned 3-4 regions deeper, so old catches get replaced.
 New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.luau`. Animals are built from Roblox primitives by `Visual/AnimalBuilder` (a `look` per species).
 
 ## Collection
-- Income per region climbs by rarity: Coral Cove Common 1 and 3, Uncommon 7, Rare 12, Epic 20, Legendary 30, Mythic 50, Secret 100 coins/s; deeper regions multiply it (x3, x10, x35 ... x5000).
+- Income per region climbs by rarity: Coral Cove Common 5 and 10, Uncommon 15, Rare 25, Epic 40, Legendary 60, Mythic 100, Secret 200 coins/s; deeper regions multiply it (x2, x5, x15 ... x2000).
 - Every animal has 3 variants: Normal, Shiny (1 in 100, x3 income), Prismatic (1 in 1000, x10 income; a Coral Cove Prismatic Mythic earns 500/s). Chances are multiplied by the cast grade.
 - Index = every species x variant (192 entries). New entries give no luck by themselves; every 5 of them is a milestone.
 - Milestones: one every 5 unique discoveries, forever. Each gives +1% permanent luck, claimed by hand in the Rewards panel; some also give coins, a title, a decoration or a hook skin.
@@ -53,17 +53,16 @@ Target: the first half of the game (region 5) takes about 1 hour, and the main l
 | 0:15 | First cast and dive |
 | 0:30 | Catch (Uncommon+), carry it home, place it, coins tick |
 | 0:25 | First buy (reel 25, then Bamboo Rod 100); a buy every few minutes or less for the first hour |
-| ~2 min | 50 m of Reach, the first milestone (players start at 0 m) |
-| ~5-8 min | First plants and first water color; 4th tank slot |
-| ~10 min | Kelpwood Forest (1,000 m); 4 new rods bought |
-| ~20 min | Sapphire Reef (4,500 m); 5 tank slots |
-| ~35 min | Sunken Shipwreck (13,000 m); 1M coins earned in total |
-| ~55 min | Twilight Waters (35,000 m); 8 tank slots |
-| ~1.3 h | Midnight Trench (90,000 m) |
-| ~1.7 h | Abyssal Kingdom (200,000 m); last water color |
-| ~2.1 h | The Forgotten Deep (400,000 m) |
-| ~2.4 h | 14th and last tank slot |
-| ~2.5 h | Trident Rod (2B), the last rod |
+| ~1 min | 50 m of Reach, the first milestone (players start at 0 m, 1 m/s) |
+| ~2-5 min | Kelpwood Forest (250 m), Sapphire Reef (500 m), Sunken Shipwreck (1,000 m) |
+| ~5-9 min | First plants and first water color; 4th tank slot |
+| ~10 min | Twilight Waters (2,500 m); 4 new rods bought |
+| ~22 min | Midnight Trench (10,000 m); 5 tank slots |
+| ~37 min | Abyssal Kingdom (25,000 m) |
+| ~52 min | The Forgotten Deep (50,000 m) |
+| ~1.7 h | Last water color |
+| ~2.4 h | Trident Rod (6.5B), the last rod |
+| ~2.6 h | 14th and last tank slot |
 | After that | Finish the Index and raise income |
 
 ## Out of scope

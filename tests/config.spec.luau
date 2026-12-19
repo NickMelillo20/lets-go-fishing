@@ -8,6 +8,7 @@ local Quests = require("../src/shared/Config/Quests")
 local Cosmetics = require("../src/shared/Config/Cosmetics")
 local Economy = require("../src/shared/Config/Economy")
 local Aquarium = require("../src/shared/Config/Aquarium")
+local Formulas = require("../src/shared/Util/Formulas")
 local Genetics = require("../src/shared/Util/Genetics")
 
 local function near(a: number, b: number): boolean
@@ -133,14 +134,14 @@ return function(test)
 
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
-			Clownfish = { 40, 1 },
-			BlueTang = { 28, 3 },
-			Pufferfish = { 17, 7 },
-			Seahorse = { 9, 12 },
-			Lionfish = { 4, 20 },
-			ReefShark = { 1.7, 30 },
-			GoldenMantaRay = { 0.29, 50 }, -- a Prismatic (x10) one earns 500/s
-			CelestialLeviathan = { 0.01, 100 },
+			Clownfish = { 40, 5 },
+			BlueTang = { 28, 10 },
+			Pufferfish = { 17, 15 },
+			Seahorse = { 9, 25 },
+			Lionfish = { 4, 40 },
+			ReefShark = { 1.7, 60 },
+			GoldenMantaRay = { 0.29, 100 },
+			CelestialLeviathan = { 0.01, 200 },
 		}
 		local byId = {}
 		for _, s in Species do
@@ -188,7 +189,10 @@ return function(test)
 			assert(want == math.floor(want), `{s.id} income not whole`)
 		end
 		local cove = Economy.income.rarity
-		assert(cove.Legendary >= 20 and cove.Mythic * 10 == 500, "region 1: Legendary 20+, Prismatic Mythic 500/s")
+		for r, rate in cove do
+			assert(rate % 5 == 0, `{r} income is a multiple of 5`)
+		end
+		assert(cove.Legendary >= 20 and cove.Mythic * 10 == 1000, "region 1: Legendary 20+, Prismatic Mythic 1,000/s")
 		for _, sh in Shines do
 			-- halves allowed (Good x1.5): AnimalStats.income floors the final number
 			assert(sh.incomeMult * 2 == math.floor(sh.incomeMult * 2), `{sh.id} incomeMult not a half step`)
@@ -234,7 +238,7 @@ return function(test)
 		-- water / plants / slots: one rising price per tier, the first an early buy (5-8 minutes)
 		for _, id in { "water", "plants", "pens" } do
 			local u = Economy.upgrades[id]
-			assert(#u.prices == u.maxLevel and u.prices[1] <= 5000, `{id}: prices`)
+			assert(#u.prices == u.maxLevel and u.prices[1] <= 25000, `{id}: prices`)
 			for i, price in u.prices do
 				assert(price % 5 == 0 and (i == 1 or price > u.prices[i - 1]), `{id}: price {i}`)
 			end
@@ -245,7 +249,7 @@ return function(test)
 		-- kind -> max coinSeconds, max 2x-coin-boost seconds, max minCoins floor
 		local caps = {
 			achievements = { 600, 0, 500 },
-			streak = { 600, 600, 250 },
+			streak = { 600, 600, 1000 },
 		}
 		for kind, cap in caps do
 			for i, r in Quests[kind] do
@@ -258,7 +262,7 @@ return function(test)
 		end
 		-- daily / weekly: 2x boosts or flat Reach, never gold; dailies weaker than weeklies
 		for kind, maxBoost in { daily = 900, weekly = 3600 } do
-			local maxReach = if kind == "daily" then 150 else 1000
+			local maxReach = if kind == "daily" then 100 else 1000
 			for _, q in Quests[kind] do
 				assert(q.coinSeconds == nil and q.minCoins == nil and q.coins == nil, `{kind} {q.id}: no gold`)
 				assert((q.boost and next(q.boost)) or q.reach, `{kind} {q.id}: pays a boost or Reach`)
@@ -268,12 +272,14 @@ return function(test)
 				end
 			end
 		end
-		assert((Quests.streak[1].coinSeconds or 0) <= 60, "login day 1 is about 1 minute of income")
+		assert(#Quests.streak == 7, "daily rewards: one week")
 		assert(Economy.offline.ratio * Economy.offline.capSeconds <= 2 * 3600, "offline pays at most 2 h of income")
 	end)
 
-	test("ocean: region 8 at 400,000 m, and the cast-down goals match the region depths", function()
-		assert(Eggs[8].minDepth == 400000, "region 8 depth")
+	test("ocean: region depths are the user's list, and the cast-down goals match the region depths", function()
+		for i, depth in { 0, 250, 500, 1000, 2500, 10000, 25000, 50000 } do -- user call 2026-12-19
+			assert(Eggs[i].minDepth == depth, `{Eggs[i].id} depth`)
+		end
 		local goals = {}
 		for _, q in Quests.achievements do
 			if q.stat == "bestDepth" then
@@ -292,20 +298,36 @@ return function(test)
 			assert(rod.price % 5 == 0, `{rod.id} price ends in 0 or 5`)
 			cheap += if rod.price < 300000 then 1 else 0
 		end
-		assert(cheap >= 8, "8 rods under 300K")
+		assert(cheap >= 5, "5 rods under 300K")
 		assert(Economy.upgrades.rod.maxLevel == #Economy.rods - 1, "rod maxLevel")
 		assert(Economy.startingPens + Economy.upgrades.pens.maxLevel == 14, "at most 14 slots")
-		assert(#Economy.rods == 17 and Economy.rods[17].price == 2e9, "17 rods, the last costs 2B")
+		assert(#Economy.rods == 17 and Economy.rods[17].price == 6.5e9, "17 rods, the last costs 6.5B")
 		for i = 2, #Economy.rods do
 			local ratio = Economy.rods[i].price / math.max(Economy.rods[i - 1].price, 1)
 			assert(i == 2 or (ratio >= 1.3 and ratio <= 10), `{Economy.rods[i].id} price step {ratio}`)
 			assert(Economy.rods[i].luck > Economy.rods[i - 1].luck, `{Economy.rods[i].id} luck rises`)
 			assert(
-				Economy.rods[i].train % 1 == 0 and Economy.rods[i].train >= Economy.rods[i - 1].train * 1.3,
-				`{Economy.rods[i].id}: whole number, real jump`
+				Economy.rods[i].train % 5 == 0 and Economy.rods[i].train > Economy.rods[i - 1].train,
+				`{Economy.rods[i].id}: a multiple of 5, rising`
 			)
 		end
-		assert(Economy.training.perSecond * Economy.rods[1].train >= 1, "new player trains 1 m/s")
+		assert(Economy.training.perSecond * Economy.rods[1].train == 1, "new player trains 1 m/s")
+		-- shown amounts are clean: second digit 0 or 5 (15K, 20K, 250K)
+		local shown = {}
+		for _, rod in Economy.rods do
+			table.insert(shown, rod.price)
+		end
+		for _, id in { "pens", "water", "plants", "train" } do
+			for _, price in Economy.upgrades[id].prices do
+				table.insert(shown, price)
+			end
+		end
+		for _, egg in Eggs do
+			table.insert(shown, egg.minDepth)
+		end
+		for _, n in shown do
+			assert(n == 0 or Formulas.niceRound(n) == n, `{n} is not a clean number`)
+		end
 		assert(Economy.milestones.every == 5 and Economy.milestones.luckEach == 0.01, "milestones")
 	end)
 

@@ -11,6 +11,7 @@ local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyUpg
 
 local ROWS = {
 	{ id = "reel", name = "Fast Reel", desc = "Hook sinks 10% faster" },
+	{ id = "train", name = "Pond Training", desc = "+20% Reach per second at the pond" },
 	{ id = "income", name = "Aquarium Ads", desc = "+10% income from every fish in your tank" },
 }
 

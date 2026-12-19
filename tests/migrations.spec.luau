@@ -40,7 +40,7 @@ return function(test)
 			out.upgrades.pens == 2 and out.upgrades.income == 4 and out.upgrades.rod == 0 and out.upgrades.net == nil
 		)
 		assert(out.stats.hatches == 7 and out.stats.coinsEarned == 99 and out.stats.casts == 0)
-		assert(out.reach == 20 and out.schemaVersion == Migrations.CURRENT)
+		assert(out.reach == 5 and out.schemaVersion == Migrations.CURRENT)
 	end)
 
 	test("2 -> 3: line level becomes reach, Rod Luck becomes a rod", function()
@@ -48,14 +48,12 @@ return function(test)
 			schemaVersion = 2,
 			upgrades = { line = 10, rodLuck = 9, reel = 1, pens = 3, income = 4 },
 		})
-		assert(out and math.abs(out.reach - 20 * 1.25 ^ 10) < 1e-6) -- halved by step 10, doubled by step 11
+		assert(out and math.abs(out.reach - 5 * 1.25 ^ 10) < 1e-6) -- halved by step 10, doubled by step 11, /4 by step 12
 		assert(out.upgrades.rod == 2 and out.upgrades.reel == 1 and out.upgrades.line == nil)
 	end)
 
 	test("10 -> 12: Reach and deepest cast keep their region when the depths change", function()
-		for old, new in
-			{ [20] = 20, [1000] = 1000, [6000] = 2750, [15000000] = 200000, [50000000] = 400000, [9e9] = 800000 }
-		do
+		for old, new in { [20] = 5, [1000] = 250, [6000] = 375, [15000000] = 25000, [50000000] = 50000, [9e9] = 100000 } do
 			local out = Migrations.run({
 				schemaVersion = 10,
 				reach = old,
@@ -177,8 +175,8 @@ return function(test)
 		for _, level in { 0, 7, 16 } do
 			local out =
 				Migrations.run({ schemaVersion = 11, reach = 28000, upgrades = { rod = level, pens = 20, reel = 3 } })
-			assert(out and out.reach == 200000 and out.upgrades.rod == level, `rod {level}`)
-			assert(out.upgrades.pens == 11 and out.upgrades.reel == 3)
+			assert(out and out.reach == 25000 and out.upgrades.rod == level, `rod {level}`)
+			assert(out.upgrades.pens == 11 and out.upgrades.reel == 3 and out.upgrades.train == 0)
 		end
 	end)
 

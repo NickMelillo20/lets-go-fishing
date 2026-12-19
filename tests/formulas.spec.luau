@@ -15,7 +15,7 @@ return function(test)
 		local m = { every = 5, luckEach = 0.01, rewards = { [2] = { coins = 1234, title = "T" } } }
 		local r1, r2 = Formulas.milestoneReward(1, m), Formulas.milestoneReward(2, m)
 		assert(r1.luck == 0.01 and r1.coins == nil)
-		assert(r2.luck == 0.01 and r2.coins == 1200 and r2.title == "T")
+		assert(r2.luck == 0.01 and r2.coins == 1000 and r2.title == "T")
 		assert(m.rewards[2].coins == 1234 and m.rewards[2].luck == nil, "config table untouched")
 		local total = 0
 		for k = 1, 30 do
@@ -25,12 +25,12 @@ return function(test)
 	end)
 
 	test("niceRound: last digit 0 or 5", function()
-		local cases = { [3.4] = 3, [7.6] = 8, [12] = 10, [13] = 15, [47] = 45, [98] = 100, [123] = 120 }
+		local cases = { [0] = 0, [3.4] = 5, [12] = 10, [13] = 15, [47] = 45, [98] = 100, [123] = 100 }
 		for n, want in cases do
 			assert(Formulas.niceRound(n) == want, `{n} -> {Formulas.niceRound(n)}`)
 		end
-		assert(Formulas.niceRound(1234) == 1200 and Formulas.niceRound(98765) == 99000)
-		assert(Formulas.niceRound(1_550_000) == 1_600_000)
+		assert(Formulas.niceRound(1234) == 1000 and Formulas.niceRound(13000) == 15000)
+		assert(Formulas.niceRound(1_550_000) == 1_500_000)
 		for n = 10, 100000, 7 do
 			local r = Formulas.niceRound(n)
 			assert(r % 5 == 0, `{n} -> {r}`)
@@ -39,8 +39,8 @@ return function(test)
 
 	test("expCost", function()
 		assert(Formulas.expCost(25, 2.2, 0) == 25)
-		assert(Formulas.expCost(25, 2.2, 2) == 120) -- 25 * 4.84 = 121, nice-rounded
-		assert(Formulas.expCost(300, 1.9, 3) == 2100) -- 2057.7
+		assert(Formulas.expCost(25, 2.2, 2) == 100) -- 25 * 4.84 = 121, nice-rounded
+		assert(Formulas.expCost(300, 1.9, 3) == 2000) -- 2057.7
 	end)
 
 	test("animal income averages bases", function()

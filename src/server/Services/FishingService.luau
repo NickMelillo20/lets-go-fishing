@@ -7,7 +7,7 @@
 --   (HatchService.candidate) -> the player steers the sinking hook into one -> FishPick(index) ->
 --   that exact animal is saved (HatchService.commit) -> FishResult. No pick in time = nothing caught.
 --   Cooldown covers the client's cast animation, dive and rarity climb.
--- Training: standing at the training pond adds rod.train x perSecond to Reach every second.
+-- Training: standing at the training pond adds AnimalStats.trainRate to Reach every second.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -125,11 +125,7 @@ local function onCast(player: Player, elapsed: number)
 	local passLuck = player:GetAttribute("PassLuck") or 1 -- permanent luck game passes (ShopService)
 	local luck = AnimalStats.castLuck(data, depth)
 		* grade.mult
-		* Progress.boostMult(data, "luck", now)
-		* passLuck
-		* AnimalStats.collectionLuck(data)
-		* AnimalStats.plantLuck(data)
-		* eventLuck(now)
+		* Progress.luckBonus(data, now, passLuck, eventLuck(now))
 	local shineMult = grade.mult
 	local super = superArmed[player] and (data.superCasts or 0) > 0
 	if super then
@@ -272,11 +268,7 @@ local function trainTick()
 			continue
 		end
 		local before = data.reach
-		data.reach += AnimalStats.rod(data).train * Economy.training.perSecond * mult * Progress.boostMult(
-			data,
-			"reach",
-			now
-		)
+		data.reach += AnimalStats.trainRate(data) * mult * Progress.boostMult(data, "reach", now)
 		data.stats.trainSeconds += 1
 		DataService.markDirty(player)
 		for _, egg in AnimalStats.eggs do

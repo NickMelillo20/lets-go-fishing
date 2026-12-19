@@ -13,7 +13,6 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
-local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -62,9 +61,8 @@ task.spawn(function()
 	local rateLabel = Ui.label("", { Size = UDim2.fromScale(1, 1), TextColor3 = Ui.colors.money, Parent = gui })
 	local lastReach: number? = nil
 	local function onData(d: any)
-		local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond * State.pondMult()
-		rateLabel.Text =
-			`+{if perSecond < 10 then string.format("%.2g", perSecond) else NumberFormat.short(perSecond)}m / sec`
+		local perSecond = AnimalStats.trainRate(d) * State.pondMult()
+		rateLabel.Text = `+{NumberFormat.short(perSecond)}m / sec`
 		local character = Players.LocalPlayer.Character
 		local head = character and character:FindFirstChild("Head") :: BasePart?
 		if lastReach and d.reach > lastReach and head then

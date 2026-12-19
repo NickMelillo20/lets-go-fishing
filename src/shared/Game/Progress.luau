@@ -58,6 +58,15 @@ function Progress.boostName(id: string): string
 	return if id == "reach3" then "3x Reach" else `{Economy.boostMult}x {id:sub(1, 1):upper()}{id:sub(2)}`
 end
 
+-- Luck on top of the rod and depth: timed boost, game passes, collection, plants, Lucky Waters.
+function Progress.luckBonus(data: any, now: number, passLuck: number, eventLuck: number): number
+	return Progress.boostMult(data, "luck", now)
+		* passLuck
+		* AnimalStats.collectionLuck(data)
+		* AnimalStats.plantLuck(data)
+		* eventLuck
+end
+
 -- Adds each granted boost's seconds on top of any time left.
 function Progress.grant(data: any, grants: { [string]: number }, now: number)
 	for id, n in grants do
@@ -203,7 +212,7 @@ function Progress.dailyNext(data: any, now: number): number?
 end
 
 function Progress.dailyReward(streakDay: number): any
-	return Quests.streak[math.min(streakDay, #Quests.streak)]
+	return Quests.streak[(streakDay - 1) % #Quests.streak + 1]
 end
 
 -- Adds play seconds (server tick), resetting on a new UTC day. Returns true if the client should be
@@ -219,9 +228,9 @@ function Progress.playtimeClaimable(data: any, now: number?): { number }
 	return Playtime.claimable(data.playtime, Progress.day(now or os.time()), Economy.playtime)
 end
 
--- Anything waiting to be claimed (drives the "!" badge).
+-- Anything to claim inside the Quests menu: daily reward or a quest (its "!" badge). Playtime gifts have their own tile.
 function Progress.anyClaimable(data: any, now: number): boolean
-	if Progress.dailyNext(data, now) ~= nil or #Progress.playtimeClaimable(data, now) > 0 then
+	if Progress.dailyNext(data, now) ~= nil then
 		return true
 	end
 	local today = data.quests.day == Progress.day(now)

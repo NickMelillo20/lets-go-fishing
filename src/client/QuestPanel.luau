@@ -64,6 +64,12 @@ local function prize(data: any, r: any): (string, string)
 		return "reach", `+{NumberFormat.meters(r.reach)}`
 	end
 	local b = r.boost or {}
+	if b.superCast and b.luck then -- several prizes at once: the day 7 jackpot
+		return "gift", "JACKPOT!"
+	end
+	if b.reach3 then
+		return "reach", `3x {duration(b.reach3)}`
+	end
 	if b.reach then
 		return "reach", `2x {duration(b.reach)}`
 	end
@@ -128,16 +134,19 @@ end
 local function streakStrip(data: any, list: Instance, now: number)
 	local nextDay = Progress.dailyNext(data, now)
 	local streak = if nextDay then nextDay - 1 else data.daily.streak
-	Ui.label(`Login streak: {streak} day{if streak == 1 then "" else "s"}`, {
-		Size = UDim2.new(1, -10, 0, 24),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Ui.colors.orange,
-		LayoutOrder = 1,
-		Parent = list,
-	})
+	Ui.label(
+		`DAILY REWARDS  •  {streak} day streak  •  {if nextDay then "claim today's!" else "next one tomorrow"}`,
+		{
+			Size = UDim2.new(1, -10, 0, 24),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Ui.colors.orange,
+			LayoutOrder = 1,
+			Parent = list,
+		}
+	)
 	local strip = Ui.make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -10, 0, 74),
+		Size = UDim2.new(1, -10, 0, 104),
 		LayoutOrder = 2,
 		Parent = list,
 	}, {
@@ -148,16 +157,20 @@ local function streakStrip(data: any, list: Instance, now: number)
 		}),
 	})
 	local shownDay = if nextDay then nextDay else streak
-	local first = math.max(1, shownDay - 3)
+	local first = math.max(0, shownDay - 1) // 7 * 7 + 1 -- this week of rewards
 	for d = first, first + 6 do
 		local claimed = d <= streak
 		local isNext = d == nextDay
+		local jackpot = d == first + 6
 		local box = Ui.make(if isNext then "TextButton" else "Frame", {
-			BackgroundColor3 = if isNext then Ui.colors.good else Ui.colors.panelLight,
+			BackgroundColor3 = if isNext
+				then Ui.colors.good
+				elseif jackpot then Ui.colors.purple
+				else Ui.colors.panelLight,
 			Size = UDim2.new(1 / 7, -6, 1, 0),
 			LayoutOrder = d,
 			Parent = strip,
-		}, { Ui.corner(12), Ui.stroke(if isNext then Ui.colors.accent else Ui.colors.ink, 3), Ui.shine() })
+		}, { Ui.corner(12), Ui.stroke(if isNext or jackpot then Ui.colors.accent else Ui.colors.ink, 3), Ui.shine() })
 		if isNext then
 			box.Text = ""
 			box.AutoButtonColor = false
@@ -170,17 +183,17 @@ local function streakStrip(data: any, list: Instance, now: number)
 		Ui.label(if isNext then "CLAIM" else `Day {d}`, {
 			Size = UDim2.new(1, -6, 0, 20),
 			Position = UDim2.fromOffset(3, 4),
-			TextColor3 = if isNext then Ui.colors.text else Ui.colors.muted,
+			TextColor3 = if isNext or jackpot then Ui.colors.text else Ui.colors.muted,
 			ZIndex = 2,
 			Parent = box,
 		})
 		local kind, amount = prize(data, Progress.dailyReward(d))
-		local icon = Ui.icon(kind, 26)
-		icon.Position = UDim2.new(0.5, 0, 0, 39)
+		local icon = Ui.icon(kind, 44)
+		icon.Position = UDim2.new(0.5, 0, 0, 51)
 		icon.Parent = box
 		Ui.label(amount, {
-			Size = UDim2.new(1, -6, 0, 18),
-			Position = UDim2.new(0, 3, 1, -21),
+			Size = UDim2.new(1, -6, 0, 22),
+			Position = UDim2.new(0, 3, 1, -27),
 			TextColor3 = Ui.colors.money,
 			ZIndex = 2,
 			Parent = box,
@@ -197,6 +210,13 @@ local function streakStrip(data: any, list: Instance, now: number)
 			})
 		end
 	end
+	Ui.label(`Day {first + 6}: {Progress.describeGrants(Progress.dailyReward(first + 6).boost)}`, {
+		Size = UDim2.new(1, -10, 0, 20),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Ui.colors.accent,
+		LayoutOrder = 3,
+		Parent = list,
+	})
 end
 
 -- play-time quests count seconds: show them as minutes

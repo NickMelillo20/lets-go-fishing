@@ -2,7 +2,7 @@
 -- steps[v] upgrades a save from schema v to v+1, in place on a copy. Append only; never edit old steps.
 -- Pure (no Roblox APIs) so tests/migrations.spec.luau can run it under Lune.
 
-local CURRENT = 12
+local CURRENT = 13
 
 -- Schema 7 snapshot: Normal non-Secret species per region (Config/Eggs at the time), to count completed regions.
 local REGIONS_V7: { { string } } = {
@@ -83,6 +83,21 @@ local EGG_V6: { [string]: string } = {
 	AbyssEgg = "TwilightWaters",
 	TrenchEgg = "MidnightTrench",
 }
+
+-- Region depths moved from `old` to `new`: Reach and the deepest cast keep their place in the same region.
+local function rescaleReach(data: any, old: { number }, new: { number })
+	local function convert(m: number): number
+		for i = #old - 1, 1, -1 do
+			if m >= old[i] then
+				return new[i] + math.min(1, (m - old[i]) / (old[i + 1] - old[i])) * (new[i + 1] - new[i])
+			end
+		end
+		return m
+	end
+	data.reach = convert(data.reach or 0)
+	data.stats = data.stats or {}
+	data.stats.bestDepth = convert(data.stats.bestDepth or 0)
+end
 
 local steps: { [number]: (data: any) -> () } = {
 	-- 1 -> 2: splice prototype -> egg fishing. DNA has no egg equivalent and is dropped;
@@ -259,21 +274,21 @@ local steps: { [number]: (data: any) -> () } = {
 	[11] = function(data)
 		local old = { 0, 500, 1750, 4000, 7500, 15000, 28000, 50000, 100000 }
 		local new = { 0, 1000, 4500, 13000, 35000, 90000, 200000, 400000, 800000 }
-		local function convert(m: number): number
-			for i = #old - 1, 1, -1 do
-				if m >= old[i] then
-					return new[i] + math.min(1, (m - old[i]) / (old[i + 1] - old[i])) * (new[i + 1] - new[i])
-				end
-			end
-			return m
-		end
-		data.reach = convert(data.reach or 0)
-		data.stats = data.stats or {}
-		data.stats.bestDepth = convert(data.stats.bestDepth or 0)
+		rescaleReach(data, old, new)
 		data.upgrades = data.upgrades or {}
 		data.upgrades.pens = math.min(11, data.upgrades.pens or 0)
 		data.boosts = data.boosts or {}
 		data.boosts.reach3 = data.boosts.reach3 or 0
+	end,
+	-- 12 -> 13: region depths 250 .. 50,000 m and the Pond Training upgrade.
+	[12] = function(data)
+		rescaleReach(
+			data,
+			{ 0, 1000, 4500, 13000, 35000, 90000, 200000, 400000, 800000 },
+			{ 0, 250, 500, 1000, 2500, 10000, 25000, 50000, 100000 }
+		)
+		data.upgrades = data.upgrades or {}
+		data.upgrades.train = data.upgrades.train or 0
 	end,
 }
 

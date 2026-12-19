@@ -6,9 +6,9 @@
 -- minCoins), boost seconds, permanent luck, a title or a decoration (Config/Cosmetics).
 -- goalSeconds (optional): the goal is that many seconds of the player's current income, at least `goal`
 -- (Game/Progress.questTarget), so coin quests stay a real goal late game.
--- Login streak: day n gets streak[min(n, #streak)]; missing a day resets to day 1.
+-- Daily rewards: day n gets streak[(n - 1) % #streak + 1]; missing a day resets to day 1.
 -- Coin reward bands, in minutes of current income (a 2x coin boost of s seconds = s seconds of income):
--- daily 1-3, weekly 10-20, achievements 2-10, streak day 1 = 1 .. day 7 = 10 (tests/config.spec.luau caps them).
+-- daily 1-3, weekly 10-20, achievements 2-10, daily rewards at most 10 (tests/config.spec.luau caps them).
 
 -- Daily pool: dailyCount of these are picked per UTC day (Game/Progress). Each takes about 5-10 minutes.
 local daily = {
@@ -197,8 +197,8 @@ local achievements = {
 		title = "MasterAngler",
 	},
 	{ id = "cast100", text = "Cast 100 times", stat = "casts", goal = 100, coinSeconds = 180, minCoins = 100 },
-	{ id = "cast2500", text = "Cast 2,500 times", stat = "casts", goal = 2500, luck = 0.02 },
-	{ id = "cast20k", text = "Cast 20,000 times", stat = "casts", goal = 20000, luck = 0.03 },
+	{ id = "cast2500", text = "Cast 2,500 times", stat = "casts", goal = 2500, luck = 0.05 },
+	{ id = "cast20k", text = "Cast 20,000 times", stat = "casts", goal = 20000, luck = 0.05 },
 	{
 		id = "rare10",
 		text = "Catch 10 Rare or better",
@@ -207,7 +207,7 @@ local achievements = {
 		coinSeconds = 180,
 		minCoins = 100,
 	},
-	{ id = "rare250", text = "Catch 250 Rare or better", stat = "rareHatches", goal = 250, luck = 0.02 },
+	{ id = "rare250", text = "Catch 250 Rare or better", stat = "rareHatches", goal = 250, luck = 0.05 },
 	{
 		id = "epic1",
 		text = "Catch an Epic or better",
@@ -216,8 +216,8 @@ local achievements = {
 		coinSeconds = 120,
 		minCoins = 100,
 	},
-	{ id = "epic50", text = "Catch 50 Epic or better", stat = "epicHatches", goal = 50, luck = 0.02 },
-	{ id = "epic500", text = "Catch 500 Epic or better", stat = "epicHatches", goal = 500, luck = 0.03 },
+	{ id = "epic50", text = "Catch 50 Epic or better", stat = "epicHatches", goal = 50, luck = 0.05 },
+	{ id = "epic500", text = "Catch 500 Epic or better", stat = "epicHatches", goal = 500, luck = 0.05 },
 	{
 		id = "legend1",
 		text = "Catch a Legendary or better",
@@ -226,13 +226,13 @@ local achievements = {
 		coinSeconds = 300,
 		minCoins = 250,
 	},
-	{ id = "legend25", text = "Catch 25 Legendary or better", stat = "legendaryHatches", goal = 25, luck = 0.03 },
+	{ id = "legend25", text = "Catch 25 Legendary or better", stat = "legendaryHatches", goal = 25, luck = 0.05 },
 	{
 		id = "legend200",
 		text = "Catch 200 Legendary or better",
 		stat = "legendaryHatches",
 		goal = 200,
-		luck = 0.03,
+		luck = 0.05,
 		title = "LegendHunter",
 	},
 	{
@@ -243,7 +243,7 @@ local achievements = {
 		coinSeconds = 600,
 		minCoins = 500,
 	},
-	{ id = "mythic10", text = "Catch 10 Mythic or better", stat = "mythicHatches", goal = 10, luck = 0.03 },
+	{ id = "mythic10", text = "Catch 10 Mythic or better", stat = "mythicHatches", goal = 10, luck = 0.05 },
 	{
 		id = "mythic50",
 		text = "Catch 50 Mythic or better",
@@ -262,15 +262,15 @@ local achievements = {
 		title = "ShinyMaster",
 	},
 	{ id = "disc10", text = "Discover 10 animals", stat = "discoveries", goal = 10, coinSeconds = 180, minCoins = 100 },
-	{ id = "disc40", text = "Discover 40 animals", stat = "discoveries", goal = 40, luck = 0.02 },
-	{ id = "disc80", text = "Discover 80 animals (any variant)", stat = "discoveries", goal = 80, luck = 0.03 },
+	{ id = "disc40", text = "Discover 40 animals", stat = "discoveries", goal = 40, luck = 0.05 },
+	{ id = "disc80", text = "Discover 80 animals (any variant)", stat = "discoveries", goal = 80, luck = 0.05 },
 	{ id = "disc120", text = "Discover 120 animals (any variant)", stat = "discoveries", goal = 120, luck = 0.05 },
 	{ id = "income1k", text = "Reach 1K coins/s income", stat = "bestIncome", goal = 1000, coinSeconds = 180 },
 	{ id = "income100k", text = "Reach 100K coins/s income", stat = "bestIncome", goal = 100000, coinSeconds = 180 },
-	{ id = "income100m", text = "Reach 100M coins/s income", stat = "bestIncome", goal = 100000000, luck = 0.03 },
+	{ id = "income100m", text = "Reach 100M coins/s income", stat = "bestIncome", goal = 100000000, luck = 0.05 },
 	{ id = "income1b", text = "Reach 1B coins/s income", stat = "bestIncome", goal = 1000000000, luck = 0.05 },
 	{ id = "earn1m", text = "Earn 1M coins in total", stat = "coinsEarned", goal = 1000000, coinSeconds = 300 },
-	{ id = "earn1b", text = "Earn 1B coins in total", stat = "coinsEarned", goal = 1000000000, luck = 0.02 },
+	{ id = "earn1b", text = "Earn 1B coins in total", stat = "coinsEarned", goal = 1000000000, luck = 0.05 },
 	{ id = "earn1t", text = "Earn 1T coins in total", stat = "coinsEarned", goal = 1000000000000, luck = 0.05 },
 	{
 		id = "slots10",
@@ -281,7 +281,7 @@ local achievements = {
 	},
 	{ id = "slots25", text = "Max out your aquarium capacity", stat = "capacityUpgrades", goal = 11, luck = 0.05 },
 	{ id = "aqua1", text = "Buy new water or plants", stat = "aquariumUpgrades", goal = 1, coinSeconds = 180 },
-	{ id = "aqua6", text = "Upgrade water or plants 6 times", stat = "aquariumUpgrades", goal = 6, luck = 0.02 },
+	{ id = "aqua6", text = "Upgrade water or plants 6 times", stat = "aquariumUpgrades", goal = 6, luck = 0.05 },
 	{
 		id = "aqua13",
 		text = "Max out water and plants",
@@ -291,7 +291,7 @@ local achievements = {
 		title = "Aquascaper",
 	},
 	{ id = "regions1", text = "Complete a region", stat = "regionsCompleted", goal = 1, boost = { luck = 1800 } },
-	{ id = "regions4", text = "Complete 4 regions", stat = "regionsCompleted", goal = 4, luck = 0.03 },
+	{ id = "regions4", text = "Complete 4 regions", stat = "regionsCompleted", goal = 4, luck = 0.05 },
 	{
 		id = "regions8",
 		text = "Complete all 8 regions",
@@ -301,20 +301,20 @@ local achievements = {
 		title = "OceanExplorer",
 	},
 	{ id = "train1h", text = "Fish at the pond for 1 hour", stat = "trainSeconds", goal = 3600, reach = 2500 },
-	{ id = "train10h", text = "Fish at the pond for 10 hours", stat = "trainSeconds", goal = 36000, luck = 0.03 },
-	{ id = "play10h", text = "Play for 10 hours", stat = "playSeconds", goal = 36000, luck = 0.03 },
+	{ id = "train10h", text = "Fish at the pond for 10 hours", stat = "trainSeconds", goal = 36000, luck = 0.05 },
+	{ id = "play10h", text = "Play for 10 hours", stat = "playSeconds", goal = 36000, luck = 0.05 },
 }
 -- one "reach the region" achievement per region depth (bestDepth = deepest cast, m)
 for _, d in
 	{
 		-- id number (kept from older depths: saves store claimed ids), region, its Config/Eggs minDepth, flat Reach
-		{ 50, "Kelpwood Forest", 1000, 100 },
-		{ 300, "Sapphire Reef", 4500, 450 },
-		{ 2000, "Sunken Shipwreck", 13000, 1300 },
-		{ 12000, "Twilight Waters", 35000, 3500 },
-		{ 80000, "Midnight Trench", 90000, 9000 },
-		{ 500000, "Abyssal Kingdom", 200000, 20000 },
-		{ 3000000, "The Forgotten Deep", 400000, nil },
+		{ 50, "Kelpwood Forest", 250, 25 },
+		{ 300, "Sapphire Reef", 500, 50 },
+		{ 2000, "Sunken Shipwreck", 1000, 100 },
+		{ 12000, "Twilight Waters", 2500, 250 },
+		{ 80000, "Midnight Trench", 10000, 1000 },
+		{ 500000, "Abyssal Kingdom", 25000, 2500 },
+		{ 3000000, "The Forgotten Deep", 50000, nil },
 	}
 do
 	table.insert(achievements, {
@@ -357,7 +357,7 @@ do
 		goal = 8,
 		coinSeconds = 600,
 		minCoins = 250,
-		luck = 0.03,
+		luck = 0.05,
 		decoration = r[3],
 	})
 end
@@ -368,7 +368,7 @@ local dailyRewards = {
 	{ boost = { luck = 600 } },
 	{ boost = { coins = 600 } },
 	{ boost = { superCast = 1 } },
-	{ reach = 150 },
+	{ reach = 100 },
 	{ boost = { luck = 900 } },
 	{ boost = { coins = 900 } },
 	{ boost = { superCast = 1 } },
@@ -395,13 +395,14 @@ return {
 	weeklyCount = 4, -- picked from `weekly` each UTC week
 	weekly = weekly,
 	achievements = achievements,
+	-- Daily rewards: a 7-day week that starts over, every day a different prize, day 7 the big one.
 	streak = {
-		{ coinSeconds = 60, minCoins = 50 },
-		{ coinSeconds = 120, minCoins = 100 },
-		{ boost = { luck = 900 } },
-		{ reach = 300 },
-		{ boost = { coins = 300 } },
-		{ boost = { reach = 1800 } },
-		{ boost = { luck = 1800, coins = 600, superCast = 1 } },
+		{ boost = { luck = 600 } },
+		{ coinSeconds = 300, minCoins = 500 },
+		{ boost = { reach = 900 } },
+		{ boost = { superCast = 1 } },
+		{ coinSeconds = 600, minCoins = 1000 },
+		{ boost = { reach3 = 600 } },
+		{ boost = { luck = 1800, reach = 1800, coins = 600, superCast = 3 } },
 	},
 }
