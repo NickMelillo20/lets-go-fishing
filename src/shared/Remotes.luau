@@ -11,6 +11,8 @@ return {
 	FishPick = "FishPick", -- client -> server: (target index, 0 = none caught) during the dive
 	UseSuperCast = "UseSuperCast", -- client -> server: (on: boolean) arm/disarm a Super Lucky Cast for the next cast
 	FishResult = "FishResult", -- server -> client: { egg, luck, tier, result = { uid, animal, oneIn } }
+	PondBoost = "PondBoost", -- server -> client: (window s) a 2x Reach pop-up opened at the pond, 0 = it closed
+	ClaimPondBoost = "ClaimPondBoost", -- client -> server: () claim the open pond pop-up
 	HatchRequest = "HatchRequest", -- client -> server: (eggId, count)
 	HatchResult = "HatchResult", -- server -> client: ({ { uid, animal, oneIn } }, hatchSeconds, eggId)
 	BuyUpgrade = "BuyUpgrade", -- client -> server: (upgradeId)

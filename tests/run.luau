@@ -20,6 +20,7 @@ require("./formulas.spec")(test)
 require("./numberformat.spec")(test)
 require("./migrations.spec")(test)
 require("./playtime.spec")(test)
+require("./pondboost.spec")(test)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

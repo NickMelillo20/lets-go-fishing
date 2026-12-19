@@ -16,6 +16,7 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
+local PondBoost = require(ReplicatedStorage.Shared.Util.PondBoost)
 local Analytics = require(script.Parent.Parent.Analytics)
 local DataService = require(script.Parent.DataService)
 local HatchService = require(script.Parent.HatchService)
@@ -228,17 +229,47 @@ function onPick(player: Player, index: number)
 	end
 end
 
+local BOOST = Economy.training.boost
+local pondRng = Random.new()
+local pondBoosts: { [Player]: PondBoost.State } = {} -- 2x Reach pop-ups (not saved)
+
+local function nextGap(): number
+	return pondRng:NextNumber(BOOST.minGap, BOOST.maxGap)
+end
+
+local function onPond(player: Player): boolean
+	local character = player.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return hrp ~= nil and WorldService.inTrainingPond(hrp.Position)
+end
+
+local function onClaimPondBoost(player: Player)
+	local boost = pondBoosts[player]
+	if boost and PondBoost.claim(boost, onPond(player), os.clock(), BOOST, nextGap()) then
+		player:SetAttribute("PondBoost", boost.ticks)
+	end
+end
+
 -- One loop for every player in the circle.
 local function trainTick()
 	for _, player in Players:GetPlayers() do
 		local data = DataService.get(player)
-		local character = player.Character
-		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if data == nil or hrp == nil or not WorldService.inTrainingPond(hrp.Position) then
+		if data == nil then
+			continue
+		end
+		local here = onPond(player)
+		local boost = pondBoosts[player] or PondBoost.new(nextGap())
+		pondBoosts[player] = boost
+		local mult, event = PondBoost.tick(boost, here, os.clock(), BOOST, nextGap())
+		player:SetAttribute("PondBoost", boost.ticks)
+		if event then
+			Net.fire(player, "PondBoost", if event == "open" then BOOST.window else 0)
+		end
+		if not here then
 			continue
 		end
 		local before = data.reach
-		data.reach += AnimalStats.rod(data).train * Economy.training.perSecond
+		data.reach += AnimalStats.rod(data).train * Economy.training.perSecond * mult
 		data.stats.trainSeconds += 1
 		DataService.markDirty(player)
 		for _, egg in AnimalStats.eggs do
@@ -278,7 +309,11 @@ function FishingService.start()
 		meterStart[player] = nil
 		busyUntil[player] = nil
 		superArmed[player] = nil
+		pondBoosts[player] = nil
 	end)
+	Net.on("ClaimPondBoost", 4, function(...)
+		return select("#", ...) == 0
+	end, onClaimPondBoost)
 	Net.on("UseSuperCast", 4, function(on)
 		return type(on) == "boolean"
 	end, function(player: Player, on: boolean)

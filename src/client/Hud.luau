@@ -403,7 +403,7 @@ local function onData(d: any)
 		end
 	end
 	lastReach = d.reach
-	local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond
+	local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond * State.pondMult()
 	reachRate = if perSecond < 10 then string.format("%.2g", perSecond) else NumberFormat.short(perSecond)
 	reachLabel.Text = `{NumberFormat.short(d.reach)}m reach`
 	local goal = Objective(d)

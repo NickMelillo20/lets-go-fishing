@@ -62,7 +62,7 @@ task.spawn(function()
 	local rateLabel = Ui.label("", { Size = UDim2.fromScale(1, 1), TextColor3 = Ui.colors.money, Parent = gui })
 	local lastReach: number? = nil
 	local function onData(d: any)
-		local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond
+		local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond * State.pondMult()
 		rateLabel.Text =
 			`+{if perSecond < 10 then string.format("%.2g", perSecond) else NumberFormat.short(perSecond)}m / sec`
 		local character = Players.LocalPlayer.Character
@@ -97,6 +97,11 @@ task.spawn(function()
 	if State.data then
 		onData(State.data)
 	end
+	Players.LocalPlayer:GetAttributeChangedSignal("PondBoost"):Connect(function()
+		if State.data then
+			onData(State.data)
+		end
+	end)
 end)
 
 -- a light running along each route's chevrons

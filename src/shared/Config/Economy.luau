@@ -55,7 +55,13 @@ return {
 
 	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second
 	-- (a new player gains 1 m/s).
-	training = { startReach = 20, perSecond = 1, radius = 10 },
+	training = {
+		startReach = 20,
+		perSecond = 1,
+		radius = 10,
+		-- pop-up at the pond: claim it for mult x Reach. minGap..maxGap = random s between pop-ups, window = s it stays
+		boost = { mult = 2, seconds = 5, minGap = 8, maxGap = 18, window = 4 },
+	},
 
 	-- Collection milestones: one every `every` unique discoveries (species x variant), forever. Each gives
 	-- +luckEach permanent luck, plus rewards[k] if listed (coins end in 0 or 5; title / decoration /
