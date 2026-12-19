@@ -9,7 +9,7 @@ export type Plants = { name: string, luck: number, kinds: { string } } -- luck: 
 
 return {
 	water = {
-		{ name = "Tap Water", color = "#BFE3F0", coins = 0 },
+		{ name = "Tap Water", color = "#6CC4EC", coins = 0 },
 		{ name = "Lagoon Blue", color = "#1FA2FF", coins = 0.1 },
 		{ name = "Tropical Teal", color = "#00D4B0", coins = 0.25 },
 		{ name = "Coral Pink", color = "#FF4F96", coins = 0.45 },

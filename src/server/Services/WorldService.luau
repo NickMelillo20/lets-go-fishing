@@ -512,7 +512,7 @@ local function buildMap()
 	buildBorder(map)
 	buildDock(map)
 	-- staggered so no two signs overlap from the spawn view
-	buildStall(map, "RodShop", Vector3.new(16, 0, -22), "#FF9F1C", "🎣 ROD SHOP", "Fishing Rods")
+	buildStall(map, "RodShop", Vector3.new(19, 0, -22), "#FF9F1C", "🎣 ROD SHOP", "Fishing Rods")
 	buildStall(map, "Upgrades", Vector3.new(14, 0, -50), "#2F9BFF", "⭐ UPGRADES", "Reel & Income")
 	buildStall(map, "Shop", Vector3.new(-14, 0, -52), "#FF5468", "🛒 SHOP", "Boosts & Lucky Charms")
 	buildTrainingPond(map)
@@ -671,7 +671,7 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 	local light = Instance.new("PointLight")
 	light.Color = WATER_COLOR
 	light.Range = 30
-	light.Brightness = 2
+	light.Brightness = 0.8
 	light.Shadows = false
 	light.Parent = water
 	local tierBurst = Instance.new("ParticleEmitter") -- aquarium upgrade celebration (WorldService.celebrate)
