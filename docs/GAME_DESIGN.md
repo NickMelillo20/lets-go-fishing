@@ -10,12 +10,12 @@ The deeper your hook can reach, the rarer the region and the animals.
 User asked to model the loop on the "range" collector genre (e.g. Snipe For Animals: train range, buy better gear for luck, areas open by range, pen income). We take the loop conventions only. Names, regions, numbers, art and UI are our own.
 
 ## Core loop
-1. **Train Reach** AFK at the fishing pond: every second adds `rod.train` metres (1 m/s with the starting rod). Reach = max cast depth and unlocks regions.
+1. **Train Reach** AFK at the fishing pond: every second adds `rod.train` metres (1 m/s with the starting rod, 60 m/s with the last). Reach = max cast depth and unlocks regions.
 2. **Cast** from the dock: a timing meter bounces (1.2 s period). Stop it: depth = reach x (0.7..1 by meter value); the grade multiplies luck and shine chance (PERFECT x2, GREAT x1.5, GOOD x1.2, OK x1).
 3. **Dive**: the hook sinks on its own (hold S / Down / on-screen button to sink faster). Steer it into one of 8 swimmers. Each is a full server roll of the region at your luck; the one you hook is the one you get. No catch = nothing.
-4. **Catch reveal**: rarity-specific animation, sound and particles. Odds show as "1 in X".
+4. **Catch reveal**: the egg slams down in the world, cracks and climbs one step per quality tier, so rarer animals take longer. Silhouettes flip past, then the animal gains its color and its name fills in. Odds show as "1 in X".
 5. **Carry and place**: you teleport to your aquarium holding the animal and place it at a floor spot (ring: green = valid). Full tank: swap out your weakest animal, store the catch, or buy a slot. Nothing is deleted.
-6. Placed animals earn coins per second, also offline (50%, 8 h cap). Extra animals can be sold (60 s of income).
+6. Placed animals earn coins per second, also offline (25%, 8 h cap). Extra animals can be sold (60 s of income).
 7. Spend coins on **rods** (luck + training speed), reel, income, **tank slots** (Expand stand, start 3), **water colors** (more coins) and **plants** (more luck), and potions. Robux: see MONETIZATION.md.
 8. **Collect**: the Index, milestones, achievements, quests (4 daily and 4 weekly picked from larger pools, 7-day login streak that resets on a missed day). Completing a region (every Normal non-Secret animal) gives +2% coins forever, +3% more once its Secret is found.
 
@@ -24,14 +24,14 @@ User asked to model the loop on the "range" collector genre (e.g. Snipe For Anim
 |---|---|---|
 | Coral Cove | 0 m | 0.01% |
 | Kelpwood Forest | 500 m | 0.01% |
-| Sapphire Reef | 2,500 m | 0.01% |
-| Sunken Shipwreck | 6,000 m | 0.01% |
-| Twilight Waters | 12,000 m | 0.01% |
-| Midnight Trench | 22,000 m | 0.01% |
-| Abyssal Kingdom | 35,000 m | 0.01% |
+| Sapphire Reef | 1,750 m | 0.01% |
+| Sunken Shipwreck | 4,000 m | 0.01% |
+| Twilight Waters | 7,500 m | 0.01% |
+| Midnight Trench | 15,000 m | 0.01% |
+| Abyssal Kingdom | 28,000 m | 0.01% |
 | The Forgotten Deep | 50,000 m | 0.01% |
 
-8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income = rarity base x region multiplier, always whole coins/s (`Economy.income`). Rarity base: Common 1, Uncommon 2, Rare 3, Epic 4, Legendary 5, Mythic 6, Secret 20, so a Prismatic (x10) Mythic earns 60/s in Coral Cove and a Shiny (x3) Common 3/s. Region multipliers 1 / 2 / 6 / 25 / 120 / 600 / 3000 / 15000. Even a region's Secret is out-earned 3-4 regions deeper, so old catches get replaced.
+8 animals per region, 64 total: 2 Common, then one each Uncommon, Rare, Epic, Legendary, Mythic, and 1 Secret. A catch rolls a rarity (weights per region, luck boosts Rare and up), then a species of that rarity. Base income = rarity base x region multiplier, always whole coins/s (`Economy.income`). Rarity base: Common 1 (the second Common 3), Uncommon 7, Rare 12, Epic 20, Legendary 30, Mythic 50, Secret 100, so a Prismatic (x10) Mythic earns 500/s in Coral Cove and a Shiny (x3) Common 3/s. Region multipliers 1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000. Even a region's Secret is out-earned 3-4 regions deeper, so old catches get replaced.
 New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.luau`. Animals are built from Roblox primitives by `Visual/AnimalBuilder` (a `look` per species).
 
 ## Collection
@@ -44,17 +44,26 @@ New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.lua
 - Mutation (5 + None) and size (5) stay as extra income multipliers. No progression gate needs them.
 - Pity (visible): Epic+ by catch 60, Legendary+ by catch 500. First catch is Uncommon+.
 
-## First minutes
+## Pacing
+Target: the first half of the game (region 5) takes about 1 hour, and the main loop is done by about hour 3. Times after the first minute are medians from the economy sim (see ECONOMY.md).
+
 | Time | Beat |
 |---|---|
 | 0:00 | Spawn at hub; objective: go to the dock |
 | 0:15 | First cast and dive |
 | 0:30 | Catch (Uncommon+), carry it home, place it, coins tick |
-| 0:25 | First buy (reel 25, then Bamboo Rod 100); a buy every 0.3-3 min for the first 45 min |
-| ~16 min | Kelpwood Forest (500 m) |
-| ~1 h | Pearl Rod (1M), the 9th rod; 13 slots; Sapphire Reef at ~1.2 h |
-| ~6.3 h | Twilight Waters |
-| ~120 h | The Forgotten Deep (sim, see ECONOMY.md) |
+| 0:25 | First buy (reel 25, then Bamboo Rod 100); a buy every few minutes or less for the first hour |
+| ~10 min | Kelpwood Forest (500 m) |
+| ~26 min | Sapphire Reef (1,750 m) |
+| ~37 min | 1M coins earned in total |
+| ~44 min | Sunken Shipwreck (4,000 m) |
+| ~54 min | Pearl Rod (1M), the 9th rod |
+| ~1 h | Twilight Waters (7,500 m); 16 tank slots |
+| ~1.4 h | Midnight Trench (15,000 m) |
+| ~1.9 h | Abyssal Kingdom (28,000 m) |
+| ~2.5 h | The Forgotten Deep (50,000 m) |
+| ~2.7 h | Trident Rod (1B), the last rod |
+| After 3 h | Finish the Index, the last water tier and the last tank slots |
 
 ## Out of scope
 Trading, rebirth, traits, weather, bosses.

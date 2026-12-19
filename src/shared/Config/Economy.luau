@@ -26,8 +26,8 @@ return {
 		pens = { base = 300, early = 3, earlyGrowth = 1.4, ramp = 0.15, maxGrowth = 4, maxLevel = 25 },
 		income = { base = 1500, growth = 3.5, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
 		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
-		water = { base = 15000, growth = 12, maxLevel = 7 },
-		plants = { base = 10000, growth = 15, maxLevel = 6 },
+		water = { base = 15000, growth = 8.5, maxLevel = 7 },
+		plants = { base = 10000, growth = 11, maxLevel = 6 },
 	},
 
 	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per second of pond training
@@ -35,22 +35,22 @@ return {
 	-- Saves store the rod level (index - 1), so a save past Pearl maps to the rod now at that index.
 	rods = {
 		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 1.1 },
-		{ id = "Driftwood", name = "Driftwood Rod", price = 500, luck = 1.2, train = 1.2 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 2500, luck = 1.3, train = 1.3 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 10000, luck = 1.45, train = 1.4 },
-		{ id = "Carbon", name = "Carbon Rod", price = 35000, luck = 1.6, train = 1.5 },
-		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.75, train = 1.6 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 1.95, train = 1.7 },
-		{ id = "Pearl", name = "Pearl Rod", price = 1000000, luck = 2.15, train = 1.8 },
-		{ id = "Riptide", name = "Riptide Rod", price = 2000000, luck = 2.35, train = 1.9 },
-		{ id = "Storm", name = "Storm Rod", price = 5000000, luck = 2.6, train = 2 },
-		{ id = "Nautilus", name = "Nautilus Rod", price = 10000000, luck = 2.85, train = 2.1 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 25000000, luck = 3.15, train = 2.2 },
-		{ id = "Kraken", name = "Kraken Rod", price = 50000000, luck = 3.5, train = 2.4 },
-		{ id = "Maelstrom", name = "Maelstrom Rod", price = 100000000, luck = 3.9, train = 2.6 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 500000000, luck = 4.4, train = 2.8 },
-		{ id = "Trident", name = "Trident Rod", price = 1000000000, luck = 5, train = 3 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 1.5 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 500, luck = 1.2, train = 2 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 2500, luck = 1.3, train = 2.5 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 10000, luck = 1.45, train = 3 },
+		{ id = "Carbon", name = "Carbon Rod", price = 35000, luck = 1.6, train = 4 },
+		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.75, train = 5 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 1.95, train = 6.5 },
+		{ id = "Pearl", name = "Pearl Rod", price = 1000000, luck = 2.15, train = 8 },
+		{ id = "Riptide", name = "Riptide Rod", price = 2000000, luck = 2.35, train = 10.5 },
+		{ id = "Storm", name = "Storm Rod", price = 5000000, luck = 2.6, train = 14 },
+		{ id = "Nautilus", name = "Nautilus Rod", price = 10000000, luck = 2.85, train = 17 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 25000000, luck = 3.15, train = 22 },
+		{ id = "Kraken", name = "Kraken Rod", price = 50000000, luck = 3.5, train = 28 },
+		{ id = "Maelstrom", name = "Maelstrom Rod", price = 100000000, luck = 3.9, train = 35 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 500000000, luck = 4.4, train = 45 },
+		{ id = "Trident", name = "Trident Rod", price = 1000000000, luck = 5, train = 60 },
 	},
 
 	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second
@@ -128,6 +128,18 @@ return {
 		hatchBatch = 10, -- max eggs per Hatch All (eggs left in saves from before instant hatching)
 	},
 
+	-- hatch of a catch (client HatchStage), seconds per part; the server waits Progress.revealSeconds
+	reveal = {
+		slam = 0.35, -- egg falls in
+		bounce = 0.45, -- per bounce
+		bounces = 3,
+		flips = { 0.07, 0.07, 0.08, 0.09, 0.1, 0.12, 0.15, 0.19, 0.25, 0.33 }, -- silhouettes, slowing down
+		color = 0.6, -- the real one spins and gains its color
+		special = 0.7, -- "HUGE!", only when the size or mutation is not normal
+		climb = 0.95, -- per quality tier the egg ranks up before it hatches ("GOOD!", "GREAT!", ...): rarer = longer
+		name = 0.55, -- letters fill in
+		hold = 1.8, -- result stays up, then you go home (a tap goes sooner)
+	},
 	hatchSeconds = 2.5, -- egg shake before the reveal (skippable on the client)
 
 	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return

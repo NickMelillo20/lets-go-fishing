@@ -91,6 +91,17 @@ function Progress.grade(value: number): any
 	return Economy.fishing.meter.grades[#Economy.fishing.meter.grades]
 end
 
+-- Seconds from the start of the hatch to the name landing (Economy.reveal).
+-- qRank: quality tiers climbed, one step each; special: a size or mutation to show.
+function Progress.revealSeconds(qRank: number, special: boolean): number
+	local r = Economy.reveal
+	local t = r.slam + r.bounce * r.bounces + r.climb * qRank + r.color + r.name
+	for _, flip in r.flips do
+		t += flip
+	end
+	return t + (if special then r.special else 0)
+end
+
 -- Coins worth `seconds` of the player's current income, at least `min`.
 function Progress.incomeCoins(data: any, seconds: number?, min: number?): number
 	return math.floor(math.max(min or 0, AnimalStats.playerRate(data) * (seconds or 0)))

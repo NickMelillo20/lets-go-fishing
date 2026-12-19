@@ -9,6 +9,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
@@ -248,12 +249,16 @@ local function onHatch(player: Player, eggId: string, count: number)
 	DataService.markDirty(player)
 
 	local hatch = Economy.hatchSeconds
-	-- the client reveal runs 0.7 + 0.45 * qRank s longer for the best quality (Reveal.luau)
+	-- one egg plays the HatchStage timeline; a batch runs 0.7 + 0.45 * qRank s longer for its best quality (Reveal)
 	local qRank = 0
 	for _, r in results do
 		qRank = math.max(qRank, AnimalStats.shineRank(r.quality.shine))
 	end
 	local reveal = hatch + 0.7 + 0.45 * qRank
+	if #results == 1 then
+		local a = results[1].animal
+		reveal = Progress.revealSeconds(qRank, a.size ~= "Normal" or a.mutation ~= "None")
+	end
 	busyUntil[player] = os.clock() + reveal
 	Net.fire(player, "HatchResult", results, hatch, eggId)
 	HatchService.finish(player, results, reveal)

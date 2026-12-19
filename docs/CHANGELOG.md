@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- 3-hour balance: region depths 0 / 500 / 1,750 / 4,000 / 7,500 / 15,000 / 28,000 / 50,000 m, rod pond speed 1 to 60 m/s, water growth 8.5, plants growth 11. In the sim, region 5 is reached at about 1 h, region 8 at about 2.5 h and the last rod at about 2.7 h. This replaces the numbers in the depth rework below.
+- Reach and coins moved to the bottom left of the screen.
+- Index rebuilt with region blocks, variant tabs, animal details and a region claim.
+- The hatch now plays in the world: egg slam, cracks, one big rank-up of the egg per quality tier, then the burst, silhouettes, color and the name.
 - Depth rework (save v11): region depths 0 / 500 / 2,500 / 6,000 / 12,000 / 22,000 / 35,000 / 50,000 m; rod pond speed 1 to 3 m/s (was 1 to 300). Old saves keep their region. Depths always show in whole metres.
 - Flat Reach and 2x Reach boosts in daily and weekly quests, login streak, playtime gifts, milestones and cast-down goals. Cast-down goals now match the real region depths.
 - AFK pond pop-up: a "2x REACH!" button appears every 8-18 s for 4 s; claiming it doubles Reach gain for 5 s (`Economy.training.boost`).

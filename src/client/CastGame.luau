@@ -17,7 +17,7 @@ local Workspace = game:GetService("Workspace")
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Ui = require(script.Parent.Ui)
-local Reveal = require(script.Parent.Reveal)
+local HatchStage = require(script.Parent.HatchStage)
 local FishingFx = require(script.Parent.FishingFx)
 local DiveScene = require(script.Parent.DiveScene)
 local Sfx = require(script.Parent.Sfx)
@@ -362,7 +362,8 @@ local function cast()
 		cleanup() -- nothing hooked: it got away, cast again
 		return
 	end
-	Reveal.play({ res.result }, 0, res.egg, true, function()
+	rod:Destroy()
+	HatchStage.play(res.result, res.egg, res.luck, true, function()
 		cleanup()
 		HoldFish.start(res.result) -- teleport home carrying the catch; the player places it
 	end)

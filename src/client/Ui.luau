@@ -76,8 +76,11 @@ end
 -- Adds a UIScale to obj that follows Ui.scaleFactor(). Don't use on a button (pop() owns its UIScale).
 function Ui.fit(obj: GuiObject): UIScale
 	local s = Ui.make("UIScale", { Scale = Ui.scaleFactor(), Parent = obj })
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+	local watch = workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		s.Scale = Ui.scaleFactor()
+	end)
+	s.Destroying:Once(function()
+		watch:Disconnect()
 	end)
 	return s
 end

@@ -54,7 +54,7 @@ return function(test)
 
 	test("10 -> 11: Reach and deepest cast keep their region in the shallower ocean", function()
 		for old, new in
-			{ [20] = 20, [1000] = 500, [6000] = 1500, [15000000] = 35000, [50000000] = 50000, [9e9] = 100000 }
+			{ [20] = 20, [1000] = 500, [6000] = 1125, [15000000] = 28000, [50000000] = 50000, [9e9] = 100000 }
 		do
 			local out = Migrations.run({
 				schemaVersion = 10,

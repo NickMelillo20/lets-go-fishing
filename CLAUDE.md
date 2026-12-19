@@ -6,7 +6,7 @@ Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old spl
 1. AFK-fish at the pond to raise Reach.
 2. Cast from the dock: a timing meter sets the depth, and depth decides which of the 8 ocean regions you fish.
 3. Dive: the hook sinks (hold S to sink faster); steer it into a real ocean animal. The one you hook is the one you get.
-4. A rarity-specific catch reveal plays.
+4. The egg lands in front of you and ranks up once per quality tier, one big animation each (never after the hatch). Only then it bursts and shows the animal.
 5. You teleport home carrying the animal and place it in your tank yourself.
 6. Animals in the tank earn coins.
 
@@ -15,7 +15,7 @@ Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old spl
 **Progression and collection:**
 - Index: every animal in 3 variants (Normal, Shiny, Prismatic). New entries give no luck by themselves.
 - Milestones: every 5 unique discoveries, forever (`Economy.milestones`). Each gives +1% luck, claimed by hand in Rewards; some add coins, titles or decorations.
-- Economy (v2.7): reach 1 m/s at start (3 m/s with the last rod); region depths 0 to 50,000 m; quests, streak, gifts and milestones also pay flat Reach or 2x Reach; income = rarity (Common 1 .. Mythic 6, Secret 20) x region (1 / 2 / 6 / 25 / 120 / 600 / 3000 / 15000), whole numbers, min 1/s; variant x1 / x3 / x10; first slot 300; 14 rods, 8 under 300K; about 1M coins earned by 1 h. Prices and rewards end in 0 or 5.
+- Economy (v2.8): first half of the regions in about 1 h, last region about 2.5 h, last rod about 2.75 h (simulated); reach 1 m/s at start (60 m/s with the last rod); region depths 0 to 50,000 m; quests, streak, gifts and milestones also pay flat Reach or 2x Reach; income = rarity (Common 1 .. Mythic 50, Secret 100) x region (1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000), whole numbers, min 1/s; variant x1 / x3 / x10; first slot 300; 17 rods, 8 at 250K or less; about 1M coins earned by 1 h. Prices and rewards end in 0 or 5.
 - 8 ocean regions (Coral Cove to The Forgotten Deep), 8 animals each (64).
 - Animals are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
 
@@ -35,7 +35,7 @@ Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable d
   - `Net.luau`;
   - `Vendor/ProfileStore.luau`.
 - `src/client` -> StarterPlayerScripts.Client. Key modules:
-  - CastGame (cast), DiveScene (steer), Reveal (hatch);
+  - CastGame (cast), DiveScene (steer), HatchStage (one egg, in the world), Reveal (batch hatch), RevealFx (shared effects);
   - HoldFish (carry and place), AquariumLife (swimming), Hud;
   - panels, Sfx.
 - `assets/`: Blender sources. `tools/blender/`: generators. `tests/`: Lune specs. `tools/simulate_economy.luau`.
@@ -94,6 +94,9 @@ Rules: one owner per file at a time. Contracts are decided before parallel work.
 - `action_swim.mp3` sounds like water. The user hated it on panel open.
 - The context-mode hook cuts tool output over ~5 KB. Read files in ~70-line chunks.
 - A Luau interpolation of a multi-return like `{s:gsub(...)}` needs parentheses: `{(s:gsub(...))}`.
+
+- If the 3D world and ViewportFrames go white in Studio captures but the UI still draws, Studio is covered by another window. Bring it to the front; it is not a game bug.
+- `Progress.revealSeconds` drives the hatch length on server and client. Change `Economy.reveal` and both follow.
 
 ## Docs to keep in sync
 README.md, TASKS.md, docs/{GAME_DESIGN,ARCHITECTURE,ECONOMY,RETENTION,MONETIZATION,ROADMAP,TESTING,CHANGELOG}.md

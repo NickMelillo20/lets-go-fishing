@@ -59,6 +59,11 @@ Patterns only. Never copy names, branding or assets from other games.
 - Each region adds at least 1 new species of every tier and 1 new mechanic or visual. A region that only adds numbers feels empty.
 - Income should rise about 2-4x per region. Prices should rise slightly faster, so the next region always takes some effort.
 
+### Simulation and docs
+- The sim prints slot, reel and income buys only for the first hour. For a full timeline, log every buy from a temporary copy in `out/` and check that its checkpoints match the real run.
+- Single seeds vary a lot (region completion most of all). Quote the median of seeds 1-3, and the range for targets.
+- After a retune, grep GAME_DESIGN and ECONOMY for old income, offline and depth numbers too: they are repeated in prose.
+
 ### Sinks and faucets
 - Faucets: pen income (passive), quests, milestones. Passive income inflates prices offline, so cap offline earnings (suggest 8 hours at 50%).
 - Sinks: rods, capacity, region gates, egg and bait cost, cosmetics. Add one repeatable sink for each new faucet.

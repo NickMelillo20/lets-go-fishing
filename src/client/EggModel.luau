@@ -51,6 +51,7 @@ export type Egg = {
 	setColor: (self: Egg, color: Color3) -> (),
 	setQuality: (self: Egg, shine: string) -> (),
 	crack: (self: Egg, amount: number) -> (),
+	veins: (self: Egg, color: Color3) -> (),
 	idle: (self: Egg, now: number, shake: number, calm: boolean) -> (),
 	pop: (self: Egg, layer: Instance, power: number, calm: boolean) -> (),
 	color: Color3,
@@ -170,6 +171,24 @@ function EggModel.crack(self: Egg, amount: number)
 	for i, seg in self.cracks do
 		local fromMid = math.abs(i - (n + 1) / 2) * 2
 		seg.Transparency = if fromMid < shown then 0 else 1
+	end
+end
+
+-- Turns the crack ring into two glowing jagged cracks that climb the front from the bottom (world hatch).
+function EggModel.veins(self: Egg, color: Color3)
+	local half = #self.cracks // 2
+	local function point(side: number, step: number): Vector3
+		local zig = if step % 2 == 0 then 0.17 else -0.17
+		return onSurface(side * 0.42 + zig, -0.85 + step * 0.3, 0.02).Position
+	end
+	for i, seg in self.cracks do
+		local side = if i <= half then 1 else -1
+		local step = if i <= half then half - i else i - half - 1 -- crack() starts at the middle index = the bottom
+		local a, b = point(side, step), point(side, step + 1)
+		seg.Material = Enum.Material.Neon
+		seg.Color = color
+		seg.Size = Vector3.new(0.11, 0.09, (b - a).Magnitude + 0.05)
+		seg.CFrame = CFrame.lookAt((a + b) / 2, b)
 	end
 end
 

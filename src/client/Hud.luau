@@ -1,8 +1,8 @@
 --!strict
--- Always-on HUD: one coin pill (interpolated between syncs, "+" opens the Shop) with a reach chip under
--- it, the goal text, a 5-tile menu (Shop, Quests, Index, Rewards, Inventory), a
--- settings gear and boost timers. Coins fly to the
--- pill on every gain and from it on every spend.
+-- Always-on HUD. Bottom left: Reach over coins as big outlined numbers (coins interpolated between syncs,
+-- "+" opens the Shop). Top: the goal text, a settings gear, the Lucky Waters chip and boost timers. Left: a
+-- 5-tile menu (Shop, Quests, Index, Rewards, Inventory). Coins fly to the counter on every gain and from it
+-- on every spend.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -27,49 +27,19 @@ local PlaytimePanel = require(script.Parent.PlaytimePanel)
 
 local screen = Ui.screen("Hud", 1)
 
--- top right: [coin pill][gear], reach chip under the pill
+-- top right: gear, then the Lucky Waters chip and boost timers under it
 local topRight = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -10, 0, 6),
-	Size = UDim2.fromOffset(264 + 8 + 76, 84 + 6 + 42 + 6 + 40),
+	Size = UDim2.fromOffset(264, 84 + 40),
 	BackgroundTransparency = 1,
 	Parent = screen,
 })
 Ui.fit(topRight)
-local pill = Ui.make("Frame", {
-	Size = UDim2.fromOffset(264, 84),
-	BackgroundColor3 = Ui.colors.panel,
-	Parent = topRight,
-}, { Ui.corner(42), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
-local pillScale = Ui.make("UIScale", { Parent = pill })
-local coinIcon = Ui.icon("coin", 58)
-coinIcon.Position = UDim2.new(0, 42, 0.5, 0)
-coinIcon.Parent = pill
-local coinsLabel = Ui.label("0", {
-	Position = UDim2.fromOffset(76, 6),
-	Size = UDim2.fromOffset(102, 46),
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Ui.colors.money,
-	Parent = pill,
-})
-local rateLabel = Ui.label("+0/s", {
-	Position = UDim2.fromOffset(76, 52),
-	Size = UDim2.fromOffset(102, 24),
-	TextXAlignment = Enum.TextXAlignment.Left,
-	TextColor3 = Ui.colors.muted,
-	Parent = pill,
-})
--- 76 px at the 0.6 phone scale = a 46 px touch target
-Ui.button("+", Ui.colors.good, Ui.toggle("ShopPanel", ShopPanel.open), {
-	Name = "ShopPlus",
-	AnchorPoint = Vector2.new(1, 0.5),
-	Position = UDim2.new(1, -4, 0.5, 0),
-	Size = UDim2.fromOffset(76, 76),
-	Parent = pill,
-})
 local gear = Ui.button("", Color3.fromHex("#7A8299"), Ui.toggle("SettingsPanel", SettingsPanel.open), {
 	Name = "Settings",
-	Position = UDim2.fromOffset(264 + 8, 4),
+	AnchorPoint = Vector2.new(1, 0),
+	Position = UDim2.new(1, 0, 0, 0),
 	Size = UDim2.fromOffset(76, 76),
 	Parent = topRight,
 })
@@ -77,28 +47,77 @@ local gearIcon = Ui.icon("settings", 50)
 gearIcon.Position = UDim2.fromScale(0.5, 0.5)
 gearIcon.Parent = gear
 
--- reach chip: "1,200m reach"; while training at the pond it reads "+X m/s" in green and pulses
-local reachChip = Ui.make("Frame", {
-	Position = UDim2.fromOffset(24, 84 + 6),
-	Size = UDim2.fromOffset(216, 42),
-	BackgroundColor3 = Ui.colors.panel,
-	Parent = topRight,
-}, { Ui.corner(21), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
-local reachScale = Ui.make("UIScale", { Parent = reachChip })
-local reachIcon = Ui.icon("reach", 36)
-reachIcon.Position = UDim2.fromOffset(24, 21)
-reachIcon.Parent = reachChip
-local reachLabel = Ui.label("", {
-	Position = UDim2.fromOffset(46, 4),
-	Size = UDim2.fromOffset(162, 34),
-	TextXAlignment = Enum.TextXAlignment.Left,
-	Parent = reachChip,
+-- bottom left: Reach over coins, no boxes, just a big icon and outlined numbers
+local stats = Ui.make("Frame", {
+	AnchorPoint = Vector2.new(0, 1),
+	Position = UDim2.new(0, 14, 1, -10),
+	Size = UDim2.fromOffset(440, 136),
+	BackgroundTransparency = 1,
+	Parent = screen,
+})
+Ui.fit(stats)
+-- one row: icon, big number, small rate right after it
+local function statRow(
+	icon: string,
+	y: number,
+	color: Color3,
+	rateColor: Color3
+): (Frame, GuiObject, TextLabel, TextLabel)
+	local row = Ui.make("Frame", {
+		Position = UDim2.fromOffset(0, y),
+		Size = UDim2.new(1, 0, 0, 64),
+		BackgroundTransparency = 1,
+		Parent = stats,
+	})
+	local art = Ui.icon(icon, 60)
+	art.Position = UDim2.fromOffset(32, 32)
+	art.Parent = row
+	local texts = Ui.make("Frame", {
+		Position = UDim2.fromOffset(74, 0),
+		Size = UDim2.new(1, -74, 1, 0),
+		BackgroundTransparency = 1,
+		Parent = row,
+	}, {
+		Ui.make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 10),
+		}),
+	})
+	local function text(size: number, textColor: Color3, order: number): TextLabel
+		local l = Ui.label("0", {
+			AutomaticSize = Enum.AutomaticSize.X,
+			Size = UDim2.fromOffset(0, size + 8),
+			TextScaled = false,
+			TextSize = size,
+			TextColor3 = textColor,
+			LayoutOrder = order,
+			Parent = texts,
+		});
+		(l:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = if size > 40 then 4 else 3
+		return l
+	end
+	return row, art, text(50, color, 1), text(30, rateColor, 2)
+end
+local reachRow, _, reachLabel, reachRateLabel = statRow("reach", 0, Color3.fromHex("#5CC8FF"), Ui.colors.accent)
+local pill, coinIcon, coinsLabel, rateLabel = statRow("coin", 70, Ui.colors.money, Ui.colors.accent)
+local pillScale = Ui.make("UIScale", { Parent = pill })
+local reachScale = Ui.make("UIScale", { Parent = reachRow })
+-- small "+" on the coin. Hidden on touch, where the thumbstick owns this corner (the Shop tile does the same).
+local plus = Ui.button("+", Ui.colors.good, Ui.toggle("ShopPanel", ShopPanel.open), {
+	Name = "ShopPlus",
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.fromOffset(56, 54),
+	Size = UDim2.fromOffset(34, 34),
+	ZIndex = 3,
+	Parent = pill,
 })
 
--- Lucky Waters chip under the reach chip: glowing green countdown while the server event runs,
+-- Lucky Waters chip under the gear: glowing green countdown while the server event runs,
 -- dim "in m:ss" otherwise. Times come from workspace attributes LuckyUntil / LuckyNext.
 local luckyChip = Ui.make("Frame", {
-	Position = UDim2.fromOffset(24, 84 + 6 + 42 + 6),
+	Position = UDim2.fromOffset(24, 84),
 	Size = UDim2.fromOffset(240, 40),
 	BackgroundColor3 = Ui.colors.panel,
 	Visible = false,
@@ -257,7 +276,7 @@ end)
 -- under the Lucky Waters chip (same parent, so it scales and moves with it): active boost timers
 local boostList = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, 0, 0, 84 + 6 + 42 + 6 + 40 + 8),
+	Position = UDim2.new(1, 0, 0, 84 + 40 + 8),
 	Size = UDim2.fromOffset(240, 134),
 	BackgroundTransparency = 1,
 	Parent = topRight,
@@ -278,12 +297,23 @@ local luckFrame, coinFrame = luckChip.Parent :: Frame, coinChip.Parent :: Frame
 local reachBoostFrame = reachBoostChip.Parent :: Frame
 
 -- Touch: the thumbstick owns the bottom-left, so the menu hugs the top-left and the goal text narrows
--- to fit between the menu and the pill. Mouse/gamepad: menu mid-left.
+-- to fit between the menu and the counter. Mouse/gamepad: menu mid-left.
 Ui.onInput(function(input)
 	local touch = input == "Touch"
 	menu.AnchorPoint = if touch then Vector2.new(0, 0) else Vector2.new(0, 0.5)
 	menu.Position = if touch then UDim2.fromOffset(10, 8) else UDim2.new(0, 14, 0.45, 0)
 	giftColumn.AnchorPoint, giftColumn.Position = menu.AnchorPoint, menu.Position
+	plus.Visible = not touch
+	-- phone: beside the menu tiles, rate under the number, so the row ends before the centered CAST button
+	stats.Position = if touch then UDim2.new(0, 10 + 96 * Ui.scaleFactor(), 1, -10) else UDim2.new(0, 14, 1, -10)
+	for number, small in { [reachLabel] = reachRateLabel, [coinsLabel] = rateLabel } do
+		local row = (number.Parent :: Instance):FindFirstChildOfClass("UIListLayout") :: UIListLayout
+		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
+		row.Padding = UDim.new(0, if touch then 0 else 10)
+		number.TextSize, small.TextSize = if touch then 36 else 50, if touch then 22 else 30
+		number.Size = UDim2.fromOffset(0, if touch then 38 else 58)
+		small.Size = UDim2.fromOffset(0, if touch then 26 else 38)
+	end
 	objectiveLabel.Position = if touch then UDim2.new(0.45, 0, 0, 10) else UDim2.new(0.5, 0, 0, 10)
 	objectiveLabel.Size = if touch then UDim2.new(0.36, 0, 0, 40) else UDim2.new(0.46, 0, 0, 46)
 end)
@@ -339,13 +369,13 @@ local function flyCoins(a: Vector2, b: Vector2, n: number, onLand: () -> ())
 	end
 end
 
--- Coins jumped (reward, sale, claim) or dropped (purchase) between syncs: fly coins, punch the pill,
+-- Coins jumped (reward, sale, claim) or dropped (purchase) between syncs: fly coins, punch the counter,
 -- float the change. Reduced motion: no flight, just the float.
 local function coinPop(delta: number)
 	local source = Ui.pressedAt()
 	local float = Ui.label(`{if delta > 0 then "+" else "-"}{NumberFormat.short(math.floor(math.abs(delta)))}`, {
 		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromOffset(76, 0),
+		Position = UDim2.fromOffset(78, 6),
 		Size = UDim2.fromOffset(160, 34),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = if delta > 0 then Ui.colors.money else Ui.colors.bad,
@@ -353,7 +383,7 @@ local function coinPop(delta: number)
 		Parent = pill,
 	})
 	TweenService:Create(float, TweenInfo.new(0.8, Enum.EasingStyle.Quad), {
-		Position = float.Position + UDim2.fromOffset(0, 30),
+		Position = float.Position - UDim2.fromOffset(0, 40),
 		TextTransparency = 1,
 	}):Play()
 	task.delay(0.85, function()
@@ -405,7 +435,7 @@ local function onData(d: any)
 	lastReach = d.reach
 	local perSecond = AnimalStats.rod(d).train * Economy.training.perSecond * State.pondMult()
 	reachRate = if perSecond < 10 then string.format("%.2g", perSecond) else NumberFormat.short(perSecond)
-	reachLabel.Text = `{NumberFormat.meters(d.reach)} reach`
+	reachLabel.Text = NumberFormat.meters(d.reach)
 	local goal = Objective(d)
 	if goal ~= objectiveLabel.Text then
 		objectiveLabel.Text = goal
@@ -447,10 +477,8 @@ task.spawn(function()
 			giftCaption.Text = if ready then "CLAIM!" elseif nextIn then clock(math.max(0, math.ceil(nextIn))) else ""
 			giftCaption.TextColor3 = if ready then Ui.colors.accent else Ui.colors.text
 			local training = os.clock() < trainingUntil
-			reachLabel.Text = if training
-				then `{NumberFormat.meters(d.reach)}  +{reachRate}m/s`
-				else `{NumberFormat.meters(d.reach)} reach`
-			reachLabel.TextColor3 = if training then Ui.colors.money else Ui.colors.text
+			reachRateLabel.Text = if training then `+{reachRate}m/s` else "reach"
+			reachRateLabel.TextColor3 = if training then Ui.colors.accent else Ui.colors.text
 		end
 		local serverNow = workspace:GetServerTimeNow()
 		local untilT, nextT = workspace:GetAttribute("LuckyUntil") or 0, workspace:GetAttribute("LuckyNext") or 0

@@ -239,7 +239,7 @@ local steps: { [number]: (data: any) -> () } = {
 	-- and how far into it they were. 2x Reach boost added.
 	[10] = function(data)
 		local old = { 0, 1000, 11000, 60000, 550000, 3000000, 15000000, 50000000, 100000000 }
-		local new = { 0, 500, 2500, 6000, 12000, 22000, 35000, 50000, 100000 }
+		local new = { 0, 500, 1750, 4000, 7500, 15000, 28000, 50000, 100000 }
 		local function convert(m: number): number
 			for i = #old - 1, 1, -1 do
 				if m >= old[i] then

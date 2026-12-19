@@ -31,7 +31,7 @@ local Formulas = require("../src/shared/Util/Formulas")
 local Genetics = require("../src/shared/Util/Genetics")
 local NumberFormat = require("../src/shared/Util/NumberFormat")
 
-local CAST_OVERHEAD = 12 + Economy.fishing.dive.aimSeconds * Economy.fishing.dive.pace -- meter 2, reveal 3, carry + place 4, walk back 3, plus the on-screen aim window
+local CAST_OVERHEAD = 14 + Economy.fishing.dive.aimSeconds * Economy.fishing.dive.pace -- meter 2, reveal 5, carry + place 4, walk back 3, plus the on-screen aim window
 local REEL_UP = 0.6 -- matches FishingService
 local TRAIN_SHARE = 0.4
 local BACKFILL_EVERY = 4
@@ -42,6 +42,8 @@ local CHECKPOINTS = {
 	45 * 60,
 	3600,
 	2 * 3600,
+	3 * 3600,
+	4 * 3600,
 	5 * 3600,
 	10 * 3600,
 	25 * 3600,

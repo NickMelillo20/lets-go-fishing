@@ -213,10 +213,11 @@ function onPick(player: Player, index: number)
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
 	DataService.markDirty(player)
 
-	-- client: catch beat, egg shakes 0.6 s per quality step, quality pop (bigger for Shiny/Prismatic), reveal
-	local qRank = AnimalStats.shineRank(result.animal.shine)
-	local revealAt = CATCH_BEAT + 0.6 * (qRank + 1) + 0.7 + qRank * 0.45 + 0.2 -- Reveal: SHAKE per step, then the pop
-	busyUntil[player] = os.clock() + revealAt + REEL_UP
+	-- the rest (rare-catch news, milestone toast) waits until the client's hatch shows the name
+	local a = result.animal
+	local qRank = AnimalStats.shineRank(a.shine)
+	local revealAt = CATCH_BEAT + Progress.revealSeconds(qRank, a.size ~= "Normal" or a.mutation ~= "None")
+	busyUntil[player] = os.clock() + CATCH_BEAT + 1.5 + REEL_UP -- the hatch can be skipped, so this is only a floor
 	Net.fire(player, "FishResult", {
 		egg = dive.egg.id,
 		luck = dive.luck,

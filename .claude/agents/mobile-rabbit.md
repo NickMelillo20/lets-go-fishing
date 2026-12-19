@@ -22,3 +22,8 @@ You own (when bigwabbit assigns them): `src/client/Ui.luau`, `src/client/Hud.lua
 - In Studio, use the device emulator sizes: iPhone SE landscape (667×375), a mid Android (800×360) and an iPad (1024×768). Screenshot each when bigwabbit asks for a playtest.
 
 Report: what changed per screen, the smallest size tested, and any screen that still doesn't fit.
+
+## Playbook (learned 2026-12-18)
+- A 667x375 phone has only about 296-317 px of usable height (top bar 58, home bar 21). `Ui.panel` takes 86 more, so a panel body is about 200-220 px. Budget rows from that before anything else.
+- `Ui.label` never goes under 14 px: longer text is cut, not shrunk. In narrow cards lower `MinTextSize` to 10 or allow two lines.
+- Bottom-left HUD has about 130 px on a phone: menu tiles end at x = 60, the 260 px CAST button (no `Ui.fit`) starts at x = 203.

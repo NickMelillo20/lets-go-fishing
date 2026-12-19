@@ -308,11 +308,11 @@ for _, d in
 	{
 		-- id number (kept from older depths: saves store claimed ids), region, its Config/Eggs minDepth, flat Reach
 		{ 50, "Kelpwood Forest", 500, 100 },
-		{ 300, "Sapphire Reef", 2500, 250 },
-		{ 2000, "Sunken Shipwreck", 6000, 500 },
-		{ 12000, "Twilight Waters", 12000, 750 },
-		{ 80000, "Midnight Trench", 22000, 1000 },
-		{ 500000, "Abyssal Kingdom", 35000, 1500 },
+		{ 300, "Sapphire Reef", 1750, 250 },
+		{ 2000, "Sunken Shipwreck", 4000, 500 },
+		{ 12000, "Twilight Waters", 7500, 750 },
+		{ 80000, "Midnight Trench", 15000, 1000 },
+		{ 500000, "Abyssal Kingdom", 28000, 1500 },
 		{ 3000000, "The Forgotten Deep", 50000, nil },
 	}
 do

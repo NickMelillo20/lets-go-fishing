@@ -1,6 +1,6 @@
 --!strict
--- Hatch sequence: egg shake for hatchSeconds (skippable), flash, then the result:
--- one hatch = big card with a spinning 3D preview; a batch = grid of small cards.
+-- Hatch reveals. One hatch plays in the world (HatchStage). A batch (eggs left in old saves) plays here:
+-- egg shake for hatchSeconds (skippable), flash, then a grid of small cards.
 -- Shows exactly the server result with its real odds ("1 in X"); no fake near-misses. Reduced motion: no shake, flash or confetti.
 
 local Players = game:GetService("Players")
@@ -15,190 +15,13 @@ local Ui = require(script.Parent.Ui)
 local preview = require(script.Parent.AnimalPreview)
 local Sfx = require(script.Parent.Sfx)
 local EggModel = require(script.Parent.EggModel)
+local HatchStage = require(script.Parent.HatchStage)
+local Fx = require(script.Parent.RevealFx)
+
+local confetti, rays, letterbox = Fx.confetti, Fx.rays, Fx.letterbox
+local tween, shockwave, sparks, shakeFrame = Fx.tween, Fx.shockwave, Fx.sparks, Fx.shakeFrame
 
 local CARD_SECONDS = 10
-
-local function confetti(screen: ScreenGui, color: Color3)
-	local rng = Random.new()
-	for _ = 1, 50 do
-		local piece = Ui.make("Frame", {
-			BackgroundColor3 = if rng:NextNumber() < 0.5 then color else Color3.fromHSV(rng:NextNumber(), 0.7, 1),
-			BorderSizePixel = 0,
-			Size = UDim2.fromOffset(rng:NextInteger(8, 14), rng:NextInteger(12, 20)),
-			Position = UDim2.new(rng:NextNumber(), 0, -0.05, 0),
-			Rotation = rng:NextNumber(0, 360),
-			ZIndex = 10,
-			Parent = screen,
-		})
-		local t = TweenService:Create(
-			piece,
-			TweenInfo.new(rng:NextNumber(1.5, 2.8), Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-			{
-				Position = UDim2.new(piece.Position.X.Scale + rng:NextNumber(-0.1, 0.1), 0, 1.05, 0),
-				Rotation = piece.Rotation + rng:NextNumber(-360, 360),
-			}
-		)
-		t.Completed:Connect(function()
-			piece:Destroy()
-		end)
-		t:Play()
-	end
-end
-
--- Spinning light rays behind a reveal: spokes through the center, faded at both ends.
-local function rays(parent: Instance, color: Color3, position: UDim2, size: number): Frame
-	local holder = Ui.make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = position,
-		Size = UDim2.fromOffset(size, size),
-		BackgroundTransparency = 1,
-		Parent = parent,
-	})
-	for i = 0, 11 do
-		Ui.make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(0, size * 0.09, 1, 0),
-			Rotation = i * 15,
-			BackgroundColor3 = color,
-			BorderSizePixel = 0,
-			Parent = holder,
-		}, {
-			Ui.make("UIGradient", {
-				Rotation = 90,
-				Transparency = NumberSequence.new({
-					NumberSequenceKeypoint.new(0, 1),
-					NumberSequenceKeypoint.new(0.5, 0.35),
-					NumberSequenceKeypoint.new(1, 1),
-				}),
-			}),
-		})
-	end
-	return holder
-end
-
--- Black bars that slide in at the top and bottom, like a cutscene.
-local function letterbox(screen: ScreenGui, reduced: boolean): TextLabel
-	local h = 0.1
-	for _, top in { true, false } do
-		local bar = Ui.make("Frame", {
-			AnchorPoint = Vector2.new(0, if top then 0 else 1),
-			Position = UDim2.fromScale(0, if top then 0 else 1),
-			Size = UDim2.fromScale(1, if reduced then h else 0),
-			BackgroundColor3 = Color3.new(0, 0, 0),
-			BorderSizePixel = 0,
-			ZIndex = 4,
-			Parent = screen,
-		})
-		TweenService:Create(bar, TweenInfo.new(0.3), { Size = UDim2.fromScale(1, h) }):Play()
-	end
-	return Ui.label(Ui.prompt("CLICK TO CONTINUE", "PRESS A TO CONTINUE", "TAP TO CONTINUE"), {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -14),
-		Size = UDim2.new(0.5, 0, 0.05, 0),
-		TextColor3 = Color3.fromRGB(200, 200, 200),
-		ZIndex = 5,
-		Parent = screen,
-	})
-end
-
-local function tween(
-	obj: Instance,
-	seconds: number,
-	props: { [string]: any },
-	style: Enum.EasingStyle?,
-	dir: Enum.EasingDirection?
-)
-	local t = TweenService:Create(
-		obj,
-		TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out),
-		props
-	)
-	t:Play()
-	return t
-end
-
--- Expanding ring that fades out (shockwave).
-local function shockwave(parent: Instance, position: UDim2, color: Color3, size: number)
-	local ring = Ui.make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = position,
-		Size = UDim2.fromOffset(40, 40),
-		BackgroundTransparency = 1,
-		ZIndex = 6,
-		Parent = parent,
-	}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }) })
-	local stroke = Ui.make("UIStroke", { Color = color, Thickness = 10, Parent = ring })
-	tween(ring, 0.5, { Size = UDim2.fromOffset(size, size) })
-	tween(stroke, 0.5, { Thickness = 0, Transparency = 1 })
-	task.delay(0.55, function()
-		ring:Destroy()
-	end)
-end
-
--- Sparks flying out from a point.
-local function sparks(parent: Instance, position: UDim2, color: Color3, count: number, reach: number)
-	local rng = Random.new()
-	for i = 1, count do
-		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
-		local d = reach * rng:NextNumber(0.6, 1.1)
-		local size = rng:NextInteger(8, 16)
-		local spark = Ui.make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = position,
-			Size = UDim2.fromOffset(size, size),
-			Rotation = math.deg(a) + 45,
-			BackgroundColor3 = if rng:NextNumber() < 0.7 then color else Color3.new(1, 1, 1),
-			BorderSizePixel = 0,
-			ZIndex = 7,
-			Parent = parent,
-		})
-		tween(spark, rng:NextNumber(0.45, 0.7), {
-			Position = position + UDim2.fromOffset(math.cos(a) * d, math.sin(a) * d),
-			Size = UDim2.fromOffset(2, 2),
-			BackgroundTransparency = 1,
-		})
-		task.delay(0.75, function()
-			spark:Destroy()
-		end)
-	end
-end
-
--- Shake a frame around its resting position for `seconds`.
-local function shakeFrame(frame: GuiObject, amp: number, seconds: number)
-	local home = frame.Position
-	local rng = Random.new()
-	task.spawn(function()
-		local t0 = os.clock()
-		while os.clock() - t0 < seconds and frame.Parent do
-			local k = 1 - (os.clock() - t0) / seconds
-			frame.Position = home + UDim2.fromOffset(rng:NextNumber(-amp, amp) * k, rng:NextNumber(-amp, amp) * k)
-			task.wait()
-		end
-		frame.Position = home
-	end)
-end
-
-local function tagLine(animal: any, oneIn: number?): string
-	local tags = {}
-	if animal.mutation ~= "None" then
-		table.insert(tags, animal.mutation)
-	end
-	if animal.size ~= "Normal" then
-		table.insert(tags, animal.size)
-	end
-	if oneIn then
-		table.insert(tags, `1 in {NumberFormat.short(oneIn)}`)
-	end
-	return if #tags > 0 then table.concat(tags, " • ") else "Normal size"
-end
-
--- quality ladder, Normal first (Config/Shines is rarest first)
-local TIERS = table.clone(AnimalStats.shines)
-table.sort(TIERS, function(a, b)
-	return a.oneIn < b.oneIn
-end)
-local SHAKE = 0.6 -- s per egg shake in the quality climb
 
 -- The egg's own quality roll (server sends result.quality; older results carry it on the animal).
 local function qualityOf(r: any): any
@@ -232,9 +55,11 @@ end
 
 local Reveal = {}
 
--- climb: the cast flow (one result): the egg climbs rarity tiers instead of shaking, and the
--- reveal closes itself sooner. onClose runs when the reveal is gone.
-function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, climb: boolean?, onClose: (() -> ())?)
+function Reveal.play(results: { any }, hatchSeconds: number, eggId: string)
+	if #results == 1 then
+		HatchStage.play(results[1], eggId)
+		return
+	end
 	Ui.closePanel()
 	local reduced = State.data ~= nil and State.data.settings.reducedMotion == true
 	local egg = AnimalStats.egg[eggId]
@@ -288,7 +113,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	})
 	local stage = Ui.make("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = screen })
 
-	-- 1. egg: shakes (bag hatch) or climbs rarity tiers (cast hatch)
+	-- 1. egg: shakes
 	local egg3d = EggModel.new(if egg then Color3.fromHex(egg.color) else Color3.new(1, 1, 1), {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.45),
@@ -342,10 +167,8 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	local shake = RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		local t = now - start
-		local amp = if climb then intensity else math.min(1, t / hatchSeconds)
-		if not climb then
-			egg3d:crack(amp - 0.3)
-		end
+		local amp = math.max(intensity, math.min(1, t / hatchSeconds))
+		egg3d:crack(amp - 0.3)
 		egg3d:idle(now, amp, reduced)
 		if not reduced then
 			-- the egg drifts around the stage a little (calmer as tension builds)
@@ -363,44 +186,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	-- plus size and mutation). Rarity color sets the backdrop; the egg look and the pop follow quality.
 	tint.BackgroundColor3 = bestColor
 	tint.BackgroundTransparency = 0.6
-	if climb then
-		-- the luck climb: the egg bounces once per tier. Beat the tier -> BIG bounce, rank up, show its
-		-- 1/N; miss -> small bounce and a crack, climb over. Real server result, no fake near-miss.
-		-- Fast Reveal skips this. Server timing: FishingService revealAt (SHAKE s per bounce).
-		status.Text = "Normal  1/1"
-		status.TextColor3 = Color3.new(1, 1, 1)
-		for step = 1, qRank + 1 do
-			local up = step <= qRank
-			local t0 = os.clock()
-			while not skipped and os.clock() - t0 < SHAKE do
-				local k = (os.clock() - t0) / SHAKE
-				intensity = math.sin(k * math.pi) * (if up then 0.5 + step * 0.08 else 0.3)
-				task.wait()
-			end
-			intensity = 0
-			if skipped then
-				break
-			end
-			local tier = TIERS[step + 1]
-			if up and tier then
-				egg3d:setQuality(tier.id)
-				status.Text = qualityText(tier.id)
-				status.TextColor3 = Color3.fromHex(tier.color :: string)
-				Sfx.play("tick", 1.1 + step * 0.15)
-				if not reduced then
-					eggScale.Scale = 1.25 + step * 0.04
-					tween(eggScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-					statusScale.Scale = 1.5
-					tween(statusScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-				end
-			elseif tier then
-				egg3d:crack(0.5) -- missed the next tier: it cracks
-				Sfx.play("tick", 0.7)
-			end
-		end
-	else
-		waitFor(hatchSeconds)
-	end
+	waitFor(hatchSeconds)
 	-- quality lands: the egg turns gold / rainbow; bigger punch for better quality
 	local eggPos = UDim2.fromScale(0.5, 0.45)
 	egg3d:setQuality(bestQ.shine)
@@ -478,174 +264,57 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 	-- 3. result
 	local conns: { RBXScriptConnection } = {}
 	local hint = letterbox(screen, reduced)
-	local card
-	if #results == 1 then
-		local animal = results[1].animal
-		local shine = AnimalStats.shine[animal.shine or "None"]
-		local prismatic = shine.indexAs == "Prismatic"
-		local color = Color3.fromHex(AnimalStats.rarity[animal.rarity].color) -- rarity stays the base color
-		local shineColor = if shine.color then Color3.fromHex(shine.color) else color
-		card = Ui.make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5), -- so the pop-in scales from the center
-			Position = UDim2.fromScale(0.5, 0.5),
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			Parent = screen,
-		})
-		local glow = rays(card, shineColor:Lerp(Color3.new(1, 1, 1), 0.5), UDim2.fromScale(0.5, 0.52), 760)
-		local _, model = preview(card, animal, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.52),
-			Size = UDim2.fromScale(0.42, 0.5),
-			ZIndex = 2,
-		})
-		local angle = 0
-		table.insert(
-			conns,
-			RunService.RenderStepped:Connect(function(dt)
-				angle += dt * 0.9
-				model:PivotTo(CFrame.Angles(0, angle, 0)) -- ViewportFrame has no physics, so pivot moves every part
-				if not reduced then
-					glow.Rotation += dt * (if shine.id ~= "None" then 45 else 20)
-					if prismatic then
-						for i, ray in glow:GetChildren() do
-							if ray:IsA("Frame") then
-								ray.BackgroundColor3 = Color3.fromHSV((os.clock() * 0.4 + i / 12) % 1, 0.6, 1)
-							end
-						end
-					end
-				end
-			end)
+	local card = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(0.9, 0, 0.72, 0),
+		BackgroundTransparency = 1,
+		Parent = screen,
+	}, { Ui.make("UISizeConstraint", { MaxSize = Vector2.new(760, 520) }) })
+	Ui.label(`{#results} HATCHED!`, {
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(1, 0, 0, 56),
+		Parent = card,
+	})
+	local grid = Ui.make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 66),
+		Size = UDim2.new(1, 0, 1, -66),
+		Parent = card,
+	}, {
+		Ui.make("UIGridLayout", {
+			CellSize = UDim2.new(0.2, -10, 0.5, -10),
+			CellPadding = UDim2.fromOffset(10, 10),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
+		}),
+	})
+	for i, r in results do
+		local a = r.animal
+		local color = Color3.fromHex(AnimalStats.rarity[a.rarity].color)
+		local cell = Ui.make(
+			"Frame",
+			{ BackgroundColor3 = color:Lerp(Ui.colors.panel, 0.45), LayoutOrder = i, Parent = grid },
+			{ Ui.corner(14), Ui.stroke(Ui.colors.ink, 3), Ui.shine() }
 		)
-		if results[1].newDiscovery then
-			local text = "📖 NEW IN INDEX!" -- milestone progress lives in Rewards, not here
-			Ui.label(text, {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.375),
-				Size = UDim2.fromScale(0.7, 0.05),
-				TextColor3 = Color3.fromHex("#7CFFB0"),
-				ZIndex = 4,
-				Parent = card,
-			})
-		end
-		-- quality line: the egg's own roll, always shown
-		local quality = Ui.label(if shine.id == "None" then "Normal quality" else qualityText(shine.id), {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.31),
-			Size = UDim2.fromScale(0.6, if shine.id == "None" then 0.05 else 0.08),
-			TextColor3 = if shine.id == "None" then Ui.colors.muted else shineColor,
-			ZIndex = 4,
-			Parent = card,
+		preview(cell, a, { Size = UDim2.fromScale(1, 0.58) })
+		Ui.label(a.rarity, {
+			Position = UDim2.fromScale(0.05, 0.58),
+			Size = UDim2.fromScale(0.9, 0.14),
+			TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.3),
+			Parent = cell,
 		})
-		if shine.id ~= "None" then
-			local bannerScale = Ui.make("UIScale", { Parent = quality })
-			table.insert(
-				conns,
-				RunService.RenderStepped:Connect(function()
-					bannerScale.Scale = 1 + 0.08 * math.sin(os.clock() * 7)
-					if prismatic then
-						quality.TextColor3 = Color3.fromHSV((os.clock() * 0.5) % 1, 0.55, 1)
-					end
-				end)
-			)
-		end
-		Ui.label(AnimalStats.fullName(animal):upper(), {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.12),
-			Size = UDim2.fromScale(0.8, 0.11),
-			ZIndex = 3,
-			Parent = card,
-		})
-		Ui.label(animal.rarity, {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.23),
-			Size = UDim2.fromScale(0.5, 0.06),
-			TextColor3 = color,
-			ZIndex = 3,
-			Parent = card,
-		})
-		Ui.label(`+{NumberFormat.short(AnimalStats.income(animal))}/s`, {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.71),
-			Size = UDim2.fromScale(0.5, 0.075),
+		Ui.label(
+			AnimalStats.name(a),
+			{ Position = UDim2.fromScale(0.05, 0.72), Size = UDim2.fromScale(0.9, 0.13), Parent = cell }
+		)
+		Ui.label(`+{NumberFormat.short(AnimalStats.income(a))}/s`, {
+			Position = UDim2.fromScale(0.05, 0.85),
+			Size = UDim2.fromScale(0.9, 0.12),
 			TextColor3 = Ui.colors.money,
-			ZIndex = 3,
-			Parent = card,
+			Parent = cell,
 		})
-		-- how lucky this was: the real odds of exactly this catch, big and tilted on the card corner
-		local oneIn = results[1].oneIn
-		if oneIn and oneIn > 1 then
-			Ui.label(`1/{NumberFormat.short(oneIn)}`, {
-				AnchorPoint = Vector2.new(1, 0),
-				Position = UDim2.fromScale(0.94, 0.4), -- clear of the letterbox bar and the HUD chips
-				Size = UDim2.fromScale(0.28, 0.14),
-				Rotation = 8,
-				TextColor3 = if oneIn >= 1000 then Color3.fromHex("#FF5CF0") else Color3.fromHex("#FFD23D"),
-				ZIndex = 4,
-				Parent = card,
-			})
-		end
-		Ui.label(tagLine(animal, nil):upper(), {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0.79),
-			Size = UDim2.fromScale(0.5, 0.055),
-			TextColor3 = if AnimalStats.size[animal.size].scale > 1 then Ui.colors.money else Ui.colors.muted,
-			ZIndex = 3,
-			Parent = card,
-		})
-	else
-		card = Ui.make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.new(0.9, 0, 0.72, 0),
-			BackgroundTransparency = 1,
-			Parent = screen,
-		}, { Ui.make("UISizeConstraint", { MaxSize = Vector2.new(760, 520) }) })
-		Ui.label(`{#results} HATCHED!`, {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.fromScale(0.5, 0),
-			Size = UDim2.new(1, 0, 0, 56),
-			Parent = card,
-		})
-		local grid = Ui.make("Frame", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(0, 66),
-			Size = UDim2.new(1, 0, 1, -66),
-			Parent = card,
-		}, {
-			Ui.make("UIGridLayout", {
-				CellSize = UDim2.new(0.2, -10, 0.5, -10),
-				CellPadding = UDim2.fromOffset(10, 10),
-				SortOrder = Enum.SortOrder.LayoutOrder,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			}),
-		})
-		for i, r in results do
-			local a = r.animal
-			local color = Color3.fromHex(AnimalStats.rarity[a.rarity].color)
-			local cell = Ui.make(
-				"Frame",
-				{ BackgroundColor3 = color:Lerp(Ui.colors.panel, 0.45), LayoutOrder = i, Parent = grid },
-				{ Ui.corner(14), Ui.stroke(Ui.colors.ink, 3), Ui.shine() }
-			)
-			preview(cell, a, { Size = UDim2.fromScale(1, 0.58) })
-			Ui.label(a.rarity, {
-				Position = UDim2.fromScale(0.05, 0.58),
-				Size = UDim2.fromScale(0.9, 0.14),
-				TextColor3 = color:Lerp(Color3.new(1, 1, 1), 0.3),
-				Parent = cell,
-			})
-			Ui.label(
-				AnimalStats.name(a),
-				{ Position = UDim2.fromScale(0.05, 0.72), Size = UDim2.fromScale(0.9, 0.13), Parent = cell }
-			)
-			Ui.label(`+{NumberFormat.short(AnimalStats.income(a))}/s`, {
-				Position = UDim2.fromScale(0.05, 0.85),
-				Size = UDim2.fromScale(0.9, 0.12),
-				TextColor3 = Ui.colors.money,
-				Parent = cell,
-			})
-		end
 	end
 
 	local closed = false
@@ -658,9 +327,6 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			c:Disconnect()
 		end
 		screen:Destroy()
-		if onClose then
-			onClose()
-		end
 	end
 	-- click anywhere to continue (after a beat, so the hatch click doesn't skip the reveal)
 	local shownAt = os.clock()
@@ -711,7 +377,7 @@ function Reveal.play(results: { any }, hatchSeconds: number, eggId: string, clim
 			end)
 		)
 	end
-	task.delay(if climb then 3 else CARD_SECONDS, close)
+	task.delay(CARD_SECONDS, close)
 end
 
 return Reveal
