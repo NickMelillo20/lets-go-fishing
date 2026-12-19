@@ -43,20 +43,6 @@ return function(test)
 		assert(Formulas.expCost(300, 1.9, 3) == 2100) -- 2057.7
 	end)
 
-	test("slotCost: x1.4 for 3 steps, then the step ramps +0.15 up to x4", function()
-		local p = { base = 300, early = 3, earlyGrowth = 1.4, ramp = 0.15, maxGrowth = 4 }
-		local want = { 300, 420, 590, 820, 1300, 2200, 4000, 8000, 17000, 40000, 97000, 250000, 700000, 2000000 }
-		for i, w in want do
-			assert(Formulas.slotCost(i - 1, p) == w, `slot {i}: {Formulas.slotCost(i - 1, p)} want {w}`)
-		end
-		local prev = 0
-		for level = 0, 40 do
-			local c = Formulas.slotCost(level, p)
-			assert(c > prev and (prev == 0 or c / prev <= 4.5), `slot {level + 1} step`)
-			prev = c
-		end
-	end)
-
 	test("animal income averages bases", function()
 		assert(Formulas.animalIncome({ 1, 1, 40 }, 5, 2, 1.5) == 14 * 5 * 2 * 1.5)
 	end)

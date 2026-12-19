@@ -32,7 +32,7 @@ return function(test)
 		local last = 0
 		assert(#Economy.playtime == 6)
 		for _, t in Economy.playtime do
-			assert(t.at > last and t.boost and (t.boost.luck or t.boost.coins or t.boost.reach))
+			assert(t.at > last and t.boost and (t.boost.luck or t.boost.coins or t.boost.reach or t.boost.reach3))
 			last = t.at
 		end
 	end)

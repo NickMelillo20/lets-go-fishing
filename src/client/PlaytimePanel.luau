@@ -96,21 +96,25 @@ local function card(list: Instance, i: number, tier: any, d: any): GuiObject?
 		TextColor3 = Ui.colors.accent,
 		Parent = frame,
 	})
-	-- reward: one icon + line per boost kind (luck green, coins gold); the 1 hour gift has both
+	-- reward: one icon + line per boost kind (luck green, coins gold); the 1 hour gift has all three
 	local kinds = {}
-	for _, id in { "luck", "coins", "reach" } do
+	for _, id in Progress.boostIds do
 		if tier.boost[id] then
 			table.insert(kinds, id)
 		end
 	end
 	for k, id in kinds do
-		local icon = Ui.icon(if id == "coins" then "coin" else id, if #kinds > 1 then 40 else 54)
+		local isReach = id == "reach" or id == "reach3"
+		local icon = Ui.icon(
+			if id == "coins" then "coin" elseif isReach then "reach" else id,
+			if #kinds > 2 then 32 elseif #kinds > 1 then 40 else 54
+		)
 		icon.Position = UDim2.new((2 * k - 1) / (2 * #kinds), 0, 0, 68)
 		icon.Parent = frame
-		Ui.label(`{Economy.boostMult}x {id:sub(1, 1):upper()}{id:sub(2)} {span(tier.boost[id])}`, {
-			Position = UDim2.fromOffset(4, 100 + (k - 1) * 22),
-			Size = UDim2.new(1, -8, 0, 20),
-			TextColor3 = if id == "luck" then Ui.colors.money elseif id == "reach" then Ui.colors.blue else GOLD,
+		Ui.label(`{Progress.boostName(id)} {span(tier.boost[id])}`, {
+			Position = UDim2.fromOffset(4, if #kinds > 2 then 94 + (k - 1) * 18 else 100 + (k - 1) * 22),
+			Size = UDim2.new(1, -8, 0, if #kinds > 2 then 18 else 20),
+			TextColor3 = if id == "luck" then Ui.colors.money elseif isReach then Ui.colors.blue else GOLD,
 			Parent = frame,
 		})
 	end

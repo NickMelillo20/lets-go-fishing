@@ -162,6 +162,7 @@ function AnimalStats.achievementProgress(data: any, q: any): number
 	local value = if q.kind == "region"
 		then AnimalStats.normalFound(data, AnimalStats.egg[q.region])
 		elseif q.kind == "collection" then AnimalStats.normalFound(data, nil)
+		elseif q.stat == "reach" then data.reach
 		else data.stats[q.stat] or 0
 	return math.min(value, q.goal)
 end
@@ -294,8 +295,8 @@ function AnimalStats.upgradeCost(id: string, level: number): number?
 	if id == "rod" then
 		return Economy.rods[level + 2].price
 	end
-	if id == "pens" then
-		return Formulas.slotCost(level, u)
+	if u.prices then
+		return u.prices[level + 1]
 	end
 	return Formulas.expCost(u.base, u.growth, level)
 end

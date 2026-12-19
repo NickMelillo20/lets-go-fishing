@@ -48,13 +48,13 @@ return function(test)
 			schemaVersion = 2,
 			upgrades = { line = 10, rodLuck = 9, reel = 1, pens = 3, income = 4 },
 		})
-		assert(out and math.abs(out.reach - 20 * 1.25 ^ 10 * 0.5) < 1e-6) -- halved by step 10 (1000 m -> 500 m)
+		assert(out and math.abs(out.reach - 20 * 1.25 ^ 10) < 1e-6) -- halved by step 10, doubled by step 11
 		assert(out.upgrades.rod == 2 and out.upgrades.reel == 1 and out.upgrades.line == nil)
 	end)
 
-	test("10 -> 11: Reach and deepest cast keep their region in the shallower ocean", function()
+	test("10 -> 12: Reach and deepest cast keep their region when the depths change", function()
 		for old, new in
-			{ [20] = 20, [1000] = 500, [6000] = 1125, [15000000] = 28000, [50000000] = 50000, [9e9] = 100000 }
+			{ [20] = 20, [1000] = 1000, [6000] = 2750, [15000000] = 200000, [50000000] = 400000, [9e9] = 800000 }
 		do
 			local out = Migrations.run({
 				schemaVersion = 10,
@@ -165,5 +165,26 @@ return function(test)
 	test("9 -> 10 adds zero Super Lucky Casts", function()
 		local out = Migrations.run({ schemaVersion = 9, coins = 5 })
 		assert(out and out.schemaVersion == Migrations.CURRENT and out.superCasts == 0)
+	end)
+
+	test("11 -> 12 adds the 3x Reach timer and keeps running boosts", function()
+		local out = Migrations.run({ schemaVersion = 11, boosts = { luck = 7, coins = 0, reach = 9 } })
+		assert(out and out.schemaVersion == Migrations.CURRENT)
+		assert(out.boosts.reach3 == 0 and out.boosts.luck == 7 and out.boosts.reach == 9)
+	end)
+
+	test("11 -> 12 keeps the region and the rod, and caps the slots", function()
+		for _, level in { 0, 7, 16 } do
+			local out =
+				Migrations.run({ schemaVersion = 11, reach = 28000, upgrades = { rod = level, pens = 20, reel = 3 } })
+			assert(out and out.reach == 200000 and out.upgrades.rod == level, `rod {level}`)
+			assert(out.upgrades.pens == 11 and out.upgrades.reel == 3)
+		end
+	end)
+
+	test("a new save starts at the current version with 0 m of Reach", function()
+		local Template = require("../src/server/Data/Template")
+		local out = Migrations.run(Template)
+		assert(Template.schemaVersion == Migrations.CURRENT and out and out.reach == 0)
 	end)
 end

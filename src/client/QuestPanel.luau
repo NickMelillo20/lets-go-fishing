@@ -42,6 +42,7 @@ local STAT_ICON = {
 	bestIncome = "coin",
 	trainSeconds = "reach",
 	bestDepth = "reach",
+	reach = "reach",
 	aquariumUpgrades = "upgrade",
 	capacityUpgrades = "upgrade",
 }

@@ -2,7 +2,7 @@
 -- steps[v] upgrades a save from schema v to v+1, in place on a copy. Append only; never edit old steps.
 -- Pure (no Roblox APIs) so tests/migrations.spec.luau can run it under Lune.
 
-local CURRENT = 11
+local CURRENT = 12
 
 -- Schema 7 snapshot: Normal non-Secret species per region (Config/Eggs at the time), to count completed regions.
 local REGIONS_V7: { { string } } = {
@@ -248,11 +248,32 @@ local steps: { [number]: (data: any) -> () } = {
 			end
 			return m
 		end
-		data.reach = math.max(20, convert(data.reach or 0)) -- 20 = the starting Reach
+		data.reach = convert(data.reach or 0)
 		data.stats = data.stats or {}
 		data.stats.bestDepth = convert(data.stats.bestDepth or 0)
 		data.boosts = data.boosts or {}
 		data.boosts.reach = data.boosts.reach or 0
+	end,
+	-- 11 -> 12: 3x Reach boost timer; deeper ocean (region 8 at 400,000 m), Reach keeps its region; tank slots
+	-- capped at 14 (animals already placed stay).
+	[11] = function(data)
+		local old = { 0, 500, 1750, 4000, 7500, 15000, 28000, 50000, 100000 }
+		local new = { 0, 1000, 4500, 13000, 35000, 90000, 200000, 400000, 800000 }
+		local function convert(m: number): number
+			for i = #old - 1, 1, -1 do
+				if m >= old[i] then
+					return new[i] + math.min(1, (m - old[i]) / (old[i + 1] - old[i])) * (new[i + 1] - new[i])
+				end
+			end
+			return m
+		end
+		data.reach = convert(data.reach or 0)
+		data.stats = data.stats or {}
+		data.stats.bestDepth = convert(data.stats.bestDepth or 0)
+		data.upgrades = data.upgrades or {}
+		data.upgrades.pens = math.min(11, data.upgrades.pens or 0)
+		data.boosts = data.boosts or {}
+		data.boosts.reach3 = data.boosts.reach3 or 0
 	end,
 }
 

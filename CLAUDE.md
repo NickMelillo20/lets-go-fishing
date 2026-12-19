@@ -10,12 +10,12 @@ Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old spl
 5. You teleport home carrying the animal and place it in your tank yourself.
 6. Animals in the tank earn coins.
 
-**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, `Formulas.slotCost`: 300, x1.4 for 3 steps, then steeper up to x4). Robux charms give permanent luck.
+**Spending:** coins buy rods, reel and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, at most 14, prices in `Economy.upgrades.pens`). Robux charms give permanent luck.
 
 **Progression and collection:**
 - Index: every animal in 3 variants (Normal, Shiny, Prismatic). New entries give no luck by themselves.
 - Milestones: every 5 unique discoveries, forever (`Economy.milestones`). Each gives +1% luck, claimed by hand in Rewards; some add coins, titles or decorations.
-- Economy (v2.8): first half of the regions in about 1 h, last region about 2.5 h, last rod about 2.75 h (simulated); reach 1 m/s at start (60 m/s with the last rod); region depths 0 to 50,000 m; quests, streak, gifts and milestones also pay flat Reach or 2x Reach; income = rarity (Common 1 .. Mythic 50, Secret 100) x region (1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000), whole numbers, min 1/s; variant x1 / x3 / x10; first slot 300; 17 rods, 8 at 250K or less; about 1M coins earned by 1 h. Prices and rewards end in 0 or 5.
+- Economy (v2.9): region 5 at about 55 min, last region about 2.1 h, last rod about 2.5 h (simulated); players start at 0 m, first milestone 50 m; reach 1 m/s at start (700 m/s with the last rod, whole numbers only); region depths 0 to 400,000 m; quests, streak, gifts and milestones also pay flat Reach or 2x Reach; income = rarity (Common 1 .. Mythic 50, Secret 100) x region (1 / 3 / 10 / 35 / 120 / 400 / 1400 / 5000), whole numbers, min 1/s; variant x1 / x3 / x10; 17 rods, 4 new ones in the first 10 min; 14 tank slots at most; the next upgrade is never much more than 10 min away before the last region; about 1M coins earned by 1 h. Prices and rewards end in 0 or 5.
 - 8 ocean regions (Coral Cove to The Forgotten Deep), 8 animals each (64).
 - Animals are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
 
@@ -97,6 +97,8 @@ Rules: one owner per file at a time. Contracts are decided before parallel work.
 
 - If the 3D world and ViewportFrames go white in Studio captures but the UI still draws, Studio is covered by another window. Bring it to the front; it is not a game bug.
 - `Progress.revealSeconds` drives the hatch length on server and client. Change `Economy.reveal` and both follow.
+
+- A save version bump also changes `schemaVersion` in `Data/Template.luau`, or new players run through old migrations.
 
 ## Docs to keep in sync
 README.md, TASKS.md, docs/{GAME_DESIGN,ARCHITECTURE,ECONOMY,RETENTION,MONETIZATION,ROADMAP,TESTING,CHANGELOG}.md

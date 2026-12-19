@@ -20,6 +20,8 @@ return function(d: any): (string, string?)
 		return "Open QUESTS and claim your 100 coins!", nil
 	elseif d.upgrades.rod == 0 and d.coins >= AnimalStats.upgradeCost("rod", 0) then
 		return "Buy your first rod at the ROD SHOP!", "RodShop"
+	elseif reach < 50 then -- the first Reach milestone (Quests "reach50")
+		return `AFK at the FISHING POND: {NumberFormat.meters(reach)} / 50m of Reach`, "TrainingPond"
 	elseif #d.pens < AnimalStats.penCap(d) then
 		return `Fill your aquarium: {#d.pens}/{AnimalStats.penCap(d)}`, "Dock"
 	elseif #AnimalStats.claimableMilestones(d) > 0 then

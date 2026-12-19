@@ -231,8 +231,14 @@ return function(test)
 			end
 		end
 		assert(scaled >= 3, "coin quests scale with income")
-		-- first water / plants tier stays an early buy (seen in the first ~10-20 minutes)
-		assert(Economy.upgrades.water.base <= 100000 and Economy.upgrades.plants.base <= 300000, "early tiers")
+		-- water / plants / slots: one rising price per tier, the first an early buy (5-8 minutes)
+		for _, id in { "water", "plants", "pens" } do
+			local u = Economy.upgrades[id]
+			assert(#u.prices == u.maxLevel and u.prices[1] <= 5000, `{id}: prices`)
+			for i, price in u.prices do
+				assert(price % 5 == 0 and (i == 1 or price > u.prices[i - 1]), `{id}: price {i}`)
+			end
+		end
 	end)
 
 	test("reward gold stays in its band (seconds of income; 2x coin boost s = s of income)", function()
@@ -266,8 +272,8 @@ return function(test)
 		assert(Economy.offline.ratio * Economy.offline.capSeconds <= 2 * 3600, "offline pays at most 2 h of income")
 	end)
 
-	test("ocean: region 8 at 50,000 m, and the cast-down goals match the region depths", function()
-		assert(Eggs[8].minDepth == 50000, "region 8 depth")
+	test("ocean: region 8 at 400,000 m, and the cast-down goals match the region depths", function()
+		assert(Eggs[8].minDepth == 400000, "region 8 depth")
 		local goals = {}
 		for _, q in Quests.achievements do
 			if q.stat == "bestDepth" then
@@ -288,13 +294,16 @@ return function(test)
 		end
 		assert(cheap >= 8, "8 rods under 300K")
 		assert(Economy.upgrades.rod.maxLevel == #Economy.rods - 1, "rod maxLevel")
-		assert(Economy.upgrades.pens.base == 300, "first extra slot costs 300")
-		assert(#Economy.rods == 17 and Economy.rods[17].price == 1e9, "17 rods, the last costs 1B")
+		assert(Economy.startingPens + Economy.upgrades.pens.maxLevel == 14, "at most 14 slots")
+		assert(#Economy.rods == 17 and Economy.rods[17].price == 2e9, "17 rods, the last costs 2B")
 		for i = 2, #Economy.rods do
 			local ratio = Economy.rods[i].price / math.max(Economy.rods[i - 1].price, 1)
-			assert(i == 2 or (ratio >= 1.3 and ratio <= 5), `{Economy.rods[i].id} price step {ratio}`)
+			assert(i == 2 or (ratio >= 1.3 and ratio <= 10), `{Economy.rods[i].id} price step {ratio}`)
 			assert(Economy.rods[i].luck > Economy.rods[i - 1].luck, `{Economy.rods[i].id} luck rises`)
-			assert(Economy.rods[i].train > Economy.rods[i - 1].train, `{Economy.rods[i].id} train rises`)
+			assert(
+				Economy.rods[i].train % 1 == 0 and Economy.rods[i].train >= Economy.rods[i - 1].train * 1.3,
+				`{Economy.rods[i].id}: whole number, real jump`
+			)
 		end
 		assert(Economy.training.perSecond * Economy.rods[1].train >= 1, "new player trains 1 m/s")
 		assert(Economy.milestones.every == 5 and Economy.milestones.luckEach == 0.01, "milestones")

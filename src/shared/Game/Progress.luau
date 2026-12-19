@@ -46,7 +46,16 @@ function Progress.boostLeft(data: any, id: string, now: number): number
 end
 
 function Progress.boostMult(data: any, id: string, now: number): number
+	if id == "reach" and Progress.boostLeft(data, "reach3", now) > 0 then
+		return 3 -- replaces a running 2x, does not multiply with it
+	end
 	return if Progress.boostLeft(data, id, now) > 0 then Economy.boostMult else 1
+end
+
+-- Every timed boost in display order, and its name: "2x Luck", "3x Reach".
+Progress.boostIds = { "luck", "coins", "reach", "reach3" }
+function Progress.boostName(id: string): string
+	return if id == "reach3" then "3x Reach" else `{Economy.boostMult}x {id:sub(1, 1):upper()}{id:sub(2)}`
 end
 
 -- Adds each granted boost's seconds on top of any time left.
@@ -63,11 +72,11 @@ end
 -- "2x Luck 1h + 2x Coins 15m" (sep joins the parts)
 function Progress.describeGrants(grants: { [string]: number }, sep: string?): string
 	local parts = {}
-	for _, id in { "luck", "coins", "reach" } do
+	for _, id in Progress.boostIds do
 		local s = grants[id]
 		if s then
 			local time = if s >= 3600 then `{s // 3600}h` else `{s // 60} min`
-			table.insert(parts, `2x {id:sub(1, 1):upper()}{id:sub(2)} {time}`)
+			table.insert(parts, `{Progress.boostName(id)} {time}`)
 		end
 	end
 	if grants.superCast then

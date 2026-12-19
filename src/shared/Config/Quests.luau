@@ -106,9 +106,9 @@ local weekly = {
 	{ id = "wshiny", text = "Discover a Shiny animal", stat = "shinyFinds", goal = 1, boost = { luck = 3600 } },
 	{
 		id = "wupgrade",
-		text = "Upgrade your aquarium",
-		stat = "capacityUpgrades",
-		goal = 1,
+		text = "Catch 5 Shiny animals", -- was a slot upgrade: 14 slots run out on day 1
+		stat = "shinyFinds",
+		goal = 5,
 		boost = { luck = 1800 },
 	},
 	{
@@ -143,9 +143,9 @@ local weekly = {
 	},
 	{
 		id = "wdecor",
-		text = "Buy new water or plants",
-		stat = "aquariumUpgrades",
-		goal = 1,
+		text = "Catch 60 Rare or better animals", -- was a water / plants buy: 13 looks run out on day 1
+		stat = "rareHatches",
+		goal = 60,
 		boost = { luck = 3600 },
 	},
 	{
@@ -169,6 +169,7 @@ local weekly = {
 local achievements = {
 	-- the very first quest every player sees (the tracker pins it until claimed): pays for the 100-coin rod
 	{ id = "first1", text = "Catch a fish", stat = "hatches", goal = 1, minCoins = 100 },
+	{ id = "reach50", text = "Get 50 m of Reach at the pond", stat = "reach", goal = 50, reach = 50 },
 	{ id = "catch10", text = "Catch 10 animals", stat = "hatches", goal = 10, coinSeconds = 120, minCoins = 50 },
 	{ id = "catch100", text = "Catch 100 animals", stat = "hatches", goal = 100, coinSeconds = 300, minCoins = 250 },
 	{ id = "catch1000", text = "Catch 1,000 animals", stat = "hatches", goal = 1000, luck = 0.05 },
@@ -278,7 +279,7 @@ local achievements = {
 		goal = 10,
 		coinSeconds = 600,
 	},
-	{ id = "slots25", text = "Max out your aquarium capacity", stat = "capacityUpgrades", goal = 25, luck = 0.05 },
+	{ id = "slots25", text = "Max out your aquarium capacity", stat = "capacityUpgrades", goal = 11, luck = 0.05 },
 	{ id = "aqua1", text = "Buy new water or plants", stat = "aquariumUpgrades", goal = 1, coinSeconds = 180 },
 	{ id = "aqua6", text = "Upgrade water or plants 6 times", stat = "aquariumUpgrades", goal = 6, luck = 0.02 },
 	{
@@ -299,7 +300,7 @@ local achievements = {
 		luck = 0.05,
 		title = "OceanExplorer",
 	},
-	{ id = "train1h", text = "Fish at the pond for 1 hour", stat = "trainSeconds", goal = 3600, reach = 500 },
+	{ id = "train1h", text = "Fish at the pond for 1 hour", stat = "trainSeconds", goal = 3600, reach = 2500 },
 	{ id = "train10h", text = "Fish at the pond for 10 hours", stat = "trainSeconds", goal = 36000, luck = 0.03 },
 	{ id = "play10h", text = "Play for 10 hours", stat = "playSeconds", goal = 36000, luck = 0.03 },
 }
@@ -307,13 +308,13 @@ local achievements = {
 for _, d in
 	{
 		-- id number (kept from older depths: saves store claimed ids), region, its Config/Eggs minDepth, flat Reach
-		{ 50, "Kelpwood Forest", 500, 100 },
-		{ 300, "Sapphire Reef", 1750, 250 },
-		{ 2000, "Sunken Shipwreck", 4000, 500 },
-		{ 12000, "Twilight Waters", 7500, 750 },
-		{ 80000, "Midnight Trench", 15000, 1000 },
-		{ 500000, "Abyssal Kingdom", 28000, 1500 },
-		{ 3000000, "The Forgotten Deep", 50000, nil },
+		{ 50, "Kelpwood Forest", 1000, 100 },
+		{ 300, "Sapphire Reef", 4500, 450 },
+		{ 2000, "Sunken Shipwreck", 13000, 1300 },
+		{ 12000, "Twilight Waters", 35000, 3500 },
+		{ 80000, "Midnight Trench", 90000, 9000 },
+		{ 500000, "Abyssal Kingdom", 200000, 20000 },
+		{ 3000000, "The Forgotten Deep", 400000, nil },
 	}
 do
 	table.insert(achievements, {

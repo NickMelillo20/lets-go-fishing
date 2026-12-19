@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- Progression rework (save v12): new players start at 0 m of Reach, first milestone at 50 m; all 17 rods give much more Reach, whole numbers only (1 to 700 m/s); region depths 0 / 1,000 / 4,500 / 13,000 / 35,000 / 90,000 / 200,000 / 400,000 m; tank capped at 14 slots; first plants and water at 5-8 min, then a new look about every 10 min; reel and income prices spread out so some upgrade is always close. Flat Reach rewards scaled to the new depths.
+- Fix: a new save no longer runs through old save conversions.
+- Weekly quests "Upgrade your aquarium" and "Buy new water or plants" replaced: both run out on day 1.
+- The simulator writes `out/timeline_<seed>.csv` (every purchase and region).
+- Playtime gifts nerfed: every boost lasts 5 min. 2 min 2x Luck, 5 min 2x Reach, 10 min 2x Coins, 20 min 3x Reach (new, replaces a running 2x), 30 min 2x Luck + Coins, 1 h all three 2x. Save v12.
 - 3-hour balance: region depths 0 / 500 / 1,750 / 4,000 / 7,500 / 15,000 / 28,000 / 50,000 m, rod pond speed 1 to 60 m/s, water growth 8.5, plants growth 11. In the sim, region 5 is reached at about 1 h, region 8 at about 2.5 h and the last rod at about 2.7 h. This replaces the numbers in the depth rework below.
 - Reach and coins moved to the bottom left of the screen.
 - Index rebuilt with region blocks, variant tabs, animal details and a region claim.

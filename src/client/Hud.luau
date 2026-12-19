@@ -461,8 +461,9 @@ task.spawn(function()
 			coinChip.Text = `💰 2x Coins {clock(coins)}`
 			luckFrame.Visible = luck > 0
 			coinFrame.Visible = coins > 0
-			local reach = Progress.boostLeft(d, "reach", now)
-			reachBoostChip.Text = `🎯 2x Reach {clock(reach)}`
+			local reachId = if Progress.boostLeft(d, "reach3", now) > 0 then "reach3" else "reach"
+			local reach = Progress.boostLeft(d, reachId, now)
+			reachBoostChip.Text = `🎯 {Progress.boostName(reachId)} {clock(reach)}`
 			reachBoostFrame.Visible = reach > 0
 			rewardBadge.Visible = Progress.anyReward(d)
 			questBadge.Visible = Progress.anyClaimable(d, now)

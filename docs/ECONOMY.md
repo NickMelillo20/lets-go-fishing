@@ -6,14 +6,14 @@ Single currency: coins. Constants: `src/shared/Config/Economy.luau`. Formulas: `
 | Name | Formula | Constants |
 |---|---|---|
 | Upgrade cost | `niceRound(base * growth^level)` (2 significant figures, last digit 0 or 5) | reel 25/2.6 (max 10: 25 ... 140K), income 1.5K/3.5 (max 50, +10% each) |
-| Tank capacity | start 3 slots, +1 per upgrade; `Formulas.slotCost`: 300, then x1.4 per step for 3 steps, then the step grows +0.15 per slot up to x4. Max 25 (28 slots): 300, 420, 590, 820, 1.3K, 2.2K, 4K, 8K, 17K, 40K, 97K, 250K, 700K, 2M, 6.1M, 20M ... 3.2T | `upgrades.pens` (base, early, earlyGrowth, ramp, maxGrowth), `startingPens` |
-| Water (tank color) | 8 tiers, `niceRound(15K * 8.5^n)`: 15K, 130K, 1.1M, 9.2M, 78M, 670M, 5.7B (tier 1 at ~15 min, tier 7 at ~3.5 h); tier adds +0.10 / 0.25 / 0.45 / 0.75 / 1.1 / 1.6 / 2.5 to the coin multiplier | `Config/Aquarium.water`, `upgrades.water` |
-| Plants | 7 tiers, `niceRound(10K * 11^n)`: 10K, 110K, 1.2M, 13M, 150M, 1.6B (tier 1 at ~13 min, tier 6 at ~2.9 h); tier multiplies cast luck by 1.05 / 1.12 / 1.2 / 1.3 / 1.45 / 1.65 | `Config/Aquarium.plants`, `upgrades.plants` |
+| Tank capacity | start 3 slots, +1 per upgrade, at most 14. Fixed prices: 3.4K, 40K, 120K, 300K, 900K, 2.5M, 9M, 40M, 110M, 400M, 1.5B (4th slot ~7 min, 5th ~19 min, 14th ~2.4 h) | `upgrades.pens.prices`, `startingPens` |
+| Water (tank color) | 8 tiers, fixed prices: 4.2K, 60K, 310K, 1.2M, 5.5M, 25M, 60M (tier 1 at ~8 min, tier 7 at ~1.6 h); tier adds +0.10 / 0.25 / 0.45 / 0.75 / 1.1 / 1.6 / 2.5 to the coin multiplier | `Config/Aquarium.water`, `upgrades.water.prices` |
+| Plants | 7 tiers, fixed prices: 3K, 33K, 170K, 750K, 2.7M, 7.5M (tier 1 at ~5 min, tier 6 at ~1.3 h); tier multiplies cast luck by 1.05 / 1.12 / 1.2 / 1.3 / 1.45 / 1.65 | `Config/Aquarium.plants`, `upgrades.plants.prices` |
 | Region award | every Normal non-Secret animal of a region found: +2% coins forever; its Secret too: +3% more | `Aquarium.regionBonus` |
-| Rods | fixed list in `Economy.rods` (17); old saves keep their level index, so a save past Pearl lands on the rod now at that index | Twig 0, Bamboo 100, Driftwood 500, Fiberglass 2.5K, Seaglass 10K, Carbon 35K, Coral 100K, Tidecaller 250K, Pearl 1M, Riptide 2M, Storm 5M, Nautilus 10M, Abyssal 25M, Kraken 50M, Maelstrom 100M, Leviathan 500M, Trident 1B; luck 1 ... 5 (about x1.1 per rod); train (m/s) 1 / 1.5 / 2 / 2.5 / 3 / 4 / 5 / 6.5 / 8 / 10.5 / 14 / 17 / 22 / 28 / 35 / 45 / 60 |
+| Rods | fixed list in `Economy.rods` (17), whole-number Reach | Twig 0, Bamboo 100, Driftwood 1K, Fiberglass 3.5K, Seaglass 8K, Carbon 40K, Coral 100K, Tidecaller 250K, Pearl 650K, Riptide 1.2M, Storm 3M, Nautilus 8M, Abyssal 27M, Kraken 75M, Maelstrom 200M, Leviathan 700M, Trident 2B; Reach 1 / 2 / 4 / 7 / 12 / 18 / 26 / 38 / 55 / 80 / 115 / 160 / 220 / 300 / 400 / 520 / 700 m/s |
 | Reach | starts 20 m; `+ rod.train x 1` per second at the AFK pond (a new player gains 1 m/s) | `training.perSecond` |
 | Cast depth | `reach * (0.7 + 0.3 * meter)` | meter 0..1 from the timing bar |
-| Region | deepest `Config/Eggs` entry with `minDepth <= depth` | 0 / 500 / 1,750 / 4,000 / 7,500 / 15,000 / 28,000 / 50,000 m |
+| Region | deepest `Config/Eggs` entry with `minDepth <= depth` | 0 / 1,000 / 4,500 / 13,000 / 35,000 / 90,000 / 200,000 / 400,000 m |
 | Cast luck | `clamp((1 + zoneFrac) * rod.luck, 1, 15)`, then x plants (1-1.65), x timing grade (1-2) x luck boost (2) x luck charms (1.5, 2) x collection luck | zoneFrac = progress through the region, 0..1 |
 | Collection luck | `1 + claimed milestones + claimed achievements` (no per-discovery luck) | `Economy.milestones`, `Config/Quests` |
 | Shine | Shiny 1/100 (x3 income), Prismatic 1/1000 (x10 income), both x timing grade | `Config/Shines` |
@@ -38,37 +38,17 @@ Display via `NumberFormat.short` (floors, never rounds up). Values under 10 keep
 ## Simulation
 `lune run tools/simulate_economy.luau [seed]` plays a greedy always-active player against the real config and RNG, printing every buy in the first hour, rods / water / plants after that, checkpoints at 5, 15, 30, 45, 60 min and 2-200 h (coins held and lifetime earned), and the first-catch and completion time of each region. Writes `out/economy.csv`.
 
-### Results (3-hour balance, seeds 1-3, 2026-12-18)
+### Results (3-hour balance, seeds 1-5, 2026-12-19)
 Player model: always active. In each 2-minute cycle the player fishes first, then trains the last 40% while a region is still out of reach. The player buys the cheapest affordable upgrade (rod, reel, slot, income, water, plants) and earns region awards and milestone luck. Every 4th cast goes to the shallowest region that is not complete. One catch takes 22 s plus sink time (meter, on-screen aim, reveal, carry home and place, walk back). One-time Reach rewards (cast-down goals and milestones) are counted. Boosts, daily and weekly Reach, quest and milestone coins, offline income and shines are not modelled, so a real player who uses them should be a little faster.
 
-All numbers below are the median of the three seeds. The best region is the deepest one fished so far.
+All numbers below are medians of five seeds.
 
-| Time | Coins held | Earned | Income/s | Reach | Best region | Rod | Slots |
-|---|---|---|---|---|---|---|---|
-| 5 min | 1K | 6.8K | 78 | 181 m | Coral Cove | Driftwood | 8 |
-| 15 min | 14K | 79K | 189 | 881 m | Kelpwood Forest | Seaglass | 11 |
-| 30 min | 31K | 329K | 439 | 2,475 m | Sapphire Reef | Carbon | 13 |
-| 45 min | 378K | 2.1M | 3K | 4,754 m | Sunken Shipwreck | Tidecaller | 15 |
-| 1 h | 373K | 6.6M | 5.9K | 7,466 m | Sunken Shipwreck | Pearl | 16 |
-| 2 h | 26M | 366M | 430K | 36,550 m | Abyssal Kingdom | Kraken | 20 |
-| 3 h | 2.1B | 9.5B | 4.8M | 50,320 m | The Forgotten Deep | Trident | 22 |
-| 5 h | 11B | 84B | 13M | 50,330 m | The Forgotten Deep | Trident | 24 |
-| 10 h | 190B | 632B | 42M | 50,720 m | The Forgotten Deep | Trident | 26 |
-| 25 h | 2.1T | 4.3T | 104M | 51,720 m | The Forgotten Deep | Trident | 27 |
-| 100 h | 5T | 52T | 232M | 51,720 m | The Forgotten Deep | Trident | 28 |
+Regions open (Reach passes the depth, median minute): Kelpwood 10, Sapphire 20, Shipwreck 35, Twilight 55, Midnight 78, Abyssal 104, Forgotten Deep 125. 1M coins earned at 33 min.
 
-| Region | First reached (median) | Range over seeds |
-|---|---|---|
-| Kelpwood Forest | 10.0 min | 10.0 to 12.0 min |
-| Sapphire Reef | 26.4 min | 22.0 to 28.4 min |
-| Sunken Shipwreck | 44.4 min | 40.0 to 44.8 min |
-| Twilight Waters | 62.0 min | 58.8 to 62.4 min |
-| Midnight Trench | 86.0 min | 84.0 to 86.8 min |
-| Abyssal Kingdom | 112.4 min | 110.4 to 114.0 min |
-| The Forgotten Deep | 148.5 min | 138.2 to 152.3 min |
+Rods (median minute): Bamboo 1, Driftwood 3, Fiberglass 7, Seaglass 10, Carbon 17, Coral 28, Tidecaller 38, Pearl 47, Riptide 59, Storm 68, Nautilus 87, Abyssal 93, Kraken 103, Maelstrom 121, Leviathan 135, Trident 153.
 
-Rods (median minute): Bamboo 0.7, Driftwood 3.4, Fiberglass 6.0, Seaglass 12.0, Carbon 21.8, Coral 32.5, Tidecaller 39.7, Pearl 53.6, Riptide 64.7, Storm 76.1, Nautilus 91.6, Abyssal 98.4, Kraken 106.5, Maelstrom 123.4, Leviathan 145.8, Trident 164.7 (range 157.3 to 183.9). Lifetime coins pass 1M at 36.8 min. The last plants tier lands at about 2.9 h and the last water tier at about 3.5 h.
+Every purchase of a run is in `out/timeline_<seed>.csv`. Before the last region the next upgrade is usually at most 10 minutes away.
 
-Targets: region 5 (the halfway point) at 45 to 60 min, and the main loop (every region reached and every rod bought) done by about hour 3. Region 5 lands at about 1 h, the late edge of its target. The last rod lands at 2.6 to 3.1 h.
+Targets: region 5 (the halfway point) at 45 to 60 min, and the main loop (every region reached and every rod bought) done by about hour 3. Region 5 lands at about 55 min and the last rod at 2.2 to 3.1 h.
 
-Read: Reach (training x rod) gates each region, and coins gate the rods, water and plants. After hour 3 the remaining goals are collecting and the last tank slots. Completing every region takes 22 to 29 h. Pacing is a hypothesis until real playtests.
+Read: Reach (training x rod) gates each region, and coins gate the rods, water and plants. After hour 3 the remaining goals are collecting and income levels. Pacing is a hypothesis until real playtests.

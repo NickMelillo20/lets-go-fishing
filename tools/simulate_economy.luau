@@ -126,8 +126,8 @@ local function upgradeCost(name)
 	if name == "rod" then
 		return Economy.rods[s.levels.rod + 2].price
 	end
-	if name == "pens" then
-		return Formulas.slotCost(s.levels.pens, u)
+	if u.prices then
+		return u.prices[s.levels[name] + 1]
 	end
 	return Formulas.niceRound(Formulas.expCost(u.base, u.growth, s.levels[name]))
 end
@@ -225,6 +225,11 @@ local function castAndHatch(): number
 	return CAST_OVERHEAD + Formulas.sinkSeconds(depth, f, s.levels.reel, Economy.upgrades.reel.perLevel) + REEL_UP
 end
 
+local events = { "minutes,kind,what,cost" }
+local function event(kind, what, cost)
+	table.insert(events, string.format("%.1f,%s,%s,%s", s.t / 60, kind, tostring(what), tostring(cost or "")))
+end
+
 local function shop()
 	local cheapest, cost = nil, math.huge
 	for name in s.levels do
@@ -236,6 +241,7 @@ local function shop()
 	if cheapest and s.coins >= cost then
 		s.coins -= cost
 		s.levels[cheapest] += 1
+		event(cheapest, s.levels[cheapest], cost)
 		if
 			s.t <= 3600
 			or cheapest == "rod"
@@ -261,6 +267,7 @@ local rows =
 	{ "seconds,coins,income_per_s,reach,best_egg,rod,reel,pens,income_lvl,water,plants,hatches,species,best_rarity" }
 local checkpoint = 1
 local paid = {}
+local opened = {} -- region index -> Reach passed its depth
 local firstSeen = {} -- egg id -> seconds when first caught
 
 for t = 0, CHECKPOINTS[#CHECKPOINTS] do
@@ -271,6 +278,7 @@ for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 	s.earned += inc
 	if before < 1e6 and s.earned >= 1e6 then
 		print(string.format("%5.1fm  earned 1M total", t / 60))
+		event("earned", "1M")
 	end
 	-- one-time flat Reach: cast-down goals and collection milestones (daily / weekly Reach and 2x boosts not modelled)
 	for _, q in Quests.achievements do
@@ -292,10 +300,20 @@ for t = 0, CHECKPOINTS[#CHECKPOINTS] do
 	elseif t >= s.nextCast then
 		s.nextCast = t + castAndHatch()
 	end
+	for i, egg in Eggs do
+		if not opened[i] and s.reach >= egg.minDepth then
+			opened[i] = true
+			event("opens", egg.name)
+		end
+	end
 	if firstSeen[Eggs[s.bestEgg].id] == nil then
 		firstSeen[Eggs[s.bestEgg].id] = t
+		event("region", Eggs[s.bestEgg].name)
 	end
 	shop()
+	if t % 60 == 0 then
+		event("reach", math.floor(s.reach))
+	end
 
 	if t == CHECKPOINTS[checkpoint] then
 		local cols = {
@@ -357,4 +375,5 @@ if not fs.isDir("out") then
 	fs.writeDir("out")
 end
 fs.writeFile("out/economy.csv", table.concat(rows, "\n") .. "\n")
-print("wrote out/economy.csv")
+fs.writeFile(`out/timeline_{process.args[1] or 1}.csv`, table.concat(events, "\n") .. "\n")
+print("wrote out/economy.csv and the timeline")

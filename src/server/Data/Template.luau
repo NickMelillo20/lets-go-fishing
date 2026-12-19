@@ -3,7 +3,7 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 8,
+	schemaVersion = 12, -- = Migrations.CURRENT, so a new save skips every migration
 
 	coins = 0,
 	level = 1,
@@ -18,7 +18,7 @@ return {
 	-- Where each placed animal swims: [uid] = { x, z } studs from the aquarium floor's center
 	spots = {},
 
-	reach = 20, -- max cast depth (m), raised at the fishing pond; = Economy.training.startReach. Unlocks regions.
+	reach = 0, -- max cast depth (m), raised at the fishing pond; = Economy.training.startReach. Unlocks regions.
 	upgrades = { rod = 0, reel = 0, pens = 0, income = 0, water = 0, plants = 0 }, -- rod = index into Economy.rods - 1; pens = capacity upgrades; water/plants = Config/Aquarium tier - 1
 	discovered = {}, -- ["<species>:<None|Shiny|Prismatic>"] = true: the index; each entry is permanent luck
 	milestones = {}, -- [tostring(k)] = true: collection milestones claimed (Economy.milestones)
@@ -30,7 +30,7 @@ return {
 	hooks = {}, -- [hookId] = true: lure skins
 	equipped = {}, -- { title = id?, hook = id? }
 
-	boosts = { luck = 0, coins = 0, reach = 0 }, -- os.time() each boost runs until
+	boosts = { luck = 0, coins = 0, reach = 0, reach3 = 0 }, -- os.time() each boost runs until
 	quests = { day = 0, base = {}, claimed = {} }, -- day = UTC day number; base = stats at day start
 	weekly = { week = 0, base = {}, claimed = {} }, -- week = UTC week number
 	daily = { day = 0, streak = 0 }, -- last claimed login-reward day and streak length

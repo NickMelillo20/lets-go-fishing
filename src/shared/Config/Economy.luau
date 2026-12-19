@@ -16,47 +16,64 @@ return {
 		region = { 1, 3, 10, 35, 120, 400, 1400, 5000 },
 	},
 
-	-- cost(n) = Formulas.niceRound(base * growth^n), n = current level (pens: Formulas.slotCost). Cheap early,
+	-- cost(n) = Formulas.niceRound(base * growth^n), n = current level; `prices` lists every price instead. Cheap early,
 	-- steep from region 3.
 	upgrades = {
 		rod = { maxLevel = 16 }, -- level = index into `rods` - 1; prices live in `rods`
-		reel = { base = 25, growth = 2.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
-		-- Aquarium capacity (station in front of each tank): +1 slot per level. Formulas.slotCost: x earlyGrowth
-		-- for the first `early` steps, then each step grows by `ramp` up to maxGrowth (300, 420 ... 40K at slot 10)
-		pens = { base = 300, early = 3, earlyGrowth = 1.4, ramp = 0.15, maxGrowth = 4, maxLevel = 25 },
-		income = { base = 1500, growth = 3.5, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
+		reel = { base = 25, growth = 3.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
+		-- Aquarium capacity (station in front of each tank): +1 slot per level, capped at 14 slots (user call
+		-- 2026-12-18): the 4th before region 2, the 5th before region 3, then about one every 13 minutes
+		pens = {
+			maxLevel = 11,
+			prices = {
+				3400,
+				40000,
+				120000,
+				300000,
+				1100000,
+				3000000,
+				7500000,
+				60000000,
+				170000000,
+				420000000,
+				1600000000,
+			},
+		},
+		income = { base = 1500, growth = 2.3, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
 		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
-		water = { base = 15000, growth = 8.5, maxLevel = 7 },
-		plants = { base = 10000, growth = 11, maxLevel = 6 },
+		-- prices alternate so a new look comes about every 10 minutes, the first at 5-8 (user call 2026-12-18)
+		water = { maxLevel = 7, prices = { 4200, 60000, 310000, 1200000, 5500000, 25000000, 60000000 } },
+		plants = { maxLevel = 6, prices = { 3000, 33000, 170000, 750000, 2700000, 7500000 } },
 	},
 
 	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per second of pond training
-	-- (x training.perSecond). 8 rods under 300K (hour 1), then 1M, 2M, 5M, 10M, 25M ... 1B.
-	-- Saves store the rod level (index - 1), so a save past Pearl maps to the rod now at that index.
+	-- (x training.perSecond). Whole numbers only, each a clear jump: 4 new ones in the
+	-- first 10 minutes, the last around region 8.
+	-- Saves store the rod level (index - 1): adding or removing a rod needs a migration.
 	rods = {
 		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 1.5 },
-		{ id = "Driftwood", name = "Driftwood Rod", price = 500, luck = 1.2, train = 2 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 2500, luck = 1.3, train = 2.5 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 10000, luck = 1.45, train = 3 },
-		{ id = "Carbon", name = "Carbon Rod", price = 35000, luck = 1.6, train = 4 },
-		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.75, train = 5 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 1.95, train = 6.5 },
-		{ id = "Pearl", name = "Pearl Rod", price = 1000000, luck = 2.15, train = 8 },
-		{ id = "Riptide", name = "Riptide Rod", price = 2000000, luck = 2.35, train = 10.5 },
-		{ id = "Storm", name = "Storm Rod", price = 5000000, luck = 2.6, train = 14 },
-		{ id = "Nautilus", name = "Nautilus Rod", price = 10000000, luck = 2.85, train = 17 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 25000000, luck = 3.15, train = 22 },
-		{ id = "Kraken", name = "Kraken Rod", price = 50000000, luck = 3.5, train = 28 },
-		{ id = "Maelstrom", name = "Maelstrom Rod", price = 100000000, luck = 3.9, train = 35 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 500000000, luck = 4.4, train = 45 },
-		{ id = "Trident", name = "Trident Rod", price = 1000000000, luck = 5, train = 60 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 2 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 1000, luck = 1.2, train = 4 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 3500, luck = 1.3, train = 7 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 8000, luck = 1.45, train = 12 },
+		{ id = "Carbon", name = "Carbon Rod", price = 40000, luck = 1.6, train = 18 },
+		{ id = "Coral", name = "Coral Rod", price = 100000, luck = 1.75, train = 26 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 250000, luck = 1.95, train = 38 },
+		{ id = "Pearl", name = "Pearl Rod", price = 650000, luck = 2.15, train = 55 },
+		{ id = "Riptide", name = "Riptide Rod", price = 1200000, luck = 2.35, train = 80 },
+		{ id = "Storm", name = "Storm Rod", price = 3000000, luck = 2.6, train = 115 },
+		{ id = "Nautilus", name = "Nautilus Rod", price = 8000000, luck = 2.85, train = 160 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 27000000, luck = 3.15, train = 220 },
+		{ id = "Kraken", name = "Kraken Rod", price = 75000000, luck = 3.5, train = 300 },
+		{ id = "Maelstrom", name = "Maelstrom Rod", price = 200000000, luck = 3.9, train = 400 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 700000000, luck = 4.4, train = 520 },
+		{ id = "Trident", name = "Trident Rod", price = 2000000000, luck = 5, train = 700 },
 	},
 
 	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second
 	-- (a new player gains 1 m/s).
 	training = {
-		startReach = 20,
+		startReach = 0,
 		perSecond = 1,
 		radius = 10,
 		-- pop-up at the pond: claim it for mult x Reach. minGap..maxGap = random s between pop-ups, window = s it stays
@@ -73,22 +90,22 @@ return {
 			{ coins = 250 }, -- 5
 			{ coins = 1000 }, -- 10
 			{ coins = 5000 }, -- 15
-			{ title = "Collector", reach = 250 }, -- 20
+			{ title = "Collector", reach = 500 }, -- 20
 			{ coins = 25000 }, -- 25
-			{ decoration = "TreasureChest", reach = 300 }, -- 30
+			{ decoration = "TreasureChest", reach = 1000 }, -- 30
 			{ coins = 100000 }, -- 35
-			{ cosmetic = "GoldenHook", reach = 400 }, -- 40
+			{ cosmetic = "GoldenHook", reach = 2000 }, -- 40
 			{ coins = 500000 }, -- 45
 			{ coins = 2500000 }, -- 50
-			{ reach = 500 }, -- 55
-			{ reach = 500 }, -- 60
-			{ reach = 500 }, -- 65
-			{ reach = 750 }, -- 70
-			{ reach = 750 }, -- 75
-			{ reach = 750 }, -- 80
-			{ reach = 1000 }, -- 85
-			{ reach = 1000 }, -- 90
-			{ reach = 1000 }, -- 95
+			{ reach = 4000 }, -- 55
+			{ reach = 4000 }, -- 60
+			{ reach = 4000 }, -- 65
+			{ reach = 8000 }, -- 70
+			{ reach = 8000 }, -- 75
+			{ reach = 8000 }, -- 80
+			{ reach = 15000 }, -- 85
+			{ reach = 15000 }, -- 90
+			{ reach = 15000 }, -- 95
 			{ title = "OceanLegend" }, -- 100
 		},
 	},
@@ -152,14 +169,14 @@ return {
 	},
 
 	-- Playtime gifts: claimable once play time today (UTC day, counted while in game) reaches `at` seconds.
-	-- boost = seconds of each 2x boost granted (stacks like every other boost).
+	-- boost = seconds of each boost granted (stacks like every other boost). reach3 = 3x Reach, the rest are 2x.
 	playtime = {
 		{ at = 120, boost = { luck = 300 } },
-		{ at = 300, boost = { coins = 300 } },
-		{ at = 600, boost = { reach = 600 } },
-		{ at = 1200, boost = { coins = 900 } },
-		{ at = 1800, boost = { luck = 1200, reach = 1200 } },
-		{ at = 3600, boost = { coins = 1800, luck = 1800 } },
+		{ at = 300, boost = { reach = 300 } },
+		{ at = 600, boost = { coins = 300 } },
+		{ at = 1200, boost = { reach3 = 300 } },
+		{ at = 1800, boost = { luck = 300, coins = 300 } },
+		{ at = 3600, boost = { luck = 300, reach = 300, coins = 300 } },
 	},
 
 	pity = {
