@@ -1,10 +1,10 @@
-# Splice Zoo
+# Lets Go Fishing
 
 Original Roblox ocean aquarium simulator (working title). Fish real ocean animals from 8 regions, carry each catch home, place it in your own aquarium and earn coins while you are away.
 
 ## Play the demo
 1. Install [Rokit](https://github.com/rojo-rbx/rokit), then in this folder run `rokit install` (Rojo, Lune, StyLua, Selene).
-2. Build the place: `rojo build -o SpliceZoo.rbxlx`, then open `SpliceZoo.rbxlx` in Roblox Studio and press Play.
+2. Build the place: `rojo build -o LetsGoFishing.rbxlx`, then open `LetsGoFishing.rbxlx` in Roblox Studio and press Play.
    - Or live-sync: install the Rojo Studio plugin, run `rojo serve`, connect from an empty Baseplate.
 3. Saving: Studio uses a mock store unless you publish the place and enable
    Game Settings > Security > **Studio Access to API Services**.

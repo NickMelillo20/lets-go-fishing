@@ -1,6 +1,6 @@
-# Splice Zoo: Claude working notes
+# Lets Go Fishing: Claude working notes
 
-Roblox aquarium simulator. The working title "Splice Zoo" stuck from the old splicing concept.
+Roblox aquarium simulator. It was called "Splice Zoo" until 2026-12-19; the project folder still has that name.
 
 **Core loop:**
 1. AFK-fish at the pond to raise Reach.
@@ -54,7 +54,7 @@ Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable d
 - Commit only when the user asks.
 
 ## Commands
-- `rokit install` (once), `rojo serve`, `rojo build -o SpliceZoo.rbxlx`
+- `rokit install` (once), `rojo serve`, `rojo build -o LetsGoFishing.rbxlx`
 - `lune run tests/run.luau`, `lune run tools/simulate_economy.luau`
 - `stylua src tests tools`, `selene src`
 - Blender: `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python tools/blender/<script>.py`

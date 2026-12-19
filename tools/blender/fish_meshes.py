@@ -1,4 +1,4 @@
-"""Stylized fish base meshes for Splice Zoo -> assets/fish/<name>.fbx.
+"""Stylized fish base meshes for Lets Go Fishing -> assets/fish/<name>.fbx.
 
 Each fish is a few soft ellipsoids (body, tail stalk, chunky lens fins) joined
 into one smooth-shaded mesh, about 4 studs long, facing -Y in Blender
