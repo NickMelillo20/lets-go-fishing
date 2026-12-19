@@ -13,18 +13,18 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 
 local PLOT_COUNT = 6 -- set the place's Max Players to 6 to match
 local PLOT_SPACING = 34
-local PLOT_Z = 46 -- plots start 18 studs south of spawn
+local PLOT_Z = 42 -- tanks start 20 studs south of spawn
 local PLOT_SIZE = Vector3.new(30, 0.6, 44)
 local PAD_COLUMNS, PAD_ROWS, PAD_GAP = 4, 5, 7
 
 -- Lake: a hole in the ground filled with terrain water. X and Z ranges in studs.
-local LAKE_X = 48 -- half width, also the half width of the dock lawn
-local LAKE_NEAR, LAKE_FAR = -70, -170 -- z of shore and far side
+local LAKE_X = 42 -- half width, also the half width of the dock lawn
+local LAKE_NEAR, LAKE_FAR = -42, -126 -- z of shore and far side
 local LAKE_DEPTH = 24
 local DOCK_LENGTH = 34
 -- The world is a T: the dock lawn and lake (|x| < LAKE_X), then the wider aquarium row south of LAWN_END.
 local ROW_X = 102 -- half width of the aquarium row
-local LAWN_END, ROW_END = -4, 70 -- z where the row opens up, and the line behind the tanks
+local LAWN_END, ROW_END = -4, 66 -- z where the row opens up, and the line behind the tanks
 local HILL_OUT = 24 -- hill centers sit this far outside the border
 
 export type Plot = {
@@ -53,7 +53,7 @@ export type Plot = {
 local plots: { Plot } = {}
 local byPlayer: { [Player]: Plot } = {}
 local dockPart: BasePart? = nil
-local TRAIN_CENTER = Vector3.new(-26, 0, -26) -- left of the dock path, across from the Rod Shop
+local TRAIN_CENTER = Vector3.new(-20, 0, -16) -- left of the dock path, across from the Rod Shop
 
 local WOOD = Color3.fromHex("#B27D52") -- soft honey wood; the dock deck is brighter
 local INK = Color3.fromHex("#14161F")
@@ -512,9 +512,9 @@ local function buildMap()
 	buildBorder(map)
 	buildDock(map)
 	-- staggered so no two signs overlap from the spawn view
-	buildStall(map, "RodShop", Vector3.new(19, 0, -22), "#FF9F1C", "🎣 ROD SHOP", "Fishing Rods")
-	buildStall(map, "Upgrades", Vector3.new(14, 0, -50), "#2F9BFF", "⭐ UPGRADES", "Reel & Income")
-	buildStall(map, "Shop", Vector3.new(-14, 0, -52), "#FF5468", "🛒 SHOP", "Boosts & Lucky Charms")
+	buildStall(map, "RodShop", Vector3.new(19, 0, -13), "#FF9F1C", "🎣 ROD SHOP", "Fishing Rods")
+	buildStall(map, "Upgrades", Vector3.new(14, 0, -30), "#2F9BFF", "⭐ UPGRADES", "Reel & Income")
+	buildStall(map, "Shop", Vector3.new(-14, 0, -33), "#FF5468", "🛒 SHOP", "Boosts & Lucky Charms")
 	buildTrainingPond(map)
 	-- yellow = the main goal (fish), white = everything else
 	local yellow, white = Color3.fromHex("#FFD23F"), Color3.new(1, 1, 1)
@@ -541,8 +541,8 @@ local function buildMap()
 	})
 	part({
 		Name = "PathSouth", -- ends where PlotRoad starts
-		Size = Vector3.new(10, 0.2, 8),
-		Position = Vector3.new(0, 0.1, 9),
+		Size = Vector3.new(10, 0.2, 4),
+		Position = Vector3.new(0, 0.1, 7),
 		Color = PATH,
 		Material = Enum.Material.SmoothPlastic,
 		Parent = map,
@@ -1064,6 +1064,10 @@ local function buildPlots()
 			owner = nil,
 		})
 	end
+	-- middle tanks are handed out first: the shortest walk back to the dock
+	table.sort(plots, function(a, b)
+		return math.abs(a.base.Position.X) < math.abs(b.base.Position.X)
+	end)
 end
 
 local function assign(player: Player)
