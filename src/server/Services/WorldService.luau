@@ -55,12 +55,12 @@ local byPlayer: { [Player]: Plot } = {}
 local dockPart: BasePart? = nil
 local TRAIN_CENTER = Vector3.new(-26, 0, -26) -- left of the dock path, across from the Rod Shop
 
-local WOOD = Color3.fromHex("#C47A3A") -- warm toy-box wood
+local WOOD = Color3.fromHex("#B27D52") -- soft honey wood; the dock deck is brighter
 local INK = Color3.fromHex("#14161F")
-local GRASS = Color3.fromHex("#5CE03E")
-local SAND = Color3.fromHex("#D9B77E")
+local GRASS = Color3.fromHex("#7DB855")
+local SAND = Color3.fromHex("#D6AE78")
 -- blue-grey paths: yellow and white guide arrows on top read clearly (sand washed them out)
-local PATH = Color3.fromHex("#4467D4") -- saturated toy blue, still dark enough for the arrows
+local PATH = Color3.fromHex("#56609C") -- dusty indigo: dark and cool against the warm grass, so the arrows read
 
 local function part(props: { [string]: any }): Part
 	local p = Instance.new("Part")
@@ -220,7 +220,7 @@ local function buildDock(map: Folder)
 		Name = "Dock",
 		Size = Vector3.new(14, 1, DOCK_LENGTH),
 		Position = Vector3.new(0, 0.5, deckZ),
-		Color = WOOD,
+		Color = Color3.fromHex("#E08A3C"),
 		Material = Enum.Material.WoodPlanks,
 		Parent = map,
 	})
@@ -360,7 +360,7 @@ local function buildStall(map: Folder, name: string, pos: Vector3, stripe: strin
 			Name = "Awning",
 			Size = Vector3.new(10 / 6, 0.3, 6),
 			CFrame = at(-5 + (i + 0.5) * 10 / 6, 7.4, -0.5) * CFrame.Angles(math.rad(-14), 0, 0),
-			Color = if i % 2 == 0 then Color3.fromHex(stripe) else Color3.new(1, 1, 1),
+			Color = if i % 2 == 0 then Color3.fromHex(stripe) else Color3.fromHex("#FFF0D9"),
 			Parent = model,
 		})
 	end
@@ -416,7 +416,7 @@ local function buildTrainingPond(map: Folder)
 			Size = Vector3.new(2.6, 1 + (i % 3) * 0.3, 1.6),
 			CFrame = CFrame.new(TRAIN_CENTER + Vector3.new(math.cos(angle) * 6.6, 0.5, math.sin(angle) * 6.6))
 				* CFrame.Angles(0, -angle + math.rad(90), math.rad((i % 2) * 8)),
-			Color = Color3.fromHex(if i % 2 == 0 then "#8A93A6" else "#A3ABBC"),
+			Color = Color3.fromHex(if i % 2 == 0 then "#A0968A" else "#B9AE9F"),
 			Material = Enum.Material.Slate,
 			Parent = model,
 		})
@@ -466,10 +466,10 @@ end
 local function buildMap()
 	Lighting.ClockTime = 13
 	Lighting.GeographicLatitude = 20
-	Lighting.Brightness = 3
+	Lighting.Brightness = 2.4
 	-- cartoon preset: dark sides stay light grey-blue, soft shadows, mobile keeps view distance
-	Lighting.Ambient = Color3.fromRGB(150, 150, 165)
-	Lighting.OutdoorAmbient = Color3.fromRGB(165, 165, 175)
+	Lighting.Ambient = Color3.fromRGB(145, 148, 165)
+	Lighting.OutdoorAmbient = Color3.fromRGB(158, 160, 172)
 	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 0.5
 	Lighting.GlobalShadows = true
@@ -487,21 +487,21 @@ local function buildMap()
 	end
 	effect(
 		"ColorCorrectionEffect",
-		{ Saturation = 0.38, Contrast = 0.1, Brightness = 0.04, TintColor = Color3.fromRGB(255, 248, 236) }
+		{ Saturation = 0.14, Contrast = 0.08, Brightness = 0, TintColor = Color3.fromRGB(255, 249, 240) }
 	)
-	effect("BloomEffect", { Intensity = 0.4, Size = 24, Threshold = 0.95 }) -- only Neon glows
+	effect("BloomEffect", { Intensity = 0.3, Size = 24, Threshold = 1.2 }) -- only Neon glows
 	effect("Atmosphere", {
-		Density = 0.16,
+		Density = 0.24,
 		Offset = 0.1,
-		Color = Color3.fromRGB(170, 215, 255),
-		Decay = Color3.fromRGB(110, 160, 220),
+		Color = Color3.fromRGB(196, 222, 242),
+		Decay = Color3.fromRGB(146, 180, 214),
 		Glare = 0,
-		Haze = 0.6,
+		Haze = 1.2,
 	})
 	local clouds = Instance.new("Clouds")
 	clouds.Cover = 0.45
 	clouds.Density = 0.8
-	clouds.Color = Color3.new(1, 1, 1)
+	clouds.Color = Color3.fromHex("#FFF6EA")
 	clouds.Parent = Workspace.Terrain
 
 	local map = Instance.new("Folder")
@@ -514,7 +514,7 @@ local function buildMap()
 	-- staggered so no two signs overlap from the spawn view
 	buildStall(map, "RodShop", Vector3.new(16, 0, -22), "#FF9F1C", "🎣 ROD SHOP", "Fishing Rods")
 	buildStall(map, "Upgrades", Vector3.new(14, 0, -50), "#2F9BFF", "⭐ UPGRADES", "Reel & Income")
-	buildStall(map, "Shop", Vector3.new(-14, 0, -52), "#3ED34A", "🛒 SHOP", "Boosts & Lucky Charms")
+	buildStall(map, "Shop", Vector3.new(-14, 0, -52), "#FF5468", "🛒 SHOP", "Boosts & Lucky Charms")
 	buildTrainingPond(map)
 	-- yellow = the main goal (fish), white = everything else
 	local yellow, white = Color3.fromHex("#FFD23F"), Color3.new(1, 1, 1)
@@ -560,7 +560,8 @@ local function buildMap()
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 1, 12)
 	spawn.Position = Vector3.new(0, 0.5, 0)
-	spawn.Color = Color3.fromHex("#FFC83D")
+	spawn.Color = Color3.fromHex("#EBCB94")
+	spawn.Material = Enum.Material.SmoothPlastic
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = map
@@ -961,7 +962,7 @@ local function buildPlots()
 			Shape = Enum.PartType.Cylinder,
 			Size = Vector3.new(2, 5.5, 5.5),
 			CFrame = CFrame.new(heroPos + Vector3.new(0, 1, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromHex("#F4F1FF"),
+			Color = Color3.fromHex("#E2DAEE"),
 			Material = Enum.Material.SmoothPlastic,
 			Parent = model,
 		})
