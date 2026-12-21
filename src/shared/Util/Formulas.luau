@@ -45,11 +45,6 @@ function Formulas.offlineEarnings(
 	return ratePerSecond * offline.ratio * elapsed
 end
 
--- Depth reached by a cast. power 0..1 from the cast meter; weakest cast still reaches minPower of max.
-function Formulas.castDepth(maxDepth: number, power: number, minPower: number): number
-	return maxDepth * (minPower + (1 - minPower) * math.clamp(power, 0, 1))
-end
-
 -- Depth range [lo, hi] inside region `id` of `regions` (shallow -> deep, each { id, minDepth }), or
 -- nil when the id is unknown or minDepth > reach. hi stops 0.1 m short of the next region so a cast
 -- at hi still lands in this region.
@@ -73,24 +68,87 @@ function Formulas.castLuck(zoneFrac: number, depthLuck: number, rodLuck: number,
 	return math.clamp((1 + depthLuck * math.clamp(zoneFrac, 0, 1)) * rodLuck, 1, cap)
 end
 
--- Seconds the hook takes to reach `depth` (shown to the player, enforced as cast cooldown).
-function Formulas.sinkSeconds(
-	depth: number,
-	fishing: { sinkBase: number, sinkPerMeter: number, sinkMax: number },
-	reelLevel: number,
-	reelPerLevel: number
-): number
-	return math.min(fishing.sinkMax, fishing.sinkBase + depth * fishing.sinkPerMeter) * reelPerLevel ^ reelLevel
-end
-
 -- Every shown amount is built from 5s and 10s (user call 2026-12-19): under 100 the nearest 5 (never 0), above
 -- that the second digit is 0 or 5 and the rest 0: 13,000 -> 15,000. Prices and rewards, never balances.
+-- Multiplier of a perk: `factor` while on, else 1 (2x Reach perk).
+function Formulas.perkMult(on: boolean?, factor: number): number
+	return if on then factor else 1
+end
+
 function Formulas.niceRound(n: number): number
 	if n <= 0 then
 		return 0
 	end
 	local step = if n < 100 then 5 else 5 * 10 ^ (math.floor(math.log10(n)) - 1)
 	return math.max(5, math.floor(n / step + 0.5) * step)
+end
+
+-- Coins one fish sells for: `sell.seconds` of its own income, nice-rounded, at least `sell.min`.
+function Formulas.sellPrice(incomePerSecond: number, sell: { seconds: number, min: number }): number
+	return math.max(sell.min, Formulas.niceRound(incomePerSecond * sell.seconds))
+end
+
+-- Fish worth selling. fish = { uid, key (species + variant), income, at, tank }. A fish outside the tank is
+-- excess if a better copy of its key exists (ties: the tank copy, then the older, then the lower uid), or if
+-- the tank is full and it earns less than every tank fish. Tank fish never are. Returns [uid] = true.
+function Formulas.excess(fish: { any }, tankFull: boolean): { [string]: boolean }
+	local function better(a: any, b: any): boolean
+		if a.income ~= b.income then
+			return a.income > b.income
+		elseif a.tank ~= b.tank then
+			return a.tank
+		elseif a.at ~= b.at then
+			return a.at < b.at
+		end
+		return a.uid < b.uid
+	end
+	local best: { [string]: any } = {}
+	local weakest = math.huge
+	for _, f in fish do
+		if f.tank then
+			weakest = math.min(weakest, f.income)
+		end
+		if best[f.key] == nil or better(f, best[f.key]) then
+			best[f.key] = f
+		end
+	end
+	local out = {}
+	for _, f in fish do
+		if not f.tank and (best[f.key] ~= f or (tankFull and f.income < weakest)) then
+			out[f.uid] = true
+		end
+	end
+	return out
+end
+
+-- SELL ALL (user call 2026-12-20): fish outside the tank that earn less than the weakest tank fish, when the
+-- tank is full; with free slots only such fish that also have a better copy (excess rule 1). Empty tank: none.
+function Formulas.sellAll(fish: { any }, tankFull: boolean): { [string]: boolean }
+	local weakest = math.huge
+	for _, f in fish do
+		if f.tank then
+			weakest = math.min(weakest, f.income)
+		end
+	end
+	local dupes = Formulas.excess(fish, false)
+	local out = {}
+	for _, f in fish do
+		if not f.tank and weakest < math.huge and f.income < weakest and (tankFull or dupes[f.uid]) then
+			out[f.uid] = true
+		end
+	end
+	return out
+end
+
+-- Regions (shallow -> deep, each { minDepth }) a Reach change from `before` to `after` opens, shallow first.
+function Formulas.unlockedBy(regions: { any }, before: number, after: number): { any }
+	local out = {}
+	for _, r in regions do
+		if before < r.minDepth and after >= r.minDepth then
+			table.insert(out, r)
+		end
+	end
+	return out
 end
 
 -- Reward of milestone k (k * m.every discoveries): always +m.luckEach luck, plus m.rewards[k] if any.

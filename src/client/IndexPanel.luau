@@ -95,7 +95,7 @@ end
 local render: (force: boolean?) -> ()
 local details: (parent: Instance, data: any) -> ()
 
--- Redrawing the whole Index rebuilds 64 models (a visible flash), so a click only swaps what changed.
+-- Redrawing the whole Index rebuilds every model in view (a visible flash), so a click only swaps what changed.
 local function pick(id: string)
 	if id == selected then
 		return
@@ -148,7 +148,7 @@ local function card(parent: Instance, data: any, s: any, order: number)
 			ZIndex = 3,
 			Parent = b,
 		}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-		label(`+{NumberFormat.short(s.baseIncome * AnimalStats.shine[variant].incomeMult)}/s`, {
+		label(`+{NumberFormat.short(AnimalStats.indexIncome(data, s.id, variant))}/s`, {
 			Size = UDim2.fromScale(1, 1),
 			TextColor3 = Ui.colors.money,
 			ZIndex = 3,
@@ -242,8 +242,8 @@ local function regionBlock(list: Instance, data: any, egg: any, y: number)
 		}, { Ui.corner(9), Ui.shine() })
 	end
 	label(`{n}/{of}`, { Size = UDim2.fromScale(0.5, 1), ZIndex = 2, Parent = bar })
-	if variant == "None" then -- completion counts Normal variants
-		local reward = AnimalStats.achievement[`region_{egg.id}`]
+	local reward = AnimalStats.achievement[`region_{egg.id}`]
+	if variant == "None" and reward then -- completion counts Normal variants
 		label(`+{pct(reward.luck)}% LUCK FOREVER`, {
 			Position = UDim2.fromScale(0.5, 0.1),
 			Size = UDim2.new(0.5, -30, 0.8, 0),
@@ -261,6 +261,8 @@ end
 -- Right column: the selected animal, then its region's reward.
 function details(parent: Instance, data: any)
 	local small = Ui.small()
+	-- landscape phones under 400 px tall: the column is ~185 px, so fewer, merged lines
+	local tiny = workspace.CurrentCamera.ViewportSize.Y < 400
 	local split = if small then 0.47 else 0.56
 	local s = AnimalStats.species[selected]
 	local egg = AnimalStats.speciesRegion[selected]
@@ -275,14 +277,14 @@ function details(parent: Instance, data: any)
 	}, { Ui.corner(12), Ui.stroke(Ui.colors.ink, 3) })
 	local frame = Ui.make("Frame", {
 		Position = UDim2.fromScale(0.05, 0.04),
-		Size = UDim2.fromScale(0.9, if small then 0.41 else 0.58),
+		Size = UDim2.fromScale(0.9, if tiny then 0.56 elseif small then 0.41 else 0.58),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = top,
 	}, { Ui.corner(14), Ui.stroke(color:Lerp(Ui.colors.ink, 0.4), 4), face(color) })
 	animalView(frame, s, has, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 	label(if has then s.name else "???", {
-		Position = UDim2.fromScale(0.04, if small then 0.48 else 0.64),
-		Size = UDim2.fromScale(0.92, if small then 0.17 else 0.12),
+		Position = UDim2.fromScale(0.04, if tiny then 0.62 elseif small then 0.48 else 0.64),
+		Size = UDim2.fromScale(0.92, if tiny then 0.18 elseif small then 0.17 else 0.12),
 		Parent = top,
 	})
 	-- share of catches in this region at 1x luck
@@ -296,19 +298,27 @@ function details(parent: Instance, data: any)
 	end
 	local chance = egg.rarityWeights[s.rarity] / weights / same * 100
 	label(`{s.rarity}  {string.format(if chance < 1 then "%.2g" else "%.1f", chance)}%`, {
-		Position = UDim2.fromScale(0.04, if small then 0.65 else 0.765),
-		Size = UDim2.fromScale(0.92, if small then 0.16 else 0.1),
+		Position = UDim2.fromScale(0.04, if tiny then 0.8 elseif small then 0.65 else 0.765),
+		Size = UDim2.fromScale(0.92, if tiny then 0.17 elseif small then 0.16 else 0.1),
 		TextColor3 = color,
 		Parent = top,
 	})
-	label(if has then `+{NumberFormat.short(s.baseIncome * AnimalStats.shine[variant].incomeMult)}/s` else egg.name, {
-		Position = UDim2.fromScale(0.04, if small then 0.81 else 0.87),
-		Size = UDim2.fromScale(0.92, if small then 0.16 else 0.09),
-		TextColor3 = if has then Ui.colors.money else Ui.colors.muted,
-		Parent = top,
-	})
+	if not tiny then
+		label(
+			if has then `Your best: +{NumberFormat.short(AnimalStats.indexIncome(data, s.id, variant))}/s` else egg.name,
+			{
+				Position = UDim2.fromScale(0.04, if small then 0.81 else 0.87),
+				Size = UDim2.fromScale(0.92, if small then 0.16 else 0.09),
+				TextColor3 = if has then Ui.colors.money else Ui.colors.muted,
+				Parent = top,
+			}
+		)
+	end
 
 	local reward = AnimalStats.achievement[`region_{egg.id}`]
+	if reward == nil then -- a region without a completion achievement (yet) has no reward box
+		return
+	end
 	local box = Ui.make("Frame", {
 		Position = UDim2.new(0, 0, split, 4),
 		Size = UDim2.new(1, 0, 1 - split, -4),
@@ -325,19 +335,30 @@ function details(parent: Instance, data: any)
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Parent = box,
 	})
-	label(`+{NumberFormat.short(Progress.rewardCoins(data, reward))} coins`, {
-		Position = UDim2.fromScale(0.36, 0.22),
-		Size = UDim2.fromScale(0.61, 0.13),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Ui.colors.money,
-		Parent = box,
-	})
-	label(`+{pct(reward.luck)}% LUCK FOREVER`, {
-		Position = UDim2.fromScale(0.03, if small then 0.36 else 0.42),
-		Size = UDim2.fromScale(0.94, 0.16),
-		TextColor3 = Ui.colors.accent,
-		Parent = box,
-	})
+	local coins = `+{NumberFormat.short(Progress.rewardCoins(data, reward))} coins`
+	if tiny then -- one line, so the 44 px button below has room
+		label(`{coins}  •  +{pct(reward.luck)}% luck`, {
+			Position = UDim2.fromScale(0.36, 0.24),
+			Size = UDim2.fromScale(0.61, 0.2),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Ui.colors.accent,
+			Parent = box,
+		})
+	else
+		label(coins, {
+			Position = UDim2.fromScale(0.36, 0.22),
+			Size = UDim2.fromScale(0.61, 0.13),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Ui.colors.money,
+			Parent = box,
+		})
+		label(`+{pct(reward.luck)}% LUCK FOREVER`, {
+			Position = UDim2.fromScale(0.03, if small then 0.36 else 0.42),
+			Size = UDim2.fromScale(0.94, 0.16),
+			TextColor3 = Ui.colors.accent,
+			Parent = box,
+		})
+	end
 	local claimed = data.achievements[reward.id] ~= nil
 	local ready = Progress.achievementClaimable(data, reward)
 	local claim = Ui.button(
@@ -392,8 +413,7 @@ function render(force: boolean?)
 			if small then t.label else `{t.icon} {t.label}`,
 			if on then t.color else Color3.fromHex("#6E7488"),
 			function()
-				variant = t.id
-				scrollY = 0
+				variant = t.id -- same layout per variant: the scroll stays on the region you were looking at
 				render(true)
 			end,
 			{
@@ -472,18 +492,20 @@ function render(force: boolean?)
 	list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scrollY = list.CanvasPosition.Y
 	end)
-	-- 64 animal models are too many for one frame: one region per frame, the ones in view first
-	local first = math.clamp(scrollY // (blockH + 14) + 1, 1, #AnimalStats.eggs)
+	-- 128 animal models are too many for a phone at once: a region is built only when it scrolls near the view,
+	-- one per frame (one block of margin above and below), and kept after that
+	local built = {}
 	task.spawn(function()
-		for step = 0, #AnimalStats.eggs - 1 do
-			if drawing ~= mine or list.Parent == nil then
-				return
+		while drawing == mine and list.Parent ~= nil do
+			local y, step = list.CanvasPosition.Y, blockH + 14
+			for i = math.max(1, y // step), math.min(#AnimalStats.eggs, (y + list.AbsoluteSize.Y) // step + 2) do
+				if not built[i] then
+					built[i] = true
+					regionBlock(list, data, AnimalStats.eggs[i], (i - 1) * step)
+					break
+				end
 			end
-			local i = (first - 1 + step) % #AnimalStats.eggs + 1
-			regionBlock(list, data, AnimalStats.eggs[i], (i - 1) * (blockH + 14))
-			if step >= 1 then
-				task.wait()
-			end
+			task.wait()
 		end
 	end)
 end
@@ -515,6 +537,9 @@ function IndexPanel.open()
 	})
 	odds.Name = "Odds"
 	openContent = content
+	-- 16 regions are a long scroll on a phone: open on the region you fish in (block height as in render)
+	local here = State.data and table.find(AnimalStats.eggs, AnimalStats.fishingRegion(State.data)) or 1
+	scrollY = (here - 1) * ((if Ui.small() then 84 else 112) * 2 + 8 + 44 + 14)
 	render(true)
 end
 

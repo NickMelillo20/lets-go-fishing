@@ -1,9 +1,13 @@
 --!strict
--- Shared fishing visuals: a rod welded to the hand, a bobber with trail and line, its flight,
+-- Shared fishing visuals: the held rod's pose and swing, a bobber with trail and line, its flight,
 -- and a splash. Used by the dock cast (CastGame) and AFK pond fishing (PondFishing).
 
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
+
+local RodBuilder = require(ReplicatedStorage.Shared.Visual.RodBuilder)
 
 local FishingFx = {}
 
@@ -17,44 +21,91 @@ function FishingFx.handOf(character: Model): BasePart?
 	return (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")) :: BasePart?
 end
 
--- A simple rod welded to the hand. Returns (handle, weld, tip attachment).
-function FishingFx.makeRod(hand: BasePart): (BasePart, Weld, Attachment)
-	local handle = Instance.new("Part")
-	handle.Name = "FishingRod"
-	handle.Size = Vector3.new(0.25, 0.25, 7)
-	handle.Color = Color3.fromHex("#8B5A2B")
-	handle.Material = Enum.Material.Wood
-	handle.CanCollide = false
-	handle.CanQuery = false
-	handle.Massless = true
-	local tipPart = Instance.new("Part")
-	tipPart.Size = Vector3.new(0.3, 0.3, 0.6)
-	tipPart.Color = Color3.fromHex("#FFD23F")
-	tipPart.Material = Enum.Material.Neon
-	tipPart.CanCollide = false
-	tipPart.CanQuery = false
-	tipPart.Massless = true
-	tipPart.CFrame = handle.CFrame * CFrame.new(0, 0, -3.5)
-	local tipWeld = Instance.new("WeldConstraint")
-	tipWeld.Part0 = handle
-	tipWeld.Part1 = tipPart
-	tipWeld.Parent = tipPart
-	tipPart.Parent = handle
-	local weld = Instance.new("Weld")
-	weld.Part0 = hand
-	weld.Part1 = handle
-	weld.C1 = CFrame.new(0, 0, 3) -- grip near the rod's back end
-	weld.Parent = handle
-	handle.Parent = hand.Parent
-	local tip = Instance.new("Attachment")
-	tip.Position = Vector3.new(0, 0, -3.5)
-	tip.Parent = handle
-	return handle, weld, tip
+-- Start fishing with the rod the character holds (HeldRodService welds it on the server).
+-- Returns (session, weld, tip attachment). `session` is a Folder "Fishing" in the character:
+-- destroy it when done and the rod goes back to its held pose. If the held rod has not arrived
+-- yet, a temporary rod is made inside the session and goes with it.
+function FishingFx.makeRod(hand: BasePart): (Instance, Weld, Attachment)
+	local character = hand.Parent :: Instance
+	local session = Instance.new("Folder")
+	session.Name = "Fishing"
+	session.Parent = character
+	local held = character:FindFirstChild("FishingRod") :: Model?
+	local handle = held and held.PrimaryPart
+	local weld = handle and handle:FindFirstChild("RodWeld") :: Weld?
+	local tip = handle and handle:FindFirstChild("Tip") :: Attachment?
+	if weld and tip then
+		session.Destroying:Connect(function()
+			FishingFx.setRodAngle(weld, RodBuilder.HOLD_ANGLE)
+		end)
+		return session, weld, tip
+	end
+	local rod = RodBuilder.build(1)
+	local tempWeld = RodBuilder.attach(rod, hand)
+	rod.Parent = session
+	return session, tempWeld, (rod.PrimaryPart :: BasePart):FindFirstChild("Tip") :: Attachment
 end
 
--- Rod angle above horizontal, in degrees (90 = straight up, >90 = leaning back).
-function FishingFx.setRodAngle(weld: Weld, degrees: number)
-	weld.C0 = CFrame.new(0, -0.4, 0) * CFrame.Angles(math.rad(degrees), 0, 0)
+-- One angle value per rod weld, parented to it so it dies with the weld (no snaps, no leak).
+local function angleOf(weld: Weld): NumberValue
+	local v = weld:FindFirstChild("RodAngle") :: NumberValue?
+	if v == nil then
+		local nv = Instance.new("NumberValue")
+		nv.Name = "RodAngle"
+		nv.Value = RodBuilder.HOLD_ANGLE
+		nv.Changed:Connect(function(a)
+			weld.C0 = RodBuilder.holdC0(a)
+		end)
+		nv.Parent = weld
+		v = nv
+	end
+	return v :: NumberValue
+end
+
+-- Ease the rod to an angle above horizontal, in degrees (90 = straight up, >90 = leaning back).
+function FishingFx.setRodAngle(weld: Weld, degrees: number, seconds: number?)
+	FishingFx.tween(angleOf(weld), seconds or 0.3, { Value = degrees }, Enum.EasingStyle.Sine)
+end
+
+-- The arms hold still while a rod is in hand, like a Roblox Tool: without this the walk
+-- animation swings the hand and the long rod magnifies it into a wild flail.
+local TOOL_HOLD = "rbxassetid://507768375" -- Roblox's own R15 "toolnone" pose (right arm only)
+local function holdPose(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+	local animator = humanoid and humanoid:WaitForChild("Animator", 10) :: Animator?
+	if animator == nil then
+		return
+	end
+	local anim = Instance.new("Animation")
+	anim.AnimationId = TOOL_HOLD
+	local track = animator:LoadAnimation(anim)
+	track.Priority = Enum.AnimationPriority.Action
+	track.Looped = true
+	local function update()
+		if character:FindFirstChild("FishingRod", true) then
+			if not track.IsPlaying then
+				track:Play(0.2)
+			end
+		elseif track.IsPlaying then
+			track:Stop(0.2)
+		end
+	end
+	character.DescendantAdded:Connect(function(d)
+		if d.Name == "FishingRod" then
+			update()
+		end
+	end)
+	character.DescendantRemoving:Connect(function(d)
+		if d.Name == "FishingRod" then
+			task.defer(update)
+		end
+	end)
+	update()
+end
+local player = Players.LocalPlayer
+player.CharacterAdded:Connect(holdPose)
+if player.Character then
+	task.spawn(holdPose, player.Character)
 end
 
 function FishingFx.splash(at: Vector3, color: Color3)
@@ -145,19 +196,19 @@ function FishingFx.fly(bobber: BasePart, line: Beam, from: Vector3, to: Vector3,
 end
 
 -- Wind the rod back over the shoulder, then whip it forward; yields ~0.4 s.
-function FishingFx.swing(weld: Weld, from: number?)
-	local swing = Instance.new("NumberValue")
-	swing.Value = from or 60
-	swing.Changed:Connect(function(v)
-		FishingFx.setRodAngle(weld, v)
-	end)
-	FishingFx.tween(swing, 0.25, { Value = 130 }, Enum.EasingStyle.Quad)
-	task.wait(0.25)
-	FishingFx.tween(swing, 0.18, { Value = 20 }, Enum.EasingStyle.Back)
-	task.wait(0.15)
-	task.delay(0.2, function()
-		swing:Destroy()
-	end)
+-- gentle: a small, slow flick (AFK pond), so the rod does not thrash every few seconds.
+function FishingFx.swing(weld: Weld, gentle: boolean?)
+	local v = angleOf(weld)
+	local back, forward = if gentle then 90 else 130, if gentle then 40 else 20
+	FishingFx.tween(v, if gentle then 0.45 else 0.25, { Value = back }, Enum.EasingStyle.Sine)
+	task.wait(if gentle then 0.45 else 0.25)
+	FishingFx.tween(
+		v,
+		if gentle then 0.3 else 0.18,
+		{ Value = forward },
+		if gentle then Enum.EasingStyle.Sine else Enum.EasingStyle.Back
+	)
+	task.wait(if gentle then 0.3 else 0.15)
 end
 
 return FishingFx

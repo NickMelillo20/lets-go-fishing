@@ -2,14 +2,16 @@
 -- Builds the demo map in code (no hand-made place file) and hands out one plot per player.
 -- Layout: spawn hub at origin, fishing lake + dock to -Z, player zoo plots in a row to +Z.
 
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Eggs = require(ReplicatedStorage.Shared.Config.Eggs)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local Fisherman = require(ReplicatedStorage.Shared.Visual.Fisherman)
+local RodBuilder = require(ReplicatedStorage.Shared.Visual.RodBuilder)
 
 local PLOT_COUNT = 4 -- set the place's Max Players to 4 to match
 local PLOT_SPACING = 34
@@ -18,6 +20,8 @@ local PLOT_SIZE = Vector3.new(30, 0.6, 44)
 local PAD_COLUMNS, PAD_ROWS, PAD_GAP = 4, 5, 7
 
 -- Lake: a hole in the ground filled with terrain water. X and Z ranges in studs.
+-- The Blender world (tools/blender/world_*.py, assets/world/world.json) copies these layout numbers and
+-- TRAIN_CENTER: change one, then rebuild those files too, or the meshes drift off their colliders.
 local LAKE_X = 42 -- half width, also the half width of the dock lawn
 local LAKE_NEAR, LAKE_FAR = -42, -126 -- z of shore and far side
 local LAKE_DEPTH = 24
@@ -115,8 +119,50 @@ local function outline(out: number): { Vector3 }
 	}
 end
 
+-- Blender ground (tools/blender/world_ground.py, drawn by dress()): only terrain water stays (swimming, the
+-- cast raycast and the lake-floor item need it); invisible slabs make the flat ground and the lake floor walkable.
+-- The hills sit outside the border walls, so they need no collision.
+local function buildMeshGround()
+	local folder = Instance.new("Folder")
+	folder.Name = "GroundColliders"
+	folder.Parent = Workspace:WaitForChild("Map")
+	local lakeCenterZ = (LAKE_NEAR + LAKE_FAR) / 2
+	local function slab(name: string, center: Vector3, size: Vector3)
+		part({
+			Name = name,
+			Size = size,
+			Position = center,
+			Transparency = 1,
+			CastShadow = false,
+			Parent = folder,
+		})
+	end
+	-- tops at y = 0, out to the border walls (outline(1))
+	slab("Lawn", Vector3.new(0, -2, (LAKE_NEAR + LAWN_END) / 2), Vector3.new(LAKE_X * 2 + 4, 4, LAWN_END - LAKE_NEAR))
+	slab("Row", Vector3.new(0, -2, (LAWN_END + ROW_END) / 2), Vector3.new(ROW_X * 2 + 4, 4, ROW_END - LAWN_END + 4))
+	slab(
+		"LakeFloor",
+		Vector3.new(0, -LAKE_DEPTH - 2, lakeCenterZ),
+		Vector3.new(LAKE_X * 2 + 4, 4, LAKE_NEAR - LAKE_FAR + 4)
+	)
+	-- the banks slope 6 studs into the lake: a 3-stud wall along each keeps swimmers out of the mesh
+	local bankH, mid = LAKE_DEPTH, -LAKE_DEPTH / 2
+	for _, sx in { -1, 1 } do
+		slab("Bank", Vector3.new(sx * (LAKE_X - 1.5), mid, lakeCenterZ), Vector3.new(3, bankH, LAKE_NEAR - LAKE_FAR))
+	end
+	slab("Bank", Vector3.new(0, mid, LAKE_FAR + 1.5), Vector3.new(LAKE_X * 2, bankH, 3))
+	slab("Bank", Vector3.new(0, mid, LAKE_NEAR - 1.5), Vector3.new(LAKE_X * 2, bankH, 3))
+	local lakeSize = Vector3.new(LAKE_X * 2, LAKE_DEPTH, LAKE_NEAR - LAKE_FAR)
+	Workspace.Terrain:FillBlock(CFrame.new(0, -LAKE_DEPTH / 2, lakeCenterZ), lakeSize, Enum.Material.Water)
+end
+
 -- Ground only under the playable area and its ring of hills, with a rectangular hole for the lake.
 local function buildGround()
+	local models = ReplicatedStorage:FindFirstChild("WorldModels")
+	if models and models:FindFirstChild("Ground_Row") and models:FindFirstChild("Ground_Lake") then
+		buildMeshGround()
+		return
+	end
 	-- smooth terrain grass (top at y = 0); the lake basin is carved out of it below
 	local terrain = Workspace.Terrain
 	terrain:SetMaterialColor(Enum.Material.Grass, GRASS)
@@ -287,38 +333,70 @@ local function buildDock(map: Folder)
 	dockTitle.TextColor3 = Color3.fromHex("#FFD23F")
 	-- zone list on a board on the right shore, facing inland. Out of the
 	-- fishing camera's view (it looks out over the lake).
-	local zones = part({
-		Name = "ZoneSign",
+	-- Top-10 gold board: the client (LeaderboardBoard) draws a SurfaceGui on "LeaderboardBoard" (+Z face) and a
+	-- spinning #1 animal on "PodiumAnchor" to its right.
+	local boardZ = LAKE_NEAR + 4
+	part({
+		Name = "LeaderboardBoard",
 		Size = Vector3.new(13, 9, 0.5),
-		Position = Vector3.new(29, 5.5, LAKE_NEAR + 4), -- past the Upgrades stall; the left shore clashes with the pond text
-		Color = WOOD,
-		Material = Enum.Material.Wood,
+		Position = Vector3.new(29, 5.5, boardZ), -- past the Upgrades stall; the left shore clashes with the pond text
+		Color = Color3.fromHex("#2A2140"),
+		Material = Enum.Material.SmoothPlastic,
 		CanCollide = false,
 		Parent = map,
 	})
-	local zoneText = {}
-	for _, egg in Eggs do
-		table.insert(zoneText, `{egg.name}  {NumberFormat.meters(egg.minDepth)}`)
-	end
-	local surface = Instance.new("SurfaceGui")
-	surface.Face = Enum.NormalId.Back -- +Z, toward the shore
-	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	surface.PixelsPerStud = 40
-	surface.Parent = zones
-	local zoneLabel = Instance.new("TextLabel")
-	zoneLabel.Size = UDim2.fromScale(0.94, 0.9)
-	zoneLabel.Position = UDim2.fromScale(0.03, 0.05)
-	zoneLabel.BackgroundTransparency = 1
-	zoneLabel.Font = Enum.Font.FredokaOne
-	zoneLabel.TextScaled = true
-	zoneLabel.TextColor3 = Color3.new(1, 1, 1)
-	zoneLabel.TextStrokeTransparency = 0.2
-	zoneLabel.Text = "OCEAN ZONES\n" .. table.concat(zoneText, "\n")
-	zoneLabel.Parent = surface
+	local gold = Color3.fromHex("#FFC83D")
+	part({
+		Name = "BoardFrame",
+		Size = Vector3.new(13.8, 9.8, 0.3),
+		Position = Vector3.new(29, 5.5, boardZ - 0.1),
+		Color = gold,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false,
+		Parent = map,
+	})
+	local px = 38.3 -- fence rails sit at x = 43
+	local pz = boardZ + 5 -- a bit toward the viewer so it clears the fence
+	part({
+		Name = "PodiumBase",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2, 8, 8),
+		CFrame = CFrame.new(px, 1, pz) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromHex("#2A2140"),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = map,
+	})
+	part({
+		Name = "PodiumTop",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.4, 8.6, 8.6),
+		CFrame = CFrame.new(px, 2.1, pz) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = gold,
+		Material = Enum.Material.SmoothPlastic,
+		Reflectance = 0.2,
+		Parent = map,
+	})
+	part({
+		Name = "PodiumAnchor",
+		Size = Vector3.new(1, 1, 1),
+		Position = Vector3.new(px, 5.5, pz),
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		Parent = map,
+	})
 end
 
 -- Market stall with a striped awning; its prompt (named `name`) opens a panel on the client (WorldHints).
-local function buildStall(map: Folder, name: string, pos: Vector3, stripe: string, label: string, objectText: string)
+local function buildStall(
+	map: Folder,
+	name: string,
+	pos: Vector3,
+	stripe: string,
+	label: string,
+	objectText: string
+): (Model, (number, number, number) -> CFrame, TextLabel)
 	local model = Instance.new("Model")
 	model.Name = name
 	local side = math.sign(pos.X)
@@ -330,6 +408,7 @@ local function buildStall(map: Folder, name: string, pos: Vector3, stripe: strin
 		Position = Vector3.new(side * (5 + reach / 2), 0.1, pos.Z),
 		Color = PATH,
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false, -- flat on the ground; the ground (terrain or its colliders) carries you
 		Parent = model,
 	})
 	local function at(x: number, y: number, z: number): CFrame
@@ -373,6 +452,256 @@ local function buildStall(map: Folder, name: string, pos: Vector3, stripe: strin
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = counter
+	model.Parent = map
+	return model, at, sign
+end
+
+-- Rod Shop extras (user 2026-12-20, market-stall reference; the Blender stall is rod_shop() in world_town.py):
+-- real rods on the back ledge, Neon string-light bulbs on the cord, a glowing dashed outline where to stand, a
+-- big white title and the keeper (Visual/Fisherman, animated on the client by ShopKeeper.luau).
+-- Cost: 12 bulbs + 16 dashes (two batched looks), 6 rods (2-3 parts, low-rate sparkles, lights removed),
+-- keeper 25 parts. No server work after build.
+local ROD_CORD = { xs = { -6, -3, 0, 3, 6 }, y = 7.55, z = -3.4, sag = 0.4 } -- world_town.py CORD_*
+local BULBS = { "#FF5468", "#FFD23F", "#2BD46B", "#4FA3FF", "#FF9F1C", "#C77DFF" }
+local LEDGE_TOP = 3.55 -- world_town.py rod ledge
+
+local function lowestY(model: Model): number
+	local low = math.huge
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			local c = p.CFrame
+			local h = math.abs(c.RightVector.Y) * p.Size.X
+				+ math.abs(c.UpVector.Y) * p.Size.Y
+				+ math.abs(c.LookVector.Y) * p.Size.Z
+			low = math.min(low, c.Y - h / 2)
+		end
+	end
+	return low
+end
+
+local function dressRodShop(model: Model, at: (number, number, number) -> CFrame, sign: TextLabel)
+	local gui = sign.Parent :: BillboardGui
+	gui.Size = UDim2.fromScale(16, 4)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 10.5, 0)
+	sign.TextColor3 = Color3.new(1, 1, 1);
+	(sign:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = 4
+
+	-- rods standing on the ledge, spread over the whole rod list, so new rods just work
+	local count = #Economy.rods
+	-- fanned out from the middle like a rack: bases near the keeper, tips leaning outward
+	for i, x in { -3.5, -2.7, -1.9, 1.9, 2.7, 3.5 } do
+		local rod = RodBuilder.build(math.round(1 + (i - 1) * (count - 1) / 5))
+		for _, d in rod:GetDescendants() do
+			if d:IsA("Light") then
+				d:Destroy()
+			end
+		end
+		local _, size = rod:GetBoundingBox()
+		rod:ScaleTo(5.5 / math.max(size.X, size.Y, size.Z))
+		local fan = math.rad(-math.sign(x) * (math.abs(x) - 1.5) * 10) -- 4, 12, 20 degrees outward
+		rod:PivotTo(at(x, 6, 3.1) * CFrame.Angles(0, 0, fan) * CFrame.Angles(math.rad(96), 0, 0)) -- tip up, on the bar
+		rod:PivotTo(rod:GetPivot() + Vector3.new(0, LEDGE_TOP - lowestY(rod), 0));
+		(rod.PrimaryPart :: BasePart).Anchored = true
+		rod.Name = "DisplayRod"
+		rod.Parent = model
+	end
+
+	local lights = Instance.new("Folder")
+	lights.Name = "Lights" -- ShopKeeper.luau chases their colors
+	lights.Parent = model
+	local n = 0
+	for k = 1, #ROD_CORD.xs - 1 do
+		local a, b = ROD_CORD.xs[k], ROD_CORD.xs[k + 1]
+		for _, u in { 0.25, 0.5, 0.75 } do
+			n += 1
+			part({
+				Name = "Bulb",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(0.45, 0.45, 0.45),
+				CFrame = at(a + (b - a) * u, ROD_CORD.y - ROD_CORD.sag * 4 * u * (1 - u) - 0.22, ROD_CORD.z),
+				Color = Color3.fromHex(BULBS[(n - 1) % #BULBS + 1]),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+				Parent = lights,
+			})
+		end
+	end
+
+	-- glowing dashed outline on the ground in front of the counter: stand here
+	local function dashes(x0: number, z0: number, x1: number, z1: number)
+		local alongX = x1 ~= x0
+		local steps = math.max(1, math.round(math.max(math.abs(x1 - x0), math.abs(z1 - z0)) / 1.5))
+		for i = 1, steps do
+			local t = (i - 0.5) / steps
+			part({
+				Name = "Dash",
+				Size = if alongX then Vector3.new(0.9, 0.1, 0.28) else Vector3.new(0.28, 0.1, 0.9),
+				CFrame = at(x0 + (x1 - x0) * t, 0.14, z0 + (z1 - z0) * t),
+				Color = Color3.new(1, 1, 1),
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				CanQuery = false,
+				CanTouch = false,
+				CastShadow = false,
+				Parent = model,
+			})
+		end
+	end
+	dashes(-4, -4.4, 4, -4.4)
+	dashes(-4, -8.6, 4, -8.6)
+	dashes(-4, -8.6, -4, -4.4)
+	dashes(4, -8.6, 4, -4.4)
+
+	local keeper = Fisherman.build(2)
+	keeper:PivotTo(at(0, 3.6, 1.7)) -- on the stall floor (world_town.py), chest above the counter
+	CollectionService:AddTag(keeper, "ShopKeeper")
+	keeper.Parent = model
+end
+
+-- Sell stand on the plaza between spawn and the tanks: money-green counter, a gold coin heap, a big upright
+-- coin and a SELL board facing the path. Tagged `SellStand`; server code (function-rabbit)
+-- runs SellExcess when its `SellPrompt` triggers. 11 parts, 1 slow sparkle emitter.
+local function buildSellStand(map: Folder, pos: Vector3)
+	local model = Instance.new("Model")
+	model.Name = "SellStand"
+	local origin = CFrame.new(pos) * CFrame.Angles(0, math.rad(90), 0) -- front (-Z) faces the path at x = 0
+	local function at(x: number, y: number, z: number): CFrame
+		return origin * CFrame.new(x, y, z)
+	end
+	local green, gold, cream = Color3.fromHex("#2BD46B"), Color3.fromHex("#FFC93C"), Color3.fromHex("#FFF6D6")
+	local reach = pos.X - 6 - 2.5 -- spawn pad edge (x = 6) to the counter front
+	part({
+		Name = "Apron",
+		Size = Vector3.new(reach, 0.2, 8),
+		Position = Vector3.new(6 + reach / 2, 0.1, pos.Z),
+		Color = PATH,
+		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false, -- flat on the ground; the ground (terrain or its colliders) carries you
+		Parent = model,
+	})
+	local counter = part({
+		Name = "Counter",
+		Size = Vector3.new(9, 3, 3),
+		CFrame = at(0, 1.5, -1),
+		Color = green,
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+	part({
+		Name = "CounterTop",
+		Size = Vector3.new(9.6, 0.5, 3.6),
+		CFrame = at(0, 3.25, -1),
+		Color = cream,
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+	-- coin heap on the counter: a squashed gold mound with two short stacks
+	local heap = part({
+		Name = "Coins",
+		Size = Vector3.new(4.2, 1.6, 2.4),
+		CFrame = at(-1.6, 3.7, -1),
+		Color = gold,
+		Material = Enum.Material.SmoothPlastic,
+		Reflectance = 0.2,
+		CastShadow = false,
+		Parent = model,
+	})
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = heap
+	for i, x in { 1.6, 2.9 } do
+		part({
+			Name = "CoinStack",
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(0.6 + i * 0.5, 1.3, 1.3),
+			CFrame = at(x, 3.5 + (0.6 + i * 0.5) / 2, -1.2) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = gold,
+			Material = Enum.Material.SmoothPlastic,
+			Reflectance = 0.2,
+			CastShadow = false,
+			Parent = model,
+		})
+	end
+	for _, x in { -4, 4 } do
+		part({
+			Name = "Post",
+			Size = Vector3.new(0.8, 8, 0.8),
+			CFrame = at(x, 4, 1.2),
+			Color = green,
+			Material = Enum.Material.SmoothPlastic,
+			Parent = model,
+		})
+	end
+	local board = part({
+		Name = "Board",
+		Size = Vector3.new(10, 3, 0.6),
+		CFrame = at(0, 8.8, 1.2),
+		Color = gold,
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Front
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = 40
+	surface.Parent = board
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.FredokaOne
+	text.TextScaled = true
+	text.Text = "SELL"
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.Parent = surface
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = 6
+	stroke.Color = Color3.fromHex("#1F8A4C")
+	stroke.Parent = text
+	-- big upright coin on top: the stand's silhouette from across the plaza
+	local coin = part({
+		Name = "BigCoin",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.7, 4, 4),
+		CFrame = at(0, 12.4, 1.2) * CFrame.Angles(0, math.rad(90), 0),
+		Color = gold,
+		Material = Enum.Material.SmoothPlastic,
+		Reflectance = 0.25,
+		Parent = model,
+	})
+	part({
+		Name = "CoinFace",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.8, 2.8, 2.8),
+		CFrame = coin.CFrame,
+		Color = Color3.fromHex("#FFE27A"),
+		Material = Enum.Material.Neon, -- the one glowing accent
+		CastShadow = false,
+		Parent = model,
+	})
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Rate = 3
+	sparkle.Lifetime = NumberRange.new(0.8, 1.4)
+	sparkle.Speed = NumberRange.new(0.5, 1.5)
+	sparkle.SpreadAngle = Vector2.new(60, 60)
+	sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 0) })
+	sparkle.LightEmission = 1
+	sparkle.Color = ColorSequence.new(gold)
+	sparkle.Parent = heap
+	local label = billboard(board, "💰 SELL FISH", 7, UDim2.fromScale(9, 2.2)) -- over the big coin
+	label.TextColor3 = gold
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "SellPrompt"
+	prompt.ActionText = "Sell excess fish"
+	prompt.ObjectText = "Sell Stand"
+	prompt.HoldDuration = 0.5 -- sells a whole bag: a short hold stops walk-by presses
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
+	model:AddTag("SellStand")
 	model.Parent = map
 end
 
@@ -436,6 +765,64 @@ local function buildTrainingPond(map: Folder)
 	model.Parent = map
 end
 
+-- Wooden sign beside the AFK pond: press E (PondUpgradePrompt). The client (PondUpgrade) shows level and price,
+-- sends the buy, and restyles the pond to the next region.
+local function buildPondSign(map: Folder)
+	local model = Instance.new("Model")
+	model.Name = "PondUpgradeSign"
+	local base = TRAIN_CENTER + Vector3.new(-5, 0, 13) -- built facing -Z, turned below to face +X
+	for _, dx in { -3.2, 3.2 } do
+		part({
+			Name = "Post",
+			Size = Vector3.new(0.7, 5.4, 0.7),
+			Position = base + Vector3.new(dx, 2.7, 0),
+			Color = WOOD,
+			Material = Enum.Material.Wood,
+			Parent = model,
+		})
+	end
+	local board = part({
+		Name = "Board",
+		Size = Vector3.new(7.2, 3.8, 0.5),
+		Position = base + Vector3.new(0, 4.3, 0),
+		Color = Color3.fromHex("#C8905C"),
+		Material = Enum.Material.WoodPlanks,
+		Parent = model,
+	})
+	part({
+		Name = "Trim",
+		Size = Vector3.new(7.6, 0.35, 0.7),
+		Position = base + Vector3.new(0, 6.35, 0),
+		Color = WOOD,
+		Material = Enum.Material.Wood,
+		Parent = model,
+	})
+	part({
+		Name = "Arrow",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(1.2, 1.2, 1.2),
+		Position = base + Vector3.new(0, 7.4, 0),
+		Color = Color3.fromHex("#FF8A3D"),
+		Material = Enum.Material.Neon,
+		CanCollide = false,
+		Parent = model,
+	})
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PondUpgradePrompt"
+	prompt.ActionText = "Upgrade Pond"
+	prompt.ObjectText = "Pond Sign"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 12
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- no grey box: the sign's own button is the UI, E still works
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = board
+	-- by the pond's east side, just off the pond path, facing along it toward the dock path
+	local spot = Vector3.new(TRAIN_CENTER.X + 9, base.Y, TRAIN_CENTER.Z - 7.5)
+	model:PivotTo(CFrame.new(spot) * CFrame.Angles(0, -math.pi / 2, 0) * CFrame.new(base):Inverse() * model:GetPivot())
+	model:AddTag("PondUpgradeSign")
+	model.Parent = map
+end
+
 -- Flat chevrons on the ground along a route; the client runs a light along them (WorldHints).
 local function buildGuide(map: Folder, route: string, from: Vector3, to: Vector3, color: Color3)
 	local folder = map:FindFirstChild("Guides") or Instance.new("Folder")
@@ -449,9 +836,9 @@ local function buildGuide(map: Folder, route: string, from: Vector3, to: Vector3
 		for _, side in { -1, 1 } do
 			part({
 				Name = `Guide_{route}_{i + 1}`,
-				Size = Vector3.new(0.7, 0.12, 3.2),
-				CFrame = cf * CFrame.Angles(0, math.rad(40 * side), 0) * CFrame.new(0, 0.25, 1.5),
-				Color = color,
+				Size = Vector3.new(0.5, 0.1, 2.6), -- a slim light trail on the dirt paths, not a painted road sign
+				CFrame = cf * CFrame.Angles(0, math.rad(40 * side), 0) * CFrame.new(0, 0.14, 1.2),
+				Color = color:Lerp(Color3.fromHex("#FFF3D6"), 0.35), -- warmer and softer than pure yellow / white
 				Material = Enum.Material.Neon,
 				CanCollide = false,
 				CanQuery = false,
@@ -511,10 +898,12 @@ local function buildMap()
 	buildBorder(map)
 	buildDock(map)
 	-- staggered so no two signs overlap from the spawn view
-	buildStall(map, "RodShop", Vector3.new(19, 0, -13), "#FF9F1C", "🎣 ROD SHOP", "Fishing Rods")
-	buildStall(map, "Upgrades", Vector3.new(14, 0, -30), "#2F9BFF", "⭐ UPGRADES", "Reel & Income")
+	dressRodShop(buildStall(map, "RodShop", Vector3.new(19, 0, -13), "#FF9F1C", "Rod Shop", "Fishing Rods"))
+	buildStall(map, "Upgrades", Vector3.new(14, 0, -30), "#2F9BFF", "⭐ UPGRADES", "Hook, Training & Ads")
 	buildStall(map, "Shop", Vector3.new(-14, 0, -33), "#FF5468", "🛒 SHOP", "Boosts & Lucky Charms")
+	buildSellStand(map, Vector3.new(16, 0, 1))
 	buildTrainingPond(map)
+	buildPondSign(map)
 	-- yellow = the main goal (fish), white = everything else
 	local yellow, white = Color3.fromHex("#FFD23F"), Color3.new(1, 1, 1)
 	buildGuide(map, "Dock", Vector3.new(0, 0.2, -6), Vector3.new(0, 0.2, LAKE_NEAR + 2), yellow)
@@ -528,6 +917,7 @@ local function buildMap()
 		Position = Vector3.new(0, 0.1, (LAKE_NEAR - 2) / 2),
 		Color = PATH,
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false, -- flat on the ground; the ground (terrain or its colliders) carries you
 		Parent = map,
 	})
 	part({
@@ -536,6 +926,7 @@ local function buildMap()
 		Position = Vector3.new((pondEdge.X - 5) / 2, 0.1, TRAIN_CENTER.Z),
 		Color = PATH,
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false, -- flat on the ground; the ground (terrain or its colliders) carries you
 		Parent = map,
 	})
 	part({
@@ -544,6 +935,7 @@ local function buildMap()
 		Position = Vector3.new(0, 0.1, 7),
 		Color = PATH,
 		Material = Enum.Material.SmoothPlastic,
+		CanCollide = false, -- flat on the ground; the ground (terrain or its colliders) carries you
 		Parent = map,
 	})
 	part({
@@ -552,15 +944,16 @@ local function buildMap()
 		Position = Vector3.new(0, 0.1, PLOT_Z - PLOT_SIZE.Z / 2 - 6),
 		Color = SAND,
 		Material = Enum.Material.Sand,
+		CanCollide = false, -- flat on the ground; the ground (terrain or its colliders) carries you
 		Parent = map,
 	})
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 1, 12)
-	spawn.Position = Vector3.new(0, 0.5, 0)
-	spawn.Color = Color3.fromHex("#EBCB94")
-	spawn.Material = Enum.Material.SmoothPlastic
+	spawn.Position = Vector3.new(0, -0.45, 0) -- sunk flush with the ground: the Town_Paths dirt shows, not a cream slab
+	spawn.Transparency = 1
+	spawn.CanCollide = false -- the ground colliders carry players
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = map
@@ -932,7 +1325,10 @@ local function buildPlots()
 			Material = Enum.Material.Neon,
 			Parent = model,
 		})
-		local expandLabel = billboard(stand, "🐟 EXPAND TANK", 4.5, UDim2.fromScale(8, 2.6))
+		-- sized in studs, kept low and short-ranged: up close on a phone it must stay under the HUD
+		local expandLabel = billboard(stand, "🐟 EXPAND TANK", 3.4, UDim2.fromScale(6.5, 2.2))
+		local expandGui = expandLabel.Parent :: BillboardGui
+		expandGui.MaxDistance = 120
 		expandLabel.TextColor3 = Color3.fromHex("#FFD23D")
 		local burst = Instance.new("ParticleEmitter") -- capacity purchase burst (EconomyService)
 		burst.Name = "Burst"
@@ -988,9 +1384,9 @@ local function buildPlots()
 			Parent = model,
 		})
 		local heroGui = Instance.new("BillboardGui")
-		heroGui.Size = UDim2.fromScale(11, 4)
-		heroGui.StudsOffsetWorldSpace = Vector3.new(0, 7.5, 0)
-		heroGui.MaxDistance = 200
+		heroGui.Size = UDim2.fromScale(9, 3.3) -- studs; smaller and lower so it clears the phone HUD up close
+		heroGui.StudsOffsetWorldSpace = Vector3.new(0, 6, 0)
+		heroGui.MaxDistance = 150
 		heroGui.Adornee = heroAnchor
 		heroGui.Parent = heroAnchor
 		local function heroLine(y: number, h: number): TextLabel
@@ -1210,9 +1606,77 @@ function WorldService.inTrainingPond(pos: Vector3): boolean
 	return Vector3.new(d.X, 0, d.Z).Magnitude <= Economy.training.radius and d.Y < 12
 end
 
+-- True when pos is at the free item on the lake floor (with slack for network lag).
+function WorldService.nearSeaItem(pos: Vector3): boolean
+	local at = Economy.pickup.position
+	return (pos - Vector3.new(at.x, at.y, at.z)).Magnitude <= Economy.pickup.radius + 8
+end
+
+-- Blender look (tools/pack_world.luau -> ReplicatedStorage.WorldModels): clones every mesh of this anchor
+-- ("map" = world space, "plot" = relative to the plot floor) into scope and hides the Parts it draws. The
+-- hidden Parts stay solid and keep their prompts, tags and guis. Without the folder the Parts show as before.
+-- user 2026-12-20: the grass read too bright under this Lighting; paths get the same tint so they blend
+local GROUND_TINT = Color3.new(0.82, 0.82, 0.82)
+
+local function dress(scope: Instance, anchor: string, at: CFrame)
+	local models = ReplicatedStorage:FindFirstChild("WorldModels")
+	if models == nil then
+		return
+	end
+	for _, mesh in models:GetChildren() do
+		if not mesh:IsA("BasePart") then
+			continue
+		end
+		if anchor == "plot" and mesh:GetAttribute("Anchor") == "kit" then
+			-- unit mesh: one copy on every Part of these names (random rocks and corals), same size and color
+			local names = string.split(tostring(mesh:GetAttribute("Hides") or ""), ",")
+			for _, p in scope:GetDescendants() do
+				if p:IsA("BasePart") and p.Transparency < 1 and table.find(names, p.Name) then
+					local copy = mesh:Clone()
+					copy.CFrame = p.CFrame * mesh.CFrame.Rotation
+					copy.Size = p.Size
+					copy.Color = p.Color
+					copy.Material = p.Material
+					copy.Parent = p.Parent
+					p.Transparency = 1
+					p.CastShadow = false
+				end
+			end
+			continue
+		end
+		if mesh:GetAttribute("Anchor") ~= anchor then
+			continue
+		end
+		local copy = mesh:Clone()
+		copy.CFrame = at * mesh.CFrame
+		if string.match(mesh.Name, "^Ground_") or mesh.Name == "Town_Paths" or mesh.Name == "Town_Road" then
+			copy.Color = GROUND_TINT -- multiplies the vertex colors: a darker lawn without a Blender re-import
+		end
+		copy.Parent = scope
+		for path in string.gmatch(tostring(mesh:GetAttribute("Hides") or ""), "[^,]+") do
+			local owner, name = string.match(path, "^(.+)/([^/]+)$")
+			for _, p in scope:GetDescendants() do
+				if
+					p:IsA("BasePart")
+					and p ~= copy
+					and p.Name == (name or path)
+					and (owner == nil or (p.Parent :: Instance).Name == owner)
+				then
+					p.Transparency = 1
+					p.CastShadow = false
+				end
+			end
+		end
+	end
+end
+
 function WorldService.start()
 	buildMap()
 	buildPlots()
+	dress(Workspace:WaitForChild("Map"), "map", CFrame.identity)
+	for _, plot in plots do
+		dress(plot.model, "plot", plot.base.CFrame)
+	end
 	Players.PlayerAdded:Connect(assign)
 	for _, player in Players:GetPlayers() do
 		assign(player)

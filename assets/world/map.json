@@ -1,0 +1,1032 @@
+{
+ "note": "Roblox axes, 1 stud = 1 unit. Placements: pos is the part center; yawDeg is Part rotation about +Y (CFrame.Angles); scale multiplies the unit mesh.",
+ "dock": {
+  "deckCenter": [
+   0,
+   0.5,
+   -57.0
+  ],
+  "deckSize": [
+   14,
+   1,
+   34
+  ],
+  "deckX": [
+   -7,
+   7
+  ],
+  "deckZ": [
+   -74.0,
+   -40.0
+  ],
+  "deckTopY": 1,
+  "serverCheck": "WorldService.onDock: |x| <= 7 + 3, |z - (-57)| <= 17 + 3, y in (-2, 14) relative to the 'Dock' Part. The Part named 'Dock' must stay, same size and place, for the check to work."
+ },
+ "collision": {
+  "solid": [
+   "Dock",
+   "DockPost",
+   "DockCrate",
+   "Paths",
+   "PondBeach",
+   "PondWater",
+   "PondRockA",
+   "PondRockB"
+  ],
+  "noCollide": [
+   "DockEdge",
+   "PondRing",
+   "FenceRail",
+   "FencePost"
+  ],
+  "notes": "Fence is decoration; the invisible Wall Parts (outline(1), 100 tall) still block, and stay Parts. Keep the 'Dock' Part for onDock. Training check is distance from (-20,0,-16) <= 10, not a part."
+ },
+ "notReplaced": "Terrain and hills, tanks and plots, stalls and shops, spawn pad (SpawnLocation), Guides chevrons (WorldHints finds them by name), ZoneSign, all billboards. WorldService builds no trees, lamps or plants on the map, so there are none.",
+ "totalTris": 2052,
+ "meshes": {
+  "Dock": {
+   "replaces": "buildDock: Part 'Dock' (WoodPlanks)",
+   "pivot": "world origin; mesh is already at its Roblox position",
+   "size": [
+    14.0,
+    1.0,
+    34.0
+   ],
+   "bboxCenter": [
+    0.0,
+    0.5,
+    -57.0
+   ],
+   "tris": 168
+  },
+  "DockEdge": {
+   "replaces": "buildDock: 4 'ZoneEdge' Neon strips",
+   "pivot": "world origin",
+   "size": [
+    14.4,
+    0.1,
+    34.4
+   ],
+   "bboxCenter": [
+    0.0,
+    1.05,
+    -57.0
+   ],
+   "tris": 48,
+   "glow": true
+  },
+  "DockPost": {
+   "replaces": "buildDock: 6 'Post' Parts (1x24x1, run down into the lake)",
+   "pivot": "center",
+   "size": [
+    1.0,
+    24.0,
+    1.0
+   ],
+   "bboxCenter": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 12,
+   "placements": [
+    {
+     "pos": [
+      -6.5,
+      -11.0,
+      -50
+     ]
+    },
+    {
+     "pos": [
+      6.5,
+      -11.0,
+      -50
+     ]
+    },
+    {
+     "pos": [
+      -6.5,
+      -11.0,
+      -62
+     ]
+    },
+    {
+     "pos": [
+      6.5,
+      -11.0,
+      -62
+     ]
+    },
+    {
+     "pos": [
+      -6.5,
+      -11.0,
+      -72
+     ]
+    },
+    {
+     "pos": [
+      6.5,
+      -11.0,
+      -72
+     ]
+    }
+   ]
+  },
+  "DockCrate": {
+   "replaces": "buildDock: 6 'Crate1..6' Parts (2x1.2x2)",
+   "pivot": "center",
+   "size": [
+    2.1,
+    1.32,
+    2.1
+   ],
+   "bboxCenter": [
+    0.0,
+    0.06,
+    0.0
+   ],
+   "tris": 24,
+   "placements": [
+    {
+     "pos": [
+      -5.5,
+      1.6,
+      -52
+     ]
+    },
+    {
+     "pos": [
+      5.5,
+      1.6,
+      -52
+     ]
+    },
+    {
+     "pos": [
+      -5.5,
+      1.6,
+      -60
+     ]
+    },
+    {
+     "pos": [
+      5.5,
+      1.6,
+      -60
+     ]
+    },
+    {
+     "pos": [
+      -5.5,
+      1.6,
+      -68
+     ]
+    },
+    {
+     "pos": [
+      5.5,
+      1.6,
+      -68
+     ]
+    }
+   ]
+  },
+  "Paths": {
+   "replaces": "buildMap: Parts PathNorth, PathPond, PathSouth (indigo) and PlotRoad (sand)",
+   "pivot": "world origin",
+   "size": [
+    136.0,
+    0.2,
+    61.0
+   ],
+   "bboxCenter": [
+    0.0,
+    0.1,
+    -11.5
+   ],
+   "tris": 48
+  },
+  "PondRing": {
+   "replaces": "buildTrainingPond: Part 'Ring' (Neon disc)",
+   "pivot": "pond center on the ground",
+   "size": [
+    21.2,
+    0.22,
+    21.2
+   ],
+   "bboxCenter": [
+    0.0,
+    0.11,
+    0.0
+   ],
+   "tris": 92,
+   "placements": [
+    {
+     "pos": [
+      -20,
+      0,
+      -16
+     ]
+    }
+   ],
+   "glow": true
+  },
+  "PondBeach": {
+   "replaces": "buildTrainingPond: Part 'Beach' (Sand disc)",
+   "pivot": "pond center on the ground",
+   "size": [
+    20.0,
+    0.3,
+    20.0
+   ],
+   "bboxCenter": [
+    0.0,
+    0.15,
+    0.0
+   ],
+   "tris": 92,
+   "placements": [
+    {
+     "pos": [
+      -20,
+      0,
+      -16
+     ]
+    }
+   ]
+  },
+  "PondWater": {
+   "replaces": "buildTrainingPond: Part 'Water' (Glass, Transparency 0.1, CanCollide true)",
+   "pivot": "pond center on the ground",
+   "size": [
+    12.0,
+    0.45,
+    12.0
+   ],
+   "bboxCenter": [
+    0.0,
+    0.225,
+    0.0
+   ],
+   "tris": 92,
+   "placements": [
+    {
+     "pos": [
+      -20,
+      0,
+      -16
+     ]
+    }
+   ]
+  },
+  "PondRockA": {
+   "replaces": "buildTrainingPond: 'Rock' Parts, i even",
+   "pivot": "center; unit size, scale = Part size",
+   "size": [
+    0.91,
+    1.078,
+    1.0
+   ],
+   "bboxCenter": [
+    -0.0,
+    0.005,
+    -0.013
+   ],
+   "tris": 12,
+   "placements": [
+    {
+     "pos": [
+      -15.333095244168787,
+      0.5,
+      -11.333095244168787
+     ],
+     "yawDeg": 45.0,
+     "rollDeg": 0,
+     "scale": [
+      2.6,
+      1.6,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -20.0,
+      0.5,
+      -9.4
+     ],
+     "yawDeg": 0.0,
+     "rollDeg": 0,
+     "scale": [
+      2.6,
+      1.3,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -24.66690475583121,
+      0.5,
+      -11.333095244168787
+     ],
+     "yawDeg": -45.0,
+     "rollDeg": 0,
+     "scale": [
+      2.6,
+      1.0,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -26.6,
+      0.5,
+      -16.0
+     ],
+     "yawDeg": -90.0,
+     "rollDeg": 0,
+     "scale": [
+      2.6,
+      1.6,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -24.666904755831215,
+      0.5,
+      -20.66690475583121
+     ],
+     "yawDeg": -135.0,
+     "rollDeg": 0,
+     "scale": [
+      2.6,
+      1.3,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -20.0,
+      0.5,
+      -22.6
+     ],
+     "yawDeg": -180.0,
+     "rollDeg": 0,
+     "scale": [
+      2.6,
+      1.0,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -15.333095244168788,
+      0.5,
+      -20.666904755831215
+     ],
+     "yawDeg": -225.0,
+     "rollDeg": 0,
+     "scale": [
+      2.6,
+      1.6,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -13.4,
+      0.5,
+      -16.0
+     ],
+     "yawDeg": -270.0,
+     "rollDeg": 0,
+     "scale": [
+      2.6,
+      1.3,
+      1.6
+     ]
+    }
+   ]
+  },
+  "PondRockB": {
+   "replaces": "buildTrainingPond: 'Rock' Parts, i odd",
+   "pivot": "center; unit size, scale = Part size",
+   "size": [
+    1.079,
+    0.991,
+    1.046
+   ],
+   "bboxCenter": [
+    0.003,
+    0.002,
+    -0.02
+   ],
+   "tris": 12,
+   "placements": [
+    {
+     "pos": [
+      -13.902395085425507,
+      0.5,
+      -13.474289346390407
+     ],
+     "yawDeg": 67.5,
+     "rollDeg": 8,
+     "scale": [
+      2.6,
+      1.3,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -17.474289346390407,
+      0.5,
+      -9.902395085425507
+     ],
+     "yawDeg": 22.5,
+     "rollDeg": 8,
+     "scale": [
+      2.6,
+      1.0,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -22.525710653609593,
+      0.5,
+      -9.902395085425507
+     ],
+     "yawDeg": -22.5,
+     "rollDeg": 8,
+     "scale": [
+      2.6,
+      1.6,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -26.097604914574493,
+      0.5,
+      -13.474289346390407
+     ],
+     "yawDeg": -67.5,
+     "rollDeg": 8,
+     "scale": [
+      2.6,
+      1.3,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -26.097604914574493,
+      0.5,
+      -18.525710653609593
+     ],
+     "yawDeg": -112.5,
+     "rollDeg": 8,
+     "scale": [
+      2.6,
+      1.0,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -22.525710653609597,
+      0.5,
+      -22.09760491457449
+     ],
+     "yawDeg": -157.5,
+     "rollDeg": 8,
+     "scale": [
+      2.6,
+      1.6,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -17.474289346390407,
+      0.5,
+      -22.09760491457449
+     ],
+     "yawDeg": -202.5,
+     "rollDeg": 8,
+     "scale": [
+      2.6,
+      1.3,
+      1.6
+     ]
+    },
+    {
+     "pos": [
+      -13.90239508542551,
+      0.5,
+      -18.525710653609597
+     ],
+     "yawDeg": -247.5,
+     "rollDeg": 8,
+     "scale": [
+      2.6,
+      1.0,
+      1.6
+     ]
+    }
+   ]
+  },
+  "FenceRail": {
+   "replaces": "buildBorder: 'Rail' Parts (2 per leg); unit length on Z, scale.z = leg length",
+   "pivot": "center",
+   "size": [
+    0.5,
+    0.8,
+    1.0
+   ],
+   "bboxCenter": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "tris": 12,
+   "placements": [
+    {
+     "pos": [
+      43.0,
+      1.5,
+      -23.5
+     ],
+     "yawDeg": 0.0,
+     "scale": [
+      1,
+      1,
+      37.0
+     ]
+    },
+    {
+     "pos": [
+      43.0,
+      3,
+      -23.5
+     ],
+     "yawDeg": 0.0,
+     "scale": [
+      1,
+      1,
+      37.0
+     ]
+    },
+    {
+     "pos": [
+      56.0,
+      1.5,
+      -5.0
+     ],
+     "yawDeg": 90.0,
+     "scale": [
+      1,
+      1,
+      26.0
+     ]
+    },
+    {
+     "pos": [
+      56.0,
+      3,
+      -5.0
+     ],
+     "yawDeg": 90.0,
+     "scale": [
+      1,
+      1,
+      26.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      1.5,
+      31.0
+     ],
+     "yawDeg": 0.0,
+     "scale": [
+      1,
+      1,
+      72.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      3,
+      31.0
+     ],
+     "yawDeg": 0.0,
+     "scale": [
+      1,
+      1,
+      72.0
+     ]
+    },
+    {
+     "pos": [
+      0.0,
+      1.5,
+      67.0
+     ],
+     "yawDeg": -90.0,
+     "scale": [
+      1,
+      1,
+      138.0
+     ]
+    },
+    {
+     "pos": [
+      0.0,
+      3,
+      67.0
+     ],
+     "yawDeg": -90.0,
+     "scale": [
+      1,
+      1,
+      138.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      1.5,
+      31.0
+     ],
+     "yawDeg": 180.0,
+     "scale": [
+      1,
+      1,
+      72.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      3,
+      31.0
+     ],
+     "yawDeg": 180.0,
+     "scale": [
+      1,
+      1,
+      72.0
+     ]
+    },
+    {
+     "pos": [
+      -56.0,
+      1.5,
+      -5.0
+     ],
+     "yawDeg": 90.0,
+     "scale": [
+      1,
+      1,
+      26.0
+     ]
+    },
+    {
+     "pos": [
+      -56.0,
+      3,
+      -5.0
+     ],
+     "yawDeg": 90.0,
+     "scale": [
+      1,
+      1,
+      26.0
+     ]
+    },
+    {
+     "pos": [
+      -43.0,
+      1.5,
+      -23.5
+     ],
+     "yawDeg": 180.0,
+     "scale": [
+      1,
+      1,
+      37.0
+     ]
+    },
+    {
+     "pos": [
+      -43.0,
+      3,
+      -23.5
+     ],
+     "yawDeg": 180.0,
+     "scale": [
+      1,
+      1,
+      37.0
+     ]
+    }
+   ]
+  },
+  "FencePost": {
+   "replaces": "buildBorder: 'FencePost' Parts (1.4x4.4x1.4)",
+   "pivot": "center",
+   "size": [
+    1.7,
+    4.65,
+    1.7
+   ],
+   "bboxCenter": [
+    0.0,
+    0.125,
+    0.0
+   ],
+   "tris": 24,
+   "placements": [
+    {
+     "pos": [
+      43.0,
+      2,
+      -42.0
+     ]
+    },
+    {
+     "pos": [
+      43.0,
+      2,
+      -32.75
+     ]
+    },
+    {
+     "pos": [
+      43.0,
+      2,
+      -23.5
+     ]
+    },
+    {
+     "pos": [
+      43.0,
+      2,
+      -14.25
+     ]
+    },
+    {
+     "pos": [
+      43.0,
+      2,
+      -5.0
+     ]
+    },
+    {
+     "pos": [
+      51.667,
+      2,
+      -5.0
+     ]
+    },
+    {
+     "pos": [
+      60.333,
+      2,
+      -5.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      2,
+      -5.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      2,
+      7.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      2,
+      19.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      2,
+      31.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      2,
+      43.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      2,
+      55.0
+     ]
+    },
+    {
+     "pos": [
+      69.0,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      57.5,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      46.0,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      34.5,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      23.0,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      11.5,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      0.0,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      -11.5,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      -23.0,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      -34.5,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      -46.0,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      -57.5,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      2,
+      67.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      2,
+      55.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      2,
+      43.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      2,
+      31.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      2,
+      19.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      2,
+      7.0
+     ]
+    },
+    {
+     "pos": [
+      -69.0,
+      2,
+      -5.0
+     ]
+    },
+    {
+     "pos": [
+      -60.333,
+      2,
+      -5.0
+     ]
+    },
+    {
+     "pos": [
+      -51.667,
+      2,
+      -5.0
+     ]
+    },
+    {
+     "pos": [
+      -43.0,
+      2,
+      -5.0
+     ]
+    },
+    {
+     "pos": [
+      -43.0,
+      2,
+      -14.25
+     ]
+    },
+    {
+     "pos": [
+      -43.0,
+      2,
+      -23.5
+     ]
+    },
+    {
+     "pos": [
+      -43.0,
+      2,
+      -32.75
+     ]
+    },
+    {
+     "pos": [
+      -43.0,
+      2,
+      -42.0
+     ]
+    }
+   ]
+  }
+ }
+}

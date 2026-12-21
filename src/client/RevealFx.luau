@@ -152,7 +152,41 @@ local function sparks(parent: Instance, position: UDim2, color: Color3, count: n
 end
 
 -- Shake a frame around its resting position for `seconds`.
+-- Stickers (stars, sparkles) that burst out of a point, tumble and fall.
+local STICKERS = { "⭐", "✨", "💥", "🌟" }
+local function stickers(parent: Instance, position: UDim2, count: number, reach: number)
+	local rng = Random.new()
+	for i = 1, count do
+		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+		local d = reach * rng:NextNumber(0.75, 1.15)
+		local size = rng:NextInteger(38, 72)
+		local label = Ui.make("TextLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = position,
+			Size = UDim2.fromOffset(size * 0.4, size * 0.4),
+			BackgroundTransparency = 1,
+			Text = STICKERS[rng:NextInteger(1, #STICKERS)],
+			TextScaled = true,
+			Rotation = rng:NextNumber(-40, 40),
+			ZIndex = 7,
+			Parent = parent,
+		})
+		local peak = position + UDim2.fromOffset(math.cos(a) * d, math.sin(a) * d * 0.7)
+		tween(label, 0.3, { Position = peak, Size = UDim2.fromOffset(size, size) }, Enum.EasingStyle.Back)
+		task.delay(0.3, function()
+			tween(label, 0.45, {
+				Position = peak + UDim2.fromOffset(math.cos(a) * 30, 160),
+				Rotation = label.Rotation + rng:NextNumber(-120, 120),
+				TextTransparency = 1,
+			}, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.wait(0.45)
+			label:Destroy()
+		end)
+	end
+end
+
 return {
+	stickers = stickers,
 	confetti = confetti,
 	rays = rays,
 	letterbox = letterbox,

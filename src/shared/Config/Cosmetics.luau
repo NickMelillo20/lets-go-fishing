@@ -17,6 +17,9 @@ return {
 		{ id = "Aquascaper", text = "Aquascaper", color = "#26C6B0" },
 		{ id = "OceanExplorer", text = "Ocean Explorer", color = "#4FC3F7" },
 		{ id = "DeepDiver", text = "Deep Diver", color = "#8A4FFF" },
+		{ id = "MythMaster", text = "Myth Master", color = "#76FF03" },
+		{ id = "VoidDiver", text = "Void Diver", color = "#B388FF" },
+		{ id = "DeepExplorer", text = "Deep Explorer", color = "#E040FB" },
 	},
 	-- plan: Visual/Decorations builder; region: the ocean region whose completion unlocks it
 	decorations = {

@@ -47,4 +47,13 @@ function NumberFormat.meters(n: number): string
 	return (digits:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")) .. "m"
 end
 
+-- "1 in X" odds: always whole numbers ("3", "12,400"), short only from a million up.
+function NumberFormat.odds(n: number): string
+	n = math.max(1, math.floor(n + 0.5))
+	if n >= 1e6 then
+		return NumberFormat.short(n)
+	end
+	return (tostring(n):reverse():gsub("(%d%d%d)(%d)", "%1,%2"):reverse())
+end
+
 return NumberFormat

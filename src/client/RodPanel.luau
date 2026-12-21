@@ -1,44 +1,70 @@
 --!strict
--- Rod shop: a horizontal, swipeable row of every rod card (EQUIPPED / OWNED / NEXT / LOCKED).
--- Rods are bought in order (BuyUpgrade "rod"); the server equips the newest one, so there is no equip button.
+-- Rod shop: a horizontal, swipeable row of tall rod cards. Each card shows the real rod model (tilted,
+-- in a ViewportFrame) over an animated effect cloud from Config/RodLooks, the rod's tier word and tint,
+-- its luck, and one button (EQUIPPED / EQUIP / buy / locked).
+-- Rods are bought in order (BuyUpgrade "rod"; buying equips it). Any owned rod can be held again (EquipRod).
 
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
+local RodLooks = require(ReplicatedStorage.Shared.Config.RodLooks)
+local RodBuilder = require(ReplicatedStorage.Shared.Visual.RodBuilder)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
 
-local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyUpgrade") :: RemoteEvent
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local buyRemote = remotes:WaitForChild("BuyUpgrade") :: RemoteEvent
+local equipRemote = remotes:WaitForChild("EquipRod") :: RemoteEvent
 
-local CARD_W, GAP = 150, 10
+local CARD_ASPECT = 0.62 -- width / height, like the reference cards
+local GAP = 12
+local ART_Y, ART_H = 0.17, 0.45 -- art area, in card heights
 local screen = Ui.screen("RodPanel", 5)
 local openContent: Frame? = nil
 local lastSig = ""
 local lastLevel: number? = nil
+local animConn: RBXScriptConnection? = nil
+local animators: { (number) -> () } = {}
 
--- Rod tier color walks the rarity ladder (grey -> green -> ... -> pink) so better rods read warmer.
-local function rodColor(i: number): Color3
-	local r = Rarities[math.clamp(math.ceil(i * (#Rarities - 1) / #Economy.rods), 1, #Rarities - 1)]
-	return Color3.fromHex(r.color)
+-- Tier walks the whole rarity ladder over the rod list (Common ... Secret), whatever its length.
+local function tierOf(i: number): Rarities.Rarity
+	return Rarities[math.clamp(math.ceil(i * #Rarities / #Economy.rods), 1, #Rarities)]
 end
 
 local function calm(): boolean
-	return State.data ~= nil and State.data.settings.reducedMotion == true
+	return Ui.calm() or (State.data ~= nil and State.data.settings.reducedMotion == true)
 end
 
--- Centers the equipped/next pair in the row.
+local function shade(c: Color3, v: number): Color3
+	local h, s, val = c:ToHSV()
+	return Color3.fromHSV(h, s, val * v)
+end
+
+-- Bright card fill per tier. Common's rarity grey is too pale for a card, so it gets the steel blue-grey.
+local function cardColor(tier: Rarities.Rarity): Color3
+	if tier.id == "Common" then
+		return Color3.fromHex("#7F93B5")
+	end
+	local h, s, v = Color3.fromHex(tier.color):ToHSV()
+	return Color3.fromHSV(h, math.min(1, s * 1.1), math.min(v, 0.85))
+end
+
+-- Centers card `index` in the row.
 local function scrollTo(row: ScrollingFrame, index: number, animate: boolean)
 	task.defer(function()
-		if row.Parent == nil then
+		local first = row:FindFirstChild("Card1") :: GuiObject?
+		if row.Parent == nil or first == nil then
 			return
 		end
-		local center = (index - 1) * (CARD_W + GAP) + CARD_W + GAP / 2 + 6
+		local w = first.AbsoluteSize.X + GAP
+		local center = (index - 0.5) * w + 8
 		local maxX = math.max(0, row.AbsoluteCanvasSize.X - row.AbsoluteWindowSize.X)
 		local x = math.clamp(center - row.AbsoluteWindowSize.X / 2, 0, maxX)
 		if animate and not calm() then
@@ -65,76 +91,391 @@ local function celebrate(card: Frame)
 		local a = k / 8 * math.pi * 2
 		local star = Ui.label("✨", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.3),
+			Position = UDim2.fromScale(0.5, 0.4),
 			Size = UDim2.fromOffset(28, 28),
-			ZIndex = 5,
+			ZIndex = 8,
 			Parent = card,
 		})
 		TweenService:Create(star, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.new(0.5, math.cos(a) * 70, 0.3, math.sin(a) * 70),
+			Position = UDim2.new(0.5, math.cos(a) * 80, 0.4, math.sin(a) * 80),
 			TextTransparency = 1,
 		}):Play()
 		task.delay(0.4, star.Destroy, star)
 	end
 end
 
-local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObject?)
+local function text(parent: Instance, s: string, pos: UDim2, size: UDim2, props: { [string]: any }?): TextLabel
+	local l = Ui.label(s, { Position = pos, Size = size, ZIndex = 4, Parent = parent })
+	for k, v in props or {} do
+		(l :: any)[k] = v
+	end
+	-- phone cards are ~240 px tall: the 14 px floor would cut the small lines
+	(l:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 10
+	return l
+end
+
+-- Scale-sized painted icon (Icons draw in scale units, so the offset box can be swapped).
+local function icon(parent: Instance, name: string, pos: UDim2, height: number, z: number?): GuiObject
+	local ic = Ui.icon(name, 32)
+	ic.Size = UDim2.fromScale(height, height)
+	ic.Position = pos
+	ic.ZIndex = z or 4
+	for _, d in ic:GetDescendants() do
+		if d:IsA("GuiObject") then
+			d.ZIndex = z or 4
+		end
+	end
+	Ui.make("UIAspectRatioConstraint", { DominantAxis = Enum.DominantAxis.Height, Parent = ic })
+	ic.Parent = parent
+	return ic
+end
+
+-- Icon + text inside a Ui.button. Children sit inside its UIPadding, so both are placed in that inner box:
+-- icon on the left at full inner height, the button's own text moved into a label to its right.
+local function withIcon(b: TextButton, name: string, tint: Color3)
+	local s = b.Text
+	b.Text = ""
+	icon(b, name, UDim2.fromScale(0.14, 0.5), 1, 5)
+	text(b, s, UDim2.fromScale(0.28, 0), UDim2.fromScale(0.72, 1), { TextColor3 = tint, ZIndex = 5 })
+end
+
+-- Soft round blob: stacked circles fake a radial falloff (UIGradient is linear only).
+-- `strength` is the opacity at the center. Returns the holder so it can drift and pulse.
+local function blob(
+	parent: Instance,
+	color: Color3,
+	x: number,
+	y: number,
+	size: number,
+	strength: number,
+	z: number
+): Frame
+	local holder = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(x, y),
+		Size = UDim2.fromScale(size, size),
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		BackgroundTransparency = 1,
+		ZIndex = z,
+		Parent = parent,
+	})
+	local rings = 5
+	local each = 1 - (1 - math.clamp(strength, 0, 0.98)) ^ (1 / rings)
+	for k = 1, rings do
+		local s = 1 - (k - 1) / rings
+		Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(s, s),
+			BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), (k - 1) / rings * 0.5),
+			BackgroundTransparency = 1 - each,
+			ZIndex = z,
+			Parent = holder,
+		}, { Ui.corner(999) })
+	end
+	return holder
+end
+
+-- Effect cloud behind the rod, from the rod's RodLooks fx and glow color: none for the first rod, then a
+-- glow, drifting clouds, a spark spray (or rising bubbles), twinkles and turning rays, all growing with the fx.
+-- Returns an animator (time) -> () or nil when it is still.
+local function effects(area: Frame, look: RodLooks.RodLook, dim: boolean): ((number) -> ())?
+	local fx = look.fx
+	local power = (fx.sparkles or 0) + (fx.bubbles or 0) + (fx.aura or 0) + (fx.light or 0) * 2 + (fx.trail or 0) * 10
+	if power <= 0 then
+		return nil
+	end
+	local p = math.clamp(math.sqrt(power / 38), 0.15, 1)
+	local keep = if dim then 0.85 else 1 -- locked rods: same effect, a little fainter
+	local color = Color3.fromHex(look.glow)
+	local deep = shade(color, 0.7)
+	local rng = Random.new(power * 1000)
+
+	local core = blob(area, color, 0.5, 0.5, 0.55 + 0.5 * p, (0.35 + 0.55 * p) * keep, 1)
+	local clouds: { { f: Frame, a: number, r: number } } = {}
+	for k = 1, 1 + math.round(p * 4) do
+		local a = k / (1 + math.round(p * 4)) * math.pi * 2
+		local tint = if k % 2 == 0 then deep else color:Lerp(Color3.new(1, 1, 1), 0.2)
+		clouds[k] = {
+			f = blob(area, tint, 0.5, 0.5, 0.4 + 0.25 * p, (0.25 + 0.4 * p) * keep, 1),
+			a = a,
+			r = 0.12 + 0.12 * p,
+		}
+	end
+	local rays: Frame? = nil
+	if fx.aura or fx.trail or p > 0.45 then
+		local r = Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromScale(1.3, 1.3),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			BackgroundTransparency = 1,
+			ZIndex = 1,
+			Parent = area,
+		})
+		local n = math.clamp(math.round(5 + p * 7), 5, 12)
+		for k = 1, n do
+			Ui.make("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromScale(0.05 + 0.05 * p, 1),
+				Rotation = k * 180 / n,
+				BackgroundColor3 = color:Lerp(Color3.new(1, 1, 1), 0.3),
+				BackgroundTransparency = 1 - (0.5 + 0.4 * p) * keep,
+				BorderSizePixel = 0,
+				ZIndex = 1,
+				Parent = r,
+			}, {
+				Ui.make("UIGradient", {
+					Rotation = 90,
+					Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 1),
+						NumberSequenceKeypoint.new(0.5, 0),
+						NumberSequenceKeypoint.new(1, 1),
+					}),
+				}),
+			})
+		end
+		rays = r
+	end
+	-- spark spray: dots fly out from the middle and fade; bubble rods send them upward instead
+	local up = (fx.bubbles or 0) > 0
+	local dots: { { f: Frame, bubble: boolean, a: number, off: number, speed: number } } = {}
+	for k = 1, math.round(4 + p * 14) do
+		local f = Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromScale(0.035 + rng:NextNumber() * 0.04, 0.035 + rng:NextNumber() * 0.04),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			BackgroundColor3 = if k % 3 == 0 then Color3.new(1, 1, 1) else color:Lerp(Color3.new(1, 1, 1), 0.35),
+			ZIndex = 3,
+			Parent = area,
+		}, { Ui.corner(999) })
+		local bubble = up and k % 2 == 0
+		if bubble then
+			Ui.stroke(color, 1).Parent = f
+		end
+		dots[k] = {
+			f = f,
+			bubble = bubble,
+			a = rng:NextNumber() * math.pi * 2,
+			off = rng:NextNumber(),
+			speed = 0.35 + rng:NextNumber() * 0.4,
+		}
+	end
+	local sparks: { TextLabel } = {}
+	for k = 1, math.clamp(math.round((fx.sparkles or 0) * 0.8), 0, 8) do
+		local a = k * 2.4
+		sparks[k] = Ui.label("✦", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5 + math.cos(a) * 0.36, 0.5 + math.sin(a) * 0.38),
+			Size = UDim2.fromScale(0.16, 0.16),
+			SizeConstraint = Enum.SizeConstraint.RelativeYY,
+			TextColor3 = Color3.new(1, 1, 1):Lerp(color, 0.3),
+			ZIndex = 3,
+			Parent = area,
+		})
+	end
+
+	local function place(t: number)
+		for _, d in dots do
+			local u = (t * d.speed + d.off) % 1
+			if d.bubble then
+				d.f.Position =
+					UDim2.fromScale(0.5 + math.cos(d.a) * 0.3 + math.sin(t * 2 + d.off * 6) * 0.03, 0.95 - u * 0.9)
+				d.f.BackgroundTransparency = 0.6 + u * 0.4
+			else
+				local dist = 0.05 + u * 0.5
+				d.f.Position = UDim2.fromScale(0.5 + math.cos(d.a) * dist * 0.75, 0.5 + math.sin(d.a) * dist)
+				d.f.BackgroundTransparency = 1 - (1 - u) * keep
+			end
+		end
+	end
+	if calm() then
+		place(0.4)
+		return nil
+	end
+	return function(t: number)
+		if rays then
+			rays.Rotation = t * 20
+		end
+		local pulse = 1 + math.sin(t * (1.5 + p * 2)) * 0.07
+		local s = (0.55 + 0.5 * p) * pulse
+		core.Size = UDim2.fromScale(s, s)
+		for k, c in clouds do
+			local a = c.a + t * 0.4 * (if k % 2 == 0 then -1 else 1)
+			c.f.Position = UDim2.fromScale(0.5 + math.cos(a) * c.r * 1.2, 0.5 + math.sin(a) * c.r)
+		end
+		for k, sp in sparks do
+			local w = math.sin(t * 3 + k * 1.7)
+			sp.TextTransparency = math.clamp(0.4 - w * 0.6, 0, 1)
+			sp.Rotation = t * 60 + k * 40
+		end
+		place(t)
+	end
+end
+
+-- The real held rod (RodBuilder), tilted tip up-right along the art area's diagonal, about 80% of it.
+-- Aimed from the Tip and Grip attachments: a sculpted Body can be turned inside its own part.
+local function rodView(area: Frame, i: number, dim: boolean)
+	local vp = Ui.make("ViewportFrame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Ambient = Color3.fromRGB(210, 210, 220),
+		LightColor = Color3.new(1, 1, 1),
+		LightDirection = Vector3.new(-1, -1, -1),
+		ImageColor3 = if dim then Color3.fromRGB(215, 215, 220) else Color3.new(1, 1, 1),
+		ZIndex = 2,
+		Parent = area,
+	})
+	local model = RodBuilder.build(i)
+	for _, d in model:GetDescendants() do -- particles, trails and lights don't render in a viewport
+		if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Light") then
+			d:Destroy()
+		end
+	end
+	local handle = model.PrimaryPart :: BasePart
+	local tip = handle:FindFirstChild("Tip") :: Attachment
+	local grip = handle:FindFirstChild("Grip") :: Attachment
+	local from = (tip.WorldPosition - grip.WorldPosition).Unit
+	local aspect = CARD_ASPECT / ART_H
+	local to = Vector3.new(aspect, 1, 0.25).Unit -- the area's diagonal, turned a little toward the camera
+	local axis = from:Cross(to)
+	local turn = if axis.Magnitude < 1e-4
+		then (if from:Dot(to) > 0 then CFrame.identity else CFrame.Angles(0, 0, math.pi))
+		else CFrame.fromAxisAngle(axis.Unit, math.acos(math.clamp(from:Dot(to), -1, 1)))
+	model:PivotTo(turn * model:GetPivot())
+	model.Parent = vp
+	-- world box of the parts (GetBoundingBox is in the handle's axes)
+	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local h = part.Size / 2
+			for _, c in { Vector3.new(1, 1, 1), Vector3.new(1, 1, -1), Vector3.new(1, -1, 1), Vector3.new(1, -1, -1) } do
+				for _, sgn in { 1, -1 } do
+					local w = part.CFrame:PointToWorldSpace(h * c * sgn)
+					lo, hi = lo:Min(w), hi:Max(w)
+				end
+			end
+		end
+	end
+	local center, ext = (lo + hi) / 2, hi - lo
+	local fov = 30
+	local viewH = math.max(ext.Y, ext.X / aspect) / 0.82
+	local cam = Ui.make("Camera", { FieldOfView = fov, Parent = vp })
+	cam.CFrame =
+		CFrame.lookAt(center + Vector3.new(0, 0, viewH / (2 * math.tan(math.rad(fov / 2))) + ext.Z / 2), center)
+	vp.CurrentCamera = cam
+end
+
+local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObject?, ((number) -> ())?)
 	local rod = Economy.rods[i]
-	local owned = data.upgrades.rod + 1 -- index of the equipped rod
-	local state = if i == owned
+	local newest = data.upgrades.rod + 1 -- index of the best owned rod
+	local state = if i == AnimalStats.rodIndex(data)
 		then "EQUIPPED"
-		elseif i < owned then "OWNED"
-		elseif i == owned + 1 then "NEXT"
+		elseif i <= newest then "EQUIP"
+		elseif i == newest + 1 then "NEXT"
 		else "LOCKED"
-	local color = rodColor(i)
+	local tier = tierOf(i)
+	local locked = state == "LOCKED"
 	local c = Ui.make("Frame", {
-		BackgroundColor3 = if state == "EQUIPPED" then Ui.colors.panelLight else Ui.colors.panel,
-		Size = UDim2.new(0, CARD_W, 1, -14),
+		Name = `Card{i}`,
+		BackgroundColor3 = cardColor(tier),
+		Size = UDim2.new(1, 0, 1, -18),
 		LayoutOrder = i,
 		Parent = row,
 	}, {
-		Ui.corner(14),
-		-- thickness + color + label carry the state, not color alone
+		Ui.make("UIAspectRatioConstraint", { AspectRatio = CARD_ASPECT, DominantAxis = Enum.DominantAxis.Height }),
+		Ui.corner(16),
+		-- color + tier word + border thickness carry the tier; the equipped card gets a gold ring
 		Ui.stroke(
 			if state == "EQUIPPED" then Ui.colors.accent else Ui.colors.ink,
-			if state == "EQUIPPED" then 5 else 3
+			if state == "EQUIPPED" then 5 else 2 + tier.order * 0.3
 		),
+		-- lighter top, a little deeper at the bottom
+		Ui.make("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(175, 175, 175)),
+			}),
+		}),
 	})
-	local dim = if state == "LOCKED" then 0.45 else 0
-	-- icon: rod-colored disc with the rod emoji
-	Ui.make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 8),
-		Size = UDim2.fromScale(0.42, 0.24),
-		BackgroundColor3 = color,
-		BackgroundTransparency = dim,
+	-- faint diagonal stripes over the card, like the reference's pattern
+	local pattern = Ui.make("Frame", {
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.new(1, -8, 1, -8),
+		ZIndex = 1,
 		Parent = c,
-	}, {
-		Ui.make("UIAspectRatioConstraint", {}),
-		Ui.corner(999),
-		Ui.stroke(Ui.colors.ink, 3),
-		Ui.label("🎣", { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1) }),
 	})
-	local function line(text: string, y: number, h: number, tint: Color3?)
-		Ui.label(text, {
-			Position = UDim2.new(0, 6, y, 0),
-			Size = UDim2.new(1, -12, h, 0),
-			TextColor3 = tint or Ui.colors.text,
-			TextTransparency = dim,
-			Parent = c,
+	for k = -3, 8 do
+		Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(k * 0.16, 0.5),
+			Size = UDim2.new(0.05, 0, 2, 0),
+			Rotation = 30,
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BackgroundTransparency = 0.9,
+			BorderSizePixel = 0,
+			ZIndex = 1,
+			Parent = pattern,
 		})
 	end
-	line(rod.name, 0.32, 0.13, color)
-	line(`🍀 Luck x{rod.luck}`, 0.46, 0.09)
-	line(`🎣 +{rod.train * Economy.training.perSecond} m/s`, 0.56, 0.09, Ui.colors.muted)
 
+	text(c, rod.name, UDim2.fromScale(0.05, 0.025), UDim2.fromScale(0.9, 0.1))
+	local word = text(c, tier.id, UDim2.fromScale(0.15, 0.12), UDim2.fromScale(0.7, 0.055))
+	if tier.id == "Secret" then -- top tier: rainbow word, like the genre's top rarity
+		Ui.make("UIGradient", {
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#FF5E5E")),
+				ColorSequenceKeypoint.new(0.33, Color3.fromHex("#FFE45E")),
+				ColorSequenceKeypoint.new(0.66, Color3.fromHex("#5EFFB0")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#7A8BFF")),
+			}),
+			Parent = word,
+		})
+	end
+
+	-- no box: the effects and rod sit straight on the card
+	local area = Ui.make("Frame", {
+		Name = "Art",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0, ART_Y),
+		Size = UDim2.fromScale(1, ART_H),
+		ZIndex = 1,
+		Parent = c,
+	})
+	local animate = effects(area, RodLooks[math.min(i, #RodLooks)], locked)
+	rodView(area, i, locked)
+
+	-- stat strip: the luck line only (rods no longer give Reach)
+	local strip = Ui.make("Frame", {
+		BackgroundColor3 = Ui.colors.ink,
+		BackgroundTransparency = 0.35,
+		Position = UDim2.fromScale(0.06, 0.62),
+		Size = UDim2.fromScale(0.88, 0.16),
+		ZIndex = 3,
+		Parent = c,
+	}, { Ui.corner(10) })
+	icon(strip, "luck", UDim2.fromScale(0.13, 0.5), 0.7)
+	text(strip, `x{rod.luck} Luck`, UDim2.fromScale(0.25, 0.08), UDim2.fromScale(0.72, 0.84), {
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Ui.colors.money,
+	})
+
+	local bottom = {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.975),
+		Size = UDim2.fromScale(0.88, 0.17),
+		ZIndex = 4,
+	}
 	local action: GuiObject? = nil
-	local bottom =
-		{ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -16, 0, 48) }
+	local b: TextButton
 	if state == "NEXT" then
 		local affordable = data.coins >= rod.price
-		local b = Ui.button(
-			`💰 {NumberFormat.short(rod.price)}`,
+		b = Ui.button(
+			NumberFormat.short(rod.price),
 			if affordable then Ui.colors.good else Ui.colors.panelLight,
 			function()
 				if affordable then
@@ -145,24 +486,42 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 			end,
 			bottom
 		)
-		b.Parent = c
+		withIcon(b, "coin", if affordable then Ui.colors.text else Ui.colors.bad)
 		action = b
-		line(if affordable then "NEXT ROD" else "Need more coins", 0.66, 0.08, Ui.colors.accent)
-	else
-		local tag = Ui.label(if state == "LOCKED" then `🔒 {NumberFormat.short(rod.price)}` else state, bottom)
-		tag.TextColor3 = if state == "EQUIPPED"
-			then Ui.colors.accent
-			elseif state == "OWNED" then Ui.colors.good
-			else Ui.colors.muted
-		tag.TextTransparency = dim
-		tag.Parent = c
-		if state == "LOCKED" then
-			line("Buy previous first", 0.66, 0.08, Ui.colors.muted)
-		elseif state == "EQUIPPED" then
-			line("✔ In use", 0.66, 0.08, Ui.colors.good)
+	elseif state == "EQUIP" then
+		b = Ui.button("EQUIP", Color3.fromHex("#F2F4F8"), function()
+			equipRemote:FireServer(i)
+		end, bottom)
+		b.TextColor3 = Ui.colors.ink
+		for _, s in b:GetChildren() do -- dark text on white: drop the dark text outline
+			if s:IsA("UIStroke") and s.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual then
+				s.Enabled = false
+			end
 		end
+		action = b
+	elseif state == "LOCKED" then
+		b = Ui.button(NumberFormat.short(rod.price), Ui.colors.panelLight, function()
+			if Ui.pressed() then
+				Ui.deny(Ui.pressed() :: GuiObject) -- buy the earlier rods first
+			end
+		end, bottom)
+		b.AutoButtonColor = false
+		withIcon(b, "lock", Ui.colors.muted)
+	else -- EQUIPPED
+		b = Ui.button("EQUIPPED", Ui.colors.panelLight, function() end, bottom)
+		b.AutoButtonColor = false
+		b.TextColor3 = Ui.colors.accent
 	end
-	return c, action
+	b.Parent = c
+	return c, action, animate
+end
+
+local function stopAnim()
+	if animConn then
+		animConn:Disconnect()
+		animConn = nil
+	end
+	table.clear(animators)
 end
 
 local function render(force: boolean?)
@@ -173,11 +532,12 @@ local function render(force: boolean?)
 	end
 	local level = data.upgrades.rod
 	local cost = AnimalStats.upgradeCost("rod", level)
-	local sig = `{level}|{cost ~= nil and data.coins >= cost}`
+	local sig = `{level}|{AnimalStats.rodIndex(data)}|{cost ~= nil and data.coins >= cost}`
 	if not force and sig == lastSig then
 		return
 	end
 	lastSig = sig
+	stopAnim()
 	local old = content:FindFirstChild("Row") :: ScrollingFrame?
 	local keepX = if old then old.CanvasPosition.X else 0
 	content:ClearAllChildren()
@@ -185,35 +545,74 @@ local function render(force: boolean?)
 		Name = "Row",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.fromScale(1, 1),
+		Size = UDim2.new(1, 0, 1, -32),
 		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.X,
+		AutomaticCanvasSize = Enum.AutomaticSize.None, -- sized below from the real card widths (aspect-ratio cards made Automatic lag)
 		ScrollingDirection = Enum.ScrollingDirection.X,
 		HorizontalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
-		ScrollBarThickness = 8,
+		ScrollBarThickness = 6,
+		ScrollBarImageColor3 = Ui.colors.muted,
 		CanvasPosition = Vector2.new(keepX, 0),
 		Parent = content,
 	}, {
 		Ui.make("UIListLayout", {
+			Name = "List",
 			FillDirection = Enum.FillDirection.Horizontal,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 			Padding = UDim.new(0, GAP),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		Ui.make("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }),
+		Ui.make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 	})
+	local rowList = row:FindFirstChild("List") :: UIListLayout
+	local function fitCanvas()
+		-- content + left/right padding + a little end room, so the last card ends clean
+		row.CanvasSize = UDim2.fromOffset(rowList.AbsoluteContentSize.X + 24, 0)
+	end
+	rowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitCanvas)
+	-- footer hint, like the reference
+	local foot = Ui.make("Frame", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 1),
+		Size = UDim2.new(1, 0, 0, 28),
+		Parent = content,
+	})
+	icon(foot, "luck", UDim2.new(0, 14, 0.5, 0), 1)
+	text(foot, "Better rods = way more luck!", UDim2.fromOffset(32, 0), UDim2.new(1, -32, 1, 0), {
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Ui.colors.accent,
+	})
+
 	local equippedCard: Frame? = nil
 	local buy: GuiObject? = nil
 	for i = 1, #Economy.rods do
-		local c, action = card(row, i, data)
+		local c, action, animate = card(row, i, data)
 		if i == level + 1 then
 			equippedCard = c
 		end
 		buy = buy or action
+		if animate then
+			table.insert(animators, animate)
+		end
+	end
+	if #animators > 0 then
+		local t0 = os.clock()
+		animConn = RunService.Heartbeat:Connect(function()
+			if row.Parent == nil then
+				stopAnim()
+				return
+			end
+			local t = os.clock() - t0
+			for _, fn in animators do
+				fn(t)
+			end
+		end)
 	end
 	local bought = lastLevel ~= nil and level > lastLevel
 	if force or bought then
-		scrollTo(row, level + 1, bought)
+		-- open on the next rod to buy (or the last one when all are owned)
+		scrollTo(row, math.min(level + 2, #Economy.rods), bought)
 	end
 	if bought and equippedCard then
 		celebrate(equippedCard)
@@ -227,9 +626,15 @@ end
 local RodPanel = {}
 
 function RodPanel.open()
-	local _, content = Ui.panel(screen, "🎣 Rods", function()
+	local frame, content = Ui.panel(screen, "Rod Shop", function()
 		openContent = nil
+		stopAnim()
 	end, Ui.colors.orange)
+	-- wider than the house panel: about 3 cards on desktop, 2+ on phones
+	if not Ui.small() then
+		frame.Size = UDim2.fromScale(0.72, 0.8)
+	end
+	(frame:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint).MaxSize = Vector2.new(1000, 600)
 	openContent = content
 	lastLevel = State.data and State.data.upgrades.rod
 	render(true)

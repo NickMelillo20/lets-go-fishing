@@ -1,6 +1,6 @@
 --!strict
 -- Per-player world hints:
---   * "+N m/s" over the training pond (depends on your rod) and "+N m" pops while you train
+--   * "+N m/s" over the training pond (depends on your pond level) and "+N m" pops while you train
 --   * the shop stall prompt opens the shop panel
 --   * a light runs along the ground guide chevrons
 --   * a big bouncing arrow over the current objective (Objective.luau target)
@@ -61,7 +61,8 @@ task.spawn(function()
 	local rateLabel = Ui.label("", { Size = UDim2.fromScale(1, 1), TextColor3 = Ui.colors.money, Parent = gui })
 	local lastReach: number? = nil
 	local function onData(d: any)
-		local perSecond = AnimalStats.trainRate(d) * State.pondMult()
+		local perSecond = AnimalStats.trainRate(d, Players.LocalPlayer:GetAttribute("Reach2x") == true)
+			* State.pondMult()
 		rateLabel.Text = `+{NumberFormat.short(perSecond)}m / sec`
 		local character = Players.LocalPlayer.Character
 		local head = character and character:FindFirstChild("Head") :: BasePart?
@@ -194,7 +195,8 @@ task.spawn(function()
 		local character = Players.LocalPlayer.Character
 		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		-- hide once the player is there
-		if t == nil or (hrp and (hrp.Position - t.Position).Magnitude < 16) then
+		local scene = Workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable -- dive or hatch: it would block the view
+		if t == nil or scene or (hrp and (hrp.Position - t.Position).Magnitude < 16) then
 			arrow:PivotTo(CFrame.new(0, -500, 0))
 			return
 		end

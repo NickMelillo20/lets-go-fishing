@@ -1,5 +1,5 @@
 --!strict
--- Shop: coin items (priced from income) and Robux developer products, both granting timed boosts.
+-- Shop: Robux developer products granting timed boosts, and game passes.
 -- Robux purchases are granted in ProcessReceipt, once per PurchaseId (data.receipts).
 -- Items with productId 0 have no product yet: in Studio, BuyItem grants them for free so the
 -- flow can be tested; on live servers they do nothing.
@@ -11,7 +11,6 @@ local RunService = game:GetService("RunService")
 
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
-local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local DataService = require(script.Parent.DataService)
 local ZooService = require(script.Parent.ZooService)
 local Net = require(script.Parent.Parent.Net)
@@ -30,6 +29,7 @@ local function setPass(player: Player, item: any)
 		end
 	end
 	player:SetAttribute("PassLuck", mult)
+	DataService.markDirty(player) -- resync: an owned perk hides its limited offer
 end
 
 local function passText(item: any): string
@@ -37,6 +37,11 @@ local function passText(item: any): string
 end
 
 local function checkPasses(player: Player)
+	-- Roblox gives a pass's creator the pass for free; ignore it so the owner plays like a new player (user call 2026-12-20)
+	-- (a local test file has no creator: CreatorId 0)
+	if game.CreatorId == 0 or (game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId) then
+		return
+	end
 	for _, item in Shop.passes do
 		if item.gamePassId ~= 0 then
 			local ok, owns =
@@ -61,6 +66,12 @@ local function grantItem(player: Player, data: any, item: any)
 	ZooService.accrue(player) -- coin boost starts from now, not from the last accrual
 	Progress.grant(data, item.grants, os.time())
 	DataService.markDirty(player)
+	if item.perk then -- permanent perk bought as a (discounted) developer product
+		data.receipts[`perk:{item.perk}`] = os.time()
+		player:SetAttribute(item.perk, true)
+		Net.fire(player, "Notify", { kind = "good", text = `{item.icon} {item.name} unlocked forever!` })
+		return
+	end
 	Net.fire(player, "Notify", { kind = "good", text = `{item.icon} {Progress.describeGrants(item.grants)} active!` })
 end
 
@@ -77,20 +88,9 @@ local function onBuy(player: Player, id: string)
 		end
 		return
 	end
-	if item.robux then
-		if item.productId == 0 and RunService:IsStudio() then
-			grantItem(player, data, item)
-		end
-		return
+	if item.productId == 0 and RunService:IsStudio() and not item.limited then -- the limited offer is never granted free
+		grantItem(player, data, item)
 	end
-	local price = Progress.shopPrice(data, item)
-	ZooService.accrue(player)
-	if data.coins < price then
-		Net.fire(player, "Notify", { kind = "bad", text = `Need {NumberFormat.short(price)} coins.` })
-		return
-	end
-	data.coins -= price
-	grantItem(player, data, item)
 end
 
 local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
@@ -102,10 +102,21 @@ local function processReceipt(receipt: any): Enum.ProductPurchaseDecision
 	end
 	local key = tostring(receipt.PurchaseId)
 	if data.receipts[key] == nil then
-		-- shortcut: granted to the in-memory save; ProfileStore writes it at the next autosave or
-		-- on leave. A server crash in between loses the grant. Save right away if that matters.
+		-- shortcut: the save starts right away but is not waited for; a server crash in those seconds loses
+		-- the grant. Return NotProcessedYet until the write is confirmed if that ever happens.
 		data.receipts[key] = os.time()
+		if item.limited and not item.perk then -- perk offers use the perk flag set in grantItem
+			-- Robux was spent, so it is granted even if the window just closed; the flag makes the offer one-time
+			data.receipts[`offer:{item.id}`] = os.time()
+		end
 		grantItem(player, data, item)
+		DataService.saveNow(player)
+		local ok, Analytics = pcall(function()
+			return require(script.Parent.AnalyticsService) -- lazy: may not exist yet
+		end)
+		if ok and Analytics and Analytics.purchase then
+			pcall(Analytics.purchase, player, item.id, item.robux or 0)
+		end
 	end
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
@@ -115,6 +126,14 @@ function ShopService.start()
 		return type(id) == "string" and Progress.shopItem[id] ~= nil
 	end, onBuy)
 	MarketplaceService.ProcessReceipt = processReceipt
+	DataService.onLoaded(function(player, data) -- perks bought as a limited product persist in data.receipts
+		for key in data.receipts do
+			local perk = string.match(key, "^perk:(.+)$")
+			if perk then
+				player:SetAttribute(perk, true)
+			end
+		end
+	end)
 	Players.PlayerAdded:Connect(checkPasses)
 	for _, player in Players:GetPlayers() do
 		task.spawn(checkPasses, player)

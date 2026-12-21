@@ -3,6 +3,7 @@
 
 local ORDER = {
 	"DataService",
+	"AnalyticsService",
 	"WorldService",
 	"ZooService",
 	"FishingService",
@@ -10,6 +11,7 @@ local ORDER = {
 	"ShopService",
 	"QuestService",
 	"LeaderboardService",
+	"HeldRodService",
 }
 
 local services = {}

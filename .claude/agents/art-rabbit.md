@@ -10,7 +10,7 @@ You own:
 - `src/shared/Visual/**`;
 - the `look` field of each entry in `src/shared/Config/Species.luau` (body plan, colors);
 - `src/client/AquariumLife.luau`;
-- `assets/**` and `tools/blender/**`.
+- `assets/**` and `tools/blender/**`, except the thumbnail files, which belong to thumbnail-rabbit.
 
 Style: bright, soft and readable at a glance. Use saturated colors, smooth terrain and neon accents sparingly. No studded "lego" surfaces. Everything in the aquarium moves.
 

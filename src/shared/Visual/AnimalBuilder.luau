@@ -1,10 +1,15 @@
 --!strict
--- Builds an ocean animal Model from its Config/Species `look`: a body plan (fish, shark, ray, jelly...)
--- made of soft ellipsoid parts, colored from the look. The head points at -Z (LookVector).
+-- Builds an ocean animal Model. Sculpted animals come from ReplicatedStorage.AnimalModels (made by
+-- tools/blender/build_animals.py: meshes Body, Fin, Eye and Glow with painted colors and swim bones).
+-- An animal without a sculpted model is drawn from its Config/Species `look`: a body plan (fish, shark,
+-- ray, jelly...) made of soft ellipsoid parts, colored from the look. The head points at -Z (LookVector).
 -- Parts are welded to an anchored, invisible Root at y = 0, so in the world one CFrame write on Root
 -- moves the whole animal. In a ViewportFrame (no physics) use PivotTo.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Shared = script.Parent.Parent
+local Shines = require(Shared.Config.Shines)
 local Species = require(Shared.Config.Species)
 
 type Style = { color: Color3?, tint: number?, material: Enum.Material?, reflectance: number?, transparency: number? }
@@ -15,6 +20,17 @@ local MUTATION_STYLE: { [string]: Style } = {
 	Neon = { material = Enum.Material.Neon },
 	Glitched = { color = Color3.fromHex("#00FFEE"), tint = 0.5, material = Enum.Material.ForceField },
 }
+
+local HUES: { [string]: { from: number, span: number } } = { -- the part of the color wheel a rainbow tier cycles
+	Prismatic = { from = 0, span = 1 },
+	Celestial = { from = 0.47, span = 0.13 },
+	Cosmic = { from = 0.7, span = 0.15 },
+}
+
+local shineById: { [string]: any } = {}
+for _, s in Shines do
+	shineById[s.id] = s
+end
 
 local speciesById: { [string]: any } = {}
 for _, s in Species do
@@ -434,7 +450,7 @@ function PLANS.serpent(c: Ctx)
 	end
 end
 
-local AnimalBuilder = {}
+local AnimalBuilder = { HUES = HUES }
 
 -- speciesId from Config/Species. sizeScale from Config/Sizes. mutation id or nil.
 function AnimalBuilder.build(speciesId: string, sizeScale: number?, mutation: string?): Model
@@ -443,6 +459,7 @@ function AnimalBuilder.build(speciesId: string, sizeScale: number?, mutation: st
 	local s = (sizeScale or 1) * (look.scale or 1)
 	local model = Instance.new("Model")
 	model.Name = speciesId
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- clients get the bones together with the model
 
 	local root = Instance.new("Part")
 	root.Name = "Root"
@@ -455,28 +472,17 @@ function AnimalBuilder.build(speciesId: string, sizeScale: number?, mutation: st
 	root.CFrame = CFrame.new()
 	root.Parent = model
 	model.PrimaryPart = root
+	model:SetAttribute("Plan", look.plan)
+	model:SetAttribute("SizeScale", sizeScale or 1) -- AquariumLife maps it back to its Config/Sizes entry
 
 	local style = if mutation then MUTATION_STYLE[mutation] else nil
 	local rainbow = mutation == "Rainbow"
 	local count = 0
 
-	local function add(name: string, size: Vector3, cf: CFrame, color: Color3, kind: string?): BasePart
+	-- mutation look, then weld to the root
+	local function finish(p: BasePart)
 		count += 1
-		local p = Instance.new("Part")
-		local mesh = Instance.new("SpecialMesh")
-		mesh.MeshType = Enum.MeshType.Sphere
-		mesh.Parent = p
-		p.Name = name
-		p.Size = size * s
-		p.CFrame = CFrame.new(cf.Position * s) * cf.Rotation
-		p.Color = color
-		p.Material = if kind == "neon" or (look.glow and name == "Glow")
-			then Enum.Material.Neon
-			else Enum.Material.SmoothPlastic
-		if look.ghost or kind == "ghost" then
-			p.Transparency = if name == "Eye" then 0 else 0.4
-		end
-		if name ~= "Eye" then
+		if p.Name ~= "Eye" then
 			if rainbow then
 				p.Color = Color3.fromHSV((count * 0.13) % 1, 0.75, 1)
 				p.Material = Enum.Material.Neon
@@ -499,7 +505,54 @@ function AnimalBuilder.build(speciesId: string, sizeScale: number?, mutation: st
 		weld.Part1 = p
 		weld.Parent = p
 		p.Parent = model
+	end
+
+	local function add(name: string, size: Vector3, cf: CFrame, color: Color3, kind: string?): BasePart
+		local p = Instance.new("Part")
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		p.Name = name
+		p.Size = size * s
+		p.CFrame = CFrame.new(cf.Position * s) * cf.Rotation
+		p.Color = color
+		p.Material = if kind == "neon" or (look.glow and name == "Glow")
+			then Enum.Material.Neon
+			else Enum.Material.SmoothPlastic
+		if look.ghost or kind == "ghost" then
+			p.Transparency = if name == "Eye" then 0 else 0.4
+		end
+		finish(p)
 		return p
+	end
+
+	if look.glow then -- Mythic / Secret: the animal lights its surroundings
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromHex(look.accent)
+		light.Range = 10 * s
+		light.Brightness = 0.4 -- more turns the animal and the sand around it white
+		light.Parent = root
+	end
+
+	local models = ReplicatedStorage:FindFirstChild("AnimalModels")
+	local sculpted = models and models:FindFirstChild(speciesId)
+	if sculpted then
+		local copy = sculpted:Clone() :: Model
+		copy:ScaleTo(s) -- parts sit around the world origin, like the root
+		for _, p in copy:GetChildren() do
+			if p:IsA("MeshPart") then
+				p.Material = if p.Name == "Glow" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				if look.ghost and p.Name ~= "Eye" and p.Name ~= "Glow" then
+					p.Transparency = 0.35
+				end
+				finish(p)
+				if p.Name ~= "Glow" and p.Material == Enum.Material.Neon then
+					p.Material = Enum.Material.SmoothPlastic -- a mutation's Neon would hide the sculpted detail
+				end
+			end
+		end
+		copy:Destroy()
+		return model
 	end
 
 	local ctx: Ctx = {
@@ -510,42 +563,34 @@ function AnimalBuilder.build(speciesId: string, sizeScale: number?, mutation: st
 		fin = Color3.fromHex(look.fin),
 	};
 	(PLANS[look.plan] or PLANS.fish)(ctx)
-	if look.glow then -- Mythic / Secret: accents glow and the animal lights its surroundings
+	if look.glow then
 		for _, p in model:GetChildren() do
 			if p:IsA("BasePart") and (p.Name == "Accent" or p.Name == "Fin") then
 				p.Material = Enum.Material.Neon
 			end
 		end
-		local light = Instance.new("PointLight")
-		light.Color = ctx.accent
-		light.Range = 10 * s
-		light.Brightness = 1.5
-		light.Parent = root
 	end
 	return model
 end
 
--- Variant looks. Shiny: warmer gold-tinted palette, gold outline, sparkles. Prismatic: rainbow palette,
--- pink outline, rainbow sparkles; tagged so AquariumLife can cycle its colors. Highlights and particles
--- only show in the 3D world; the palette change also shows in ViewportFrames.
+-- Variant looks (Config/Shines): Shiny and Radiant get their color, shine and sparkles. Prismatic cycles the whole
+-- rainbow, Celestial only blues, Cosmic only purples. Those three are tagged so AquariumLife can cycle its colors.
+-- Highlights and particles only show in the 3D world; the palette change also shows in ViewportFrames.
 function AnimalBuilder.applyShine(model: Model, shine: string?)
 	if shine == nil or shine == "None" then
 		return
 	end
-	local prismatic = shine == "Prismatic" or shine == "Celestial" or shine == "Cosmic"
+	local color = Color3.fromHex(shineById[shine].color)
+	local hues = HUES[shine]
 	model:SetAttribute("Shine", shine)
-	if shine == "Good" or shine == "Great" then
-		return -- small tiers: no look change
-	end
 	local i = 0
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") and p.Name ~= "Root" and p.Name ~= "Eye" then
 			i += 1
-			if prismatic then
-				p.Color = Color3.fromHSV((i * 0.11) % 1, 0.55, 1)
-				p:SetAttribute("Hue", (i * 0.11) % 1)
+			if hues then
+				p.Color = Color3.fromHSV(hues.from + hues.span * ((i * 0.11) % 1), 0.55, 1)
 			else
-				p.Color = p.Color:Lerp(Color3.fromHex("#FFD86B"), 0.4)
+				p.Color = p.Color:Lerp(color, if shine == "Radiant" then 0.65 else 0.4)
 				p.Reflectance = 0.15
 			end
 		end
@@ -555,27 +600,27 @@ function AnimalBuilder.applyShine(model: Model, shine: string?)
 		return
 	end
 	local hl = Instance.new("Highlight")
-	hl.OutlineColor = if prismatic then Color3.fromHex("#FF5CF0") else Color3.fromHex("#FFE45C")
+	hl.OutlineColor = color
 	hl.FillColor = hl.OutlineColor
-	hl.FillTransparency = if prismatic then 0.7 else 0.8
+	hl.FillTransparency = if hues then 0.7 else 0.8
 	hl.DepthMode = Enum.HighlightDepthMode.Occluded
 	hl.Parent = model
 	local emitter = Instance.new("ParticleEmitter")
 	emitter.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-	emitter.Rate = if prismatic then 14 else 6
+	emitter.Rate = if hues then 14 else 6
 	emitter.Lifetime = NumberRange.new(0.8, 1.4)
 	emitter.Speed = NumberRange.new(1, 2.5)
 	emitter.SpreadAngle = Vector2.new(180, 180)
 	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.1), NumberSequenceKeypoint.new(1, 0) })
 	emitter.LightEmission = 1
-	emitter.Color = if prismatic
+	emitter.Color = if shine == "Prismatic"
 		then ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromHex("#FF5C5C")),
 			ColorSequenceKeypoint.new(0.33, Color3.fromHex("#FFE45C")),
 			ColorSequenceKeypoint.new(0.66, Color3.fromHex("#5CFFB0")),
 			ColorSequenceKeypoint.new(1, Color3.fromHex("#B05CFF")),
 		})
-		else ColorSequence.new(Color3.fromHex("#FFE45C"))
+		else ColorSequence.new(color)
 	local att = Instance.new("Attachment")
 	att.Position = Vector3.new(0, model:GetExtentsSize().Y / 2, 0)
 	att.Parent = root

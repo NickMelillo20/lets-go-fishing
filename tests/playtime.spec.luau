@@ -28,9 +28,10 @@ return function(test)
 		assert(#c == 1 and c[1] == 1)
 	end)
 
-	test("playtime config: 6 rising tiers, each grants a boost", function()
+	test("playtime config: 7 rising tiers, the first ready within 30 s, each grants a boost", function()
 		local last = 0
-		assert(#Economy.playtime == 6)
+		assert(#Economy.playtime == 7)
+		assert(Economy.playtime[1].at <= 30) -- first gift at 30 s (user call 2026-12-20)
 		for _, t in Economy.playtime do
 			assert(t.at > last and t.boost and (t.boost.luck or t.boost.coins or t.boost.reach or t.boost.reach3))
 			last = t.at

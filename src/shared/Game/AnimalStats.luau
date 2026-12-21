@@ -7,6 +7,7 @@ local Rarities = require(Shared.Config.Rarities)
 local Mutations = require(Shared.Config.Mutations)
 local Sizes = require(Shared.Config.Sizes)
 local Shines = require(Shared.Config.Shines)
+local Grades = require(Shared.Config.Grades)
 local Species = require(Shared.Config.Species)
 local Eggs = require(Shared.Config.Eggs)
 local Economy = require(Shared.Config.Economy)
@@ -29,6 +30,8 @@ local AnimalStats = {
 	size = byId(Sizes),
 	shine = byId(Shines),
 	shines = Shines,
+	grade = byId(Grades),
+	grades = Grades,
 	species = byId(Species),
 	egg = byId(Eggs), -- ocean regions by id
 	eggs = Eggs, -- shallow -> deep
@@ -50,11 +53,11 @@ function AnimalStats.income(a: any): number
 		{ AnimalStats.species[a.species].baseIncome },
 		AnimalStats.rarity[a.rarity].incomeMult,
 		AnimalStats.mutation[a.mutation].incomeMult,
-		AnimalStats.size[a.size].incomeMult
-	) * AnimalStats.shine[a.shine or "None"].incomeMult // 1
+		AnimalStats.size[a.size].incomeMult * AnimalStats.grade[a.grade or "Good"].incomeMult
+	) * AnimalStats.shine[a.shine or "None"].incomeMult * (a.bonus or 1) // 1 -- bonus: Prismatic Egg x2
 end
 
--- Quality tier rank: 0 = Normal .. #Shines - 1 (the reveal bounces once per rank).
+-- Variant rank: 0 = Normal .. #Shines - 1.
 function AnimalStats.shineRank(id: string?): number
 	for i, s in Shines do
 		if s.id == (id or "None") then
@@ -62,6 +65,16 @@ function AnimalStats.shineRank(id: string?): number
 		end
 	end
 	return 0
+end
+
+-- Place of a tag in Config/Grades, 1 = lowest.
+function AnimalStats.gradeRank(id: string?): number
+	for i, g in Grades do
+		if g.id == id then
+			return i
+		end
+	end
+	return 1
 end
 
 function AnimalStats.speciesName(id: string): string
@@ -72,17 +85,44 @@ function AnimalStats.name(a: any): string
 	return AnimalStats.speciesName(a.species)
 end
 
--- "Shiny Golden Clownfish": variant and mutation prefixes, for labels and announcements.
-function AnimalStats.fullName(a: any): string
-	local parts = {}
+-- What makes this one different, in the order it is said: tag, variant, mutation, size. Normal parts are left out.
+function AnimalStats.tags(a: any): { string }
+	local tags = { a.grade or "Good" }
 	if a.shine and a.shine ~= "None" then
-		table.insert(parts, a.shine)
+		table.insert(tags, a.shine)
 	end
 	if a.mutation ~= "None" then
-		table.insert(parts, a.mutation)
+		table.insert(tags, a.mutation)
 	end
-	table.insert(parts, AnimalStats.name(a))
-	return table.concat(parts, " ")
+	if a.size ~= "Normal" then
+		table.insert(tags, a.size)
+	end
+	return tags
+end
+
+-- "Super Shiny Golden Huge Clownfish", for announcements.
+function AnimalStats.fullName(a: any): string
+	return `{table.concat(AnimalStats.tags(a), " ")} {AnimalStats.name(a)}`
+end
+
+-- uid of the rarest animal owned, nil without animals: best rarity first, then the rarest tag, variant, mutation and size.
+function AnimalStats.rarest(data: any): string?
+	local best, bestOrder, bestOdds = nil, 0, 0
+	for uid, a in data.animals do
+		local order = AnimalStats.rarity[a.rarity].order
+		local odds = AnimalStats.shine[a.shine or "None"].oneIn
+			/ AnimalStats.grade[a.grade or "Good"].weight
+			/ AnimalStats.mutation[a.mutation].weight
+			/ AnimalStats.size[a.size].weight
+		if
+			best == nil
+			or order > bestOrder
+			or (order == bestOrder and (odds > bestOdds or (odds == bestOdds and uid < best)))
+		then
+			best, bestOrder, bestOdds = uid, order, odds
+		end
+	end
+	return best
 end
 
 -- Index key of one species x variant ("Clownfish:None", "Clownfish:Shiny", ...).
@@ -100,6 +140,18 @@ function AnimalStats.recordDiscovery(data: any, a: any): boolean
 	data.discovered[key] = true
 	data.stats.discoveries += 1
 	return true
+end
+
+-- Coins/s shown in the index: your best animal of this species x variant, size, quality and mutation
+-- included, so it matches the tank. The plain value if you own none.
+function AnimalStats.indexIncome(data: any, species: string, variant: string): number
+	local key, best = AnimalStats.discoveryKey(species, variant), 0
+	for _, a in data.animals do
+		if a.species == species and AnimalStats.discoveryKey(species, a.shine) == key then
+			best = math.max(best, AnimalStats.income(a))
+		end
+	end
+	return if best > 0 then best else AnimalStats.species[species].baseIncome * AnimalStats.shine[variant].incomeMult
 end
 
 function AnimalStats.discoveries(data: any): number
@@ -237,6 +289,21 @@ end
 
 -- Best animals by income (ties: older first), capped to aquarium slots.
 function AnimalStats.bestPens(data: any): { string }
+	return table.move(AnimalStats.bestFirst(data), 1, AnimalStats.penCap(data), 1, {})
+end
+
+-- Uids of owned animals that are not in the tank, best income first (the hotbar and "place best").
+function AnimalStats.bag(data: any): { string }
+	local out = {}
+	for _, uid in AnimalStats.bestFirst(data) do
+		if not table.find(data.pens, uid) then
+			table.insert(out, uid)
+		end
+	end
+	return out
+end
+
+function AnimalStats.bestFirst(data: any): { string }
 	local uids = {}
 	local income = {}
 	for uid, a in data.animals do
@@ -249,11 +316,7 @@ function AnimalStats.bestPens(data: any): { string }
 		end
 		return data.animals[x].at < data.animals[y].at
 	end)
-	local out = {}
-	for i = 1, math.min(AnimalStats.penCap(data), #uids) do
-		out[i] = uids[i]
-	end
-	return out
+	return uids
 end
 
 -- Placed uids that still exist, without repeats, capped to aquarium slots.
@@ -276,6 +339,8 @@ function AnimalStats.upgradeCost(id: string, level: number): number?
 	end
 	if id == "rod" then
 		return Economy.rods[level + 2].price
+	elseif id == "train" then
+		return Economy.pond[level + 2].price
 	end
 	if u.prices then
 		return u.prices[level + 1]
@@ -287,8 +352,14 @@ function AnimalStats.maxDepth(data: any): number
 	return data.reach
 end
 
+-- The rod in hand (data.rodEquipped), never past the newest owned one. Luck and the cast use it.
+function AnimalStats.rodIndex(data: any): number
+	local owned = data.upgrades.rod + 1
+	return math.min(data.rodEquipped or owned, owned)
+end
+
 function AnimalStats.rod(data: any): any
-	return Economy.rods[data.upgrades.rod + 1]
+	return Economy.rods[AnimalStats.rodIndex(data)]
 end
 
 -- Deepest region reachable at this depth, and its index in Eggs.
@@ -302,10 +373,10 @@ function AnimalStats.eggAt(depth: number): (any, number)
 	return Eggs[best], best
 end
 
--- Reach per second at the pond before timed boosts: rod x (1 + the Pond Training upgrade).
-function AnimalStats.trainRate(data: any): number
-	local rate = AnimalStats.rod(data).train * Economy.training.perSecond
-	return math.floor(rate * (1 + Economy.upgrades.train.perLevel * (data.upgrades.train or 0)) + 0.5)
+-- Reach per second at the pond before timed boosts: set by the pond level (Economy.pond), not the rod.
+-- reach2x: the 2x Reach perk (player attribute "Reach2x"), x2.
+function AnimalStats.trainRate(data: any, reach2x: boolean?): number
+	return Economy.pond[(data.upgrades.train or 0) + 1].reach * Formulas.perkMult(reach2x, 2)
 end
 
 -- How far into its region a depth is, 0..1 (last region: 0 at its start, 1 at double its start).
@@ -331,27 +402,30 @@ function AnimalStats.unlockedRegions(data: any): { string }
 	return out
 end
 
--- Cast depth for a timing-meter value 0..1: inside the chosen region (data.settings.region) when it
--- is valid, else the auto depth from Reach.
-function AnimalStats.castDepth(data: any, value: number): number
-	local lo, hi = AnimalStats.regionRange(data, data.settings and data.settings.region or "")
-	local depth = if lo and hi
-		then lo + (hi - lo) * math.clamp(value, 0, 1)
-		else Formulas.castDepth(AnimalStats.maxDepth(data), value, Economy.fishing.minPower)
-	return math.floor(depth * 10) / 10
+-- The region you fish when you cast: the chosen one (data.settings.region) while it is unlocked, else the deepest.
+function AnimalStats.fishingRegion(data: any): any
+	local id = data.settings.region or ""
+	return if AnimalStats.regionRange(data, id) then AnimalStats.egg[id] else (AnimalStats.eggAt(data.reach))
+end
+
+-- How deep you fish inside a region: as deep as your Reach and the region allow.
+function AnimalStats.fishingDepth(data: any, eggId: string): number
+	local _, hi = AnimalStats.regionRange(data, eggId)
+	return math.floor((hi or 0) * 10) / 10
 end
 
 function AnimalStats.castLuck(data: any, depth: number): number
 	return Formulas.castLuck(
 		AnimalStats.zoneFrac(depth),
 		Economy.fishing.depthLuck,
-		AnimalStats.rod(data).luck,
+		AnimalStats.rod(data).real, -- the rod's shown luck is bigger, same odds
 		Economy.luck.cap
 	)
 end
 
-function AnimalStats.sinkSeconds(data: any, depth: number): number
-	return Formulas.sinkSeconds(depth, Economy.fishing, data.upgrades.reel, Economy.upgrades.reel.perLevel)
+-- Seconds between two fish swimming by; the Reel upgrade shortens it.
+function AnimalStats.fishGap(data: any): number
+	return Economy.fishing.swim.gap * Economy.upgrades.reel.perLevel ^ data.upgrades.reel
 end
 
 -- First catch is guaranteed Uncommon+.

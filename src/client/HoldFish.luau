@@ -1,6 +1,7 @@
 --!strict
 -- After a catch: fade, teleport to your aquarium and carry the new animal over your head. Inside your
--- aquarium a ring on the floor in front of you shows where it will go (green = valid, red = not).
+-- aquarium a ring on the floor in front of you shows where it will go (always a spot the server accepts).
+-- Empty hands in your own aquarium: the same button places the best animal from your bag.
 -- PLACE (E / gamepad Y / button) sends PlaceFish(uid, x, z); the server checks everything again.
 -- Full aquarium: swap out your weakest animal, keep the new one in your inventory, or buy a slot.
 -- Nothing is ever lost: the caught animal is already saved in your inventory before you carry it.
@@ -30,7 +31,10 @@ local MARGIN = 2 -- keep off the glass (matches ZooService)
 
 local screen = Ui.screen("HoldFish", 3) -- under panels (5) so open menus cover the carry hint
 local held: { uid: string, model: Model, conn: RBXScriptConnection }? = nil
-local spot: Vector3? = nil -- floor-space (x, 0, z) of the ring when valid
+local spot: Vector3? = nil -- floor-space (x, 0, z) of the ring
+local nextUid: string? = nil -- best animal in the bag, placed by E when your hands are empty
+local placing: string? = nil -- sent to the server from the bag, not confirmed yet
+local changed = Instance.new("BindableEvent") -- carrying something else (Hotbar listens)
 
 local ring = Instance.new("Part")
 ring.Name = "PlaceRing"
@@ -42,6 +46,7 @@ ring.CanQuery = false
 ring.CanTouch = false
 ring.Material = Enum.Material.Neon
 ring.Transparency = 0.35
+ring.Color = Ui.colors.good
 
 local fade = Ui.make("Frame", {
 	Size = UDim2.new(1, 0, 1, 80),
@@ -62,14 +67,14 @@ local function myPlot(): Model?
 	return nil
 end
 
--- Same test as WorldService.inPlot: over the plot's sand floor.
-local function inside(plot: Model, pos: Vector3): boolean
+-- Same test as WorldService.inPlot: over the plot's sand floor. edge: studs to stay away from its border.
+local function inside(plot: Model, pos: Vector3, edge: number): boolean
 	local base = plot:FindFirstChild("Base") :: BasePart?
 	if base == nil then
 		return false
 	end
 	local p = base.CFrame:PointToObjectSpace(pos)
-	return math.abs(p.X) <= base.Size.X / 2 and math.abs(p.Z) <= base.Size.Z / 2 and p.Y < 20
+	return math.abs(p.X) <= base.Size.X / 2 - edge and math.abs(p.Z) <= base.Size.Z / 2 - edge and p.Y < 20
 end
 
 local function full(): boolean
@@ -93,8 +98,10 @@ end
 local drop: (string?) -> ()
 
 local function place(replace: boolean?)
-	if held and spot then
-		placeRemote:FireServer(held.uid, spot.X, spot.Z, if replace then weakest() else nil)
+	local uid = if held then held.uid else nextUid
+	if uid and spot then
+		placing = uid
+		placeRemote:FireServer(uid, spot.X, spot.Z, if replace then weakest() else nil)
 	end
 end
 
@@ -135,11 +142,10 @@ local hint = Ui.label("🐠 Walk into your aquarium to place it!", {
 	Parent = screen,
 })
 
--- Touch: buttons go to a 2x2 grid on the right, in thumb reach above the jump button.
+-- Touch: buttons go to a 2x2 grid at the bottom center, above the hotbar, clear of My Fish (right) and jump.
 -- Mouse/gamepad: one row at the bottom center.
 Ui.onInput(function(input)
 	local touch = input == "Touch"
-	placeButton.Text = Ui.prompt("🐟 PLACE  [E]", "🐟 PLACE  (Y)", "🐟 PLACE")
 	for _, l in bar:GetChildren() do
 		if l:IsA("UIGridStyleLayout") then
 			l:Destroy()
@@ -149,7 +155,7 @@ Ui.onInput(function(input)
 		Ui.make("UIGridLayout", {
 			CellSize = UDim2.fromOffset(220, 76), -- 76 * 0.6 (Ui.fit on phones) = 45px touch target
 			CellPadding = UDim2.fromOffset(12, 12),
-			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			VerticalAlignment = Enum.VerticalAlignment.Bottom,
 			Parent = bar,
 		})
@@ -161,8 +167,8 @@ Ui.onInput(function(input)
 			Parent = bar,
 		})
 	end
-	bar.AnchorPoint = if touch then Vector2.new(1, 1) else Vector2.new(0.5, 1)
-	bar.Position = if touch then UDim2.new(1, -12, 1, -140) else UDim2.new(0.5, 0, 1, -110)
+	bar.AnchorPoint = Vector2.new(0.5, 1)
+	bar.Position = if touch then UDim2.new(0.5, 0, 1, -100) else UDim2.new(0.5, 0, 1, -110)
 	bar.Size = if touch then UDim2.fromOffset(452, 164) else UDim2.fromOffset(700, 72)
 	-- touch: under the goal text, between the menu (left) and coin pill (right)
 	hint.Position = if touch then UDim2.new(0.5, 0, 0, 56) else UDim2.new(0.5, 0, 1, -190)
@@ -175,6 +181,7 @@ function drop(message: string?)
 		held.conn:Disconnect()
 		held.model:Destroy()
 		held = nil
+		changed:Fire()
 	end
 	ring.Parent = nil
 	spot = nil
@@ -211,7 +218,53 @@ local function fadeTeleport(cf: CFrame)
 	Sfx.play("pop", 1.2)
 end
 
-local HoldFish = {}
+-- The ring and the buttons, every frame: while you carry something, or with empty hands when the bag has
+-- an animal and the aquarium has a free slot. MARGIN from the edge: the server sees you a moment late.
+RunService.RenderStepped:Connect(function()
+	local c = player.Character
+	local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local plot = myPlot()
+	local base = plot and plot:FindFirstChild("Base") :: BasePart?
+	local isFull = full()
+	local ready = held ~= nil or (nextUid ~= nil and not isFull and Ui.openScreen() == nil)
+	local isIn = root ~= nil and plot ~= nil and inside(plot, root.Position, MARGIN)
+	if held then
+		hint.Visible = not isIn
+	end
+	bar.Visible = ready and isIn
+	if not bar.Visible or root == nil or base == nil then
+		ring.Parent = nil
+		spot = nil
+		return
+	end
+	local p = base.CFrame:PointToObjectSpace(root.Position + root.CFrame.LookVector * REACH)
+	local half = base.Size / 2 - Vector3.new(MARGIN, 0, MARGIN)
+	local x, z = math.clamp(p.X, -half.X, half.X), math.clamp(p.Z, -half.Z, half.Z)
+	spot = Vector3.new(x, 0, z)
+	ring.CFrame = base.CFrame * CFrame.new(x, half.Y + 0.15, z) * CFrame.Angles(0, 0, math.rad(90))
+	ring.Parent = Workspace
+	local word = if held then "PLACE" else "PLACE BEST"
+	placeButton.Text = Ui.prompt(`🐟 {word}  [E]`, `🐟 {word}  (Y)`, `🐟 {word}`)
+	placeButton.Visible = not isFull
+	local worst = weakest()
+	local animals = if State.data then State.data.animals else {}
+	local mine, theirs = animals[if held then held.uid else ""], animals[worst or ""]
+	local better = mine ~= nil and theirs ~= nil and AnimalStats.income(mine) > AnimalStats.income(theirs)
+	swapButton.Visible = isFull and better -- never trade for a weaker fish
+	slotButton.Visible = held ~= nil and isFull
+	keepButton.Visible = held ~= nil
+end)
+
+local HoldFish = { changed = changed.Event }
+
+function HoldFish.uid(): string?
+	return if held then held.uid else nil
+end
+
+-- Put the carried animal back in the bag.
+function HoldFish.keep()
+	drop()
+end
 
 -- uid: an animal you own that is not placed. teleport: take you home first (after a catch).
 function HoldFish.hold(uid: string, teleport: boolean)
@@ -226,8 +279,6 @@ function HoldFish.hold(uid: string, teleport: boolean)
 	if teleport and entrance then
 		fadeTeleport(entrance.CFrame)
 	end
-	local base = plot:FindFirstChild("Base") :: BasePart
-
 	local model = AnimalBuilder.build(a.species, AnimalStats.size[a.size].scale, a.mutation)
 	AnimalBuilder.applyShine(model, a.shine)
 	for _, part in model:GetDescendants() do
@@ -239,7 +290,9 @@ function HoldFish.hold(uid: string, teleport: boolean)
 	end
 	model.Parent = Workspace
 	local extents = model:GetExtentsSize()
-	model:ScaleTo(model:GetScale() * math.min(1, 3 / math.max(extents.X, extents.Y, extents.Z))) -- carried ~3 studs
+	model:ScaleTo(
+		model:GetScale() * math.min(1, 3 * AnimalStats.size[a.size].scale / math.max(extents.X, extents.Y, extents.Z))
+	) -- ~3 studs at Normal size
 	local height = model:GetExtentsSize().Y
 	hint.Text = `🐠 Walk into your aquarium to place your {AnimalStats.name(a)}!`
 
@@ -251,46 +304,32 @@ function HoldFish.hold(uid: string, teleport: boolean)
 		end
 		local t = os.clock()
 		model:PivotTo(root.CFrame * CFrame.new(0, 3.5 + height / 2 + math.sin(t * 3) * 0.3, 0) * CFrame.Angles(0, t, 0))
-		local isIn = inside(plot, root.Position)
-		hint.Visible = not isIn
-		bar.Visible = isIn
-		if not isIn then
-			ring.Parent = nil
-			spot = nil
-			return
-		end
-		-- ring on the floor in front of you
-		local ahead = root.Position + root.CFrame.LookVector * REACH
-		local p = base.CFrame:PointToObjectSpace(ahead)
-		local half = base.Size / 2 - Vector3.new(MARGIN, 0, MARGIN)
-		local valid = math.abs(p.X) <= half.X and math.abs(p.Z) <= half.Z
-		local isFull = full()
-		ring.Color = if valid then Ui.colors.good else Ui.colors.bad
-		ring.CFrame = base.CFrame
-			* CFrame.new(math.clamp(p.X, -half.X, half.X), half.Y + 0.15, math.clamp(p.Z, -half.Z, half.Z))
-			* CFrame.Angles(0, 0, math.rad(90))
-		ring.Parent = Workspace
-		spot = if valid then Vector3.new(p.X, 0, p.Z) else nil
-		placeButton.Visible = not isFull
-		swapButton.Visible = isFull and weakest() ~= nil
-		slotButton.Visible = isFull
-		keepButton.Visible = true
-		placeButton.Active = valid
-		placeButton.AutoButtonColor = valid
-		placeButton.BackgroundTransparency = if valid then 0 else 0.5
 	end)
 	held = { uid = uid, model = model, conn = conn }
+	changed:Fire()
 end
 
--- After a catch (CastGame): go home carrying it.
+-- After a catch (CastGame, SeaItem): go home carrying it, unless it was sold on the hatch (stay where you are).
 function HoldFish.start(result: any)
+	if result.sold then
+		return
+	end
 	HoldFish.hold(result.uid, true)
 end
 
 -- placed (server put it in the aquarium) or gone: stop carrying it
 State.Changed:Connect(function(data)
-	if held and (table.find(data.pens, held.uid) or data.animals[held.uid] == nil) then
+	nextUid = AnimalStats.bag(data)[1]
+	if placing and held == nil and table.find(data.pens, placing) then
 		Sfx.play("splash", 1.2)
+	end
+	if placing and table.find(data.pens, placing) then
+		placing = nil
+	end
+	if held and (table.find(data.pens, held.uid) or data.animals[held.uid] == nil) then
+		if data.animals[held.uid] then -- placed; a sold one (My Fish, sell stand) just leaves your hands
+			Sfx.play("splash", 1.2)
+		end
 		drop()
 	end
 	if held and full() then
@@ -301,7 +340,7 @@ State.Changed:Connect(function(data)
 end)
 
 UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or held == nil or not bar.Visible then
+	if processed or not bar.Visible then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.E or input.KeyCode == Enum.KeyCode.ButtonY then
@@ -317,7 +356,7 @@ task.spawn(function()
 		local root = c and c:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local plot = myPlot()
 		if Sfx.ambienceName() ~= "underwater" then
-			Sfx.ambience(if root and plot and inside(plot, root.Position) then "aquarium" else nil)
+			Sfx.ambience(if root and plot and inside(plot, root.Position, 0) then "aquarium" else nil)
 		end
 	end
 end)

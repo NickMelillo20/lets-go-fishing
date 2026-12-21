@@ -4,6 +4,7 @@
 -- chunky outlined text, colored header band on panels.
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local GuiService = game:GetService("GuiService")
@@ -83,6 +84,12 @@ function Ui.fit(obj: GuiObject): UIScale
 		watch:Disconnect()
 	end)
 	return s
+end
+
+-- Tall narrow screens (phone held upright): panels span the width, HUD stacks down.
+function Ui.portrait(): boolean
+	local view = workspace.CurrentCamera.ViewportSize
+	return view.X < view.Y
 end
 
 -- Short screens (landscape phones): panels go near full screen.
@@ -296,7 +303,11 @@ function Ui.tile(icon: string, caption: string, color: Color3, onClick: () -> ()
 	local art = Ui.icon(icon, 50)
 	art.Position = UDim2.new(0.5, 0, 0, 32)
 	art.Parent = b
-	Ui.label(caption, { Size = UDim2.new(1, -6, 0.3, 0), Position = UDim2.new(0, 3, 0.66, 0), Parent = b })
+	local label =
+		Ui.label(caption, { Size = UDim2.new(1, -6, 0.3, 0), Position = UDim2.new(0, 3, 0.66, 0), Parent = b })
+	-- phone tiles are ~50 px: "Rewards" needs ~10 px text there instead of cutting off
+	local fitText = label:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	fitText.MinTextSize = 10
 	for k, v in props or {} do
 		(b :: any)[k] = v
 	end
@@ -304,7 +315,137 @@ function Ui.tile(icon: string, caption: string, color: Color3, onClick: () -> ()
 	return b
 end
 
+-- One shared RenderStepped drives every idle effect (shine, wiggle, rock, spin); it stops when none are left.
+local idle: { [Instance]: (number) -> () } = {}
+local idleConn: RBXScriptConnection? = nil
+local function addIdle(obj: Instance, fn: (number) -> ())
+	idle[obj] = fn
+	if idleConn == nil then
+		idleConn = RunService.RenderStepped:Connect(function()
+			local t = os.clock()
+			for o, f in idle do
+				if o:IsDescendantOf(game) then
+					f(t)
+				else
+					idle[o] = nil
+				end
+			end
+			if next(idle) == nil and idleConn then
+				idleConn:Disconnect()
+				idleConn = nil
+			end
+		end)
+	end
+end
+
+-- The object's UIScale (made once, shared by stagger and hoverLift; buttons already own one from pop).
+local function scaleOf(obj: GuiObject): UIScale
+	return obj:FindFirstChildOfClass("UIScale") or Ui.make("UIScale", { Parent = obj })
+end
+
+-- Soft white shine band sweeping across a card every `period` s (resting between sweeps). Reduced motion: none.
+function Ui.shineSweep(card: GuiObject, period: number?, phase: number?, corner: number?)
+	if Ui.calm() then
+		return
+	end
+	local over = Ui.make("Frame", {
+		Name = "Shine",
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+	}, { Ui.corner(corner or 14) })
+	local g = Ui.make("UIGradient", {
+		Rotation = 25,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.42, 1),
+			NumberSequenceKeypoint.new(0.5, 0.6),
+			NumberSequenceKeypoint.new(0.58, 1),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Offset = Vector2.new(-1, 0),
+		Parent = over,
+	})
+	over.Parent = card
+	local per, ph = period or 3, phase or 0
+	addIdle(over, function(t)
+		local f = ((t + ph) / per) % 1
+		g.Offset = Vector2.new(if f < 0.4 then -1 + f / 0.4 * 2 else 1, 0)
+	end)
+end
+
+-- Idle motion on a rotation only (never Size/Position, so layouts stay put).
+-- "wiggle": a short shake every ~2.5 s (buy buttons you can afford). "rock": slow constant sway (featured items).
+function Ui.pulse(obj: GuiObject, kind: string?, phase: number?)
+	if Ui.calm() then
+		return
+	end
+	local ph = phase or 0
+	if kind == "rock" then
+		addIdle(obj, function(t)
+			obj.Rotation = 2.2 * math.sin(t * 1.7 + ph)
+		end)
+	else
+		addIdle(obj, function(t)
+			local f = (t + ph) % 2.5
+			obj.Rotation = if f < 0.5 then 5 * math.sin(f * math.pi * 8) * (1 - f / 0.5) else 0
+		end)
+	end
+end
+
+-- Rotating gradient (a glow on a UIStroke or a frame): 1 turn per `seconds`.
+function Ui.spin(g: UIGradient, seconds: number?)
+	if Ui.calm() then
+		return
+	end
+	local per = seconds or 4
+	addIdle(g, function(t)
+		g.Rotation = (t / per % 1) * 360
+	end)
+end
+
+-- Hover/touch-press lift for a non-button card: grows 1.05 and shines once. Buttons get this from pop already.
+function Ui.hoverLift(card: GuiObject)
+	local scale = scaleOf(card)
+	local function to(v: number)
+		TweenService:Create(scale, TweenInfo.new(0.1, Enum.EasingStyle.Quad), { Scale = v }):Play()
+	end
+	card.MouseEnter:Connect(function()
+		to(1.05)
+	end)
+	card.MouseLeave:Connect(function()
+		to(1)
+	end)
+	card.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.Touch then
+			to(1.05)
+		end
+	end)
+	card.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.Touch then
+			to(1)
+		end
+	end)
+end
+
+-- Items spring in one by one (0.04 s apart, at most 12 delayed; the rest pop together). Reduced motion: no-op.
+function Ui.stagger(items: { GuiObject })
+	if Ui.calm() then
+		return
+	end
+	for i, it in items do
+		local scale = scaleOf(it)
+		scale.Scale = 0.6
+		task.delay(math.min(i, 12) * 0.04, function()
+			if it:IsDescendantOf(game) then
+				TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+			end
+		end)
+	end
+end
+
 local closeCurrent: (() -> ())? = nil
+local dimGui: ScreenGui? = nil -- full-screen dim behind a touch panel (made on first use)
 local openScreen: ScreenGui? = nil -- screen of the open panel (menu tiles toggle it closed)
 
 -- Centered panel: colored header band with title + close button over a dark body.
@@ -315,22 +456,42 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 	end
 	local small = Ui.small()
 	-- touch: dim backdrop makes the panel modal; tapping outside closes it
+	-- The dim sits in its own full-screen gui (no safe insets) so the notch strips and top bar dim too;
+	-- the invisible tap catcher stays in the panel's screen, above the CAST button.
 	local backdrop: TextButton? = nil
+	local dim: Frame? = nil
 	if Ui.input == "Touch" then
 		backdrop = Ui.make("TextButton", {
 			Text = "",
 			AutoButtonColor = false,
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Parent = screen,
+		})
+		dimGui = dimGui
+			or Ui.make("ScreenGui", {
+				Name = "PanelDim",
+				ResetOnSpawn = false,
+				ScreenInsets = Enum.ScreenInsets.None,
+				ClipToDeviceSafeArea = false,
+				DisplayOrder = 4, -- over the HUD (1-3), under panels (5)
+				Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
+			})
+		dim = Ui.make("Frame", {
 			BackgroundColor3 = Color3.new(0, 0, 0),
 			BackgroundTransparency = 0.55,
 			Size = UDim2.fromScale(1, 1),
-			Parent = screen,
+			Parent = dimGui,
 		})
 	end
 	local frame = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		-- small screens: shifted right of the menu tiles, near full height
 		Position = if small then UDim2.fromScale(0.58, 0.5) else UDim2.fromScale(0.5, 0.5),
-		Size = if small then UDim2.fromScale(0.78, 0.96) else UDim2.fromScale(0.55, 0.75),
+		Size = if small
+			then UDim2.fromScale(0.78, 0.96)
+			elseif Ui.portrait() then UDim2.fromScale(0.96, 0.82)
+			else UDim2.fromScale(0.55, 0.75),
 		BackgroundColor3 = Ui.colors.panel,
 		Parent = screen,
 	}, {
@@ -339,6 +500,7 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 		Ui.make("UISizeConstraint", { MinSize = Vector2.new(300, 220), MaxSize = Vector2.new(720, 560) }),
 	})
 	local header = Ui.make("Frame", {
+		Name = "Header",
 		BackgroundColor3 = color or Ui.colors.blue,
 		Size = UDim2.new(1, 0, 0, 60),
 		Parent = frame,
@@ -389,6 +551,9 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 		if backdrop then
 			backdrop:Destroy()
 		end
+		if dim then
+			dim:Destroy()
+		end
 		task.delay(0.12, function()
 			frame:Destroy()
 		end)
@@ -405,8 +570,12 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 	closeCurrent = close
 	openScreen = screen
 
-	local scale = Ui.make("UIScale", { Scale = if Ui.calm() then 1 else 0.8, Parent = frame })
-	TweenService:Create(scale, TweenInfo.new(0.25, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local scale = Ui.make("UIScale", { Scale = if Ui.calm() then 1 else 0.6, Parent = frame })
+	if not Ui.calm() then
+		TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+		frame.BackgroundTransparency = 1
+		TweenService:Create(frame, TweenInfo.new(0.15), { BackgroundTransparency = 0 }):Play()
+	end
 	return frame, content, close
 end
 

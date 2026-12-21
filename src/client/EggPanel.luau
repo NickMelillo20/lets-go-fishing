@@ -16,13 +16,7 @@ local screen = Ui.screen("EggPanel", 5)
 local openContent: Frame? = nil
 local selected: string? = nil
 local lastSig = ""
-
-local function oneIn(x: number): string
-	if x < 10 then
-		return string.format("%.1f", x)
-	end
-	return NumberFormat.short(math.floor(x + 0.5))
-end
+local scrollY: number? = nil -- kept across redraws; nil = scroll to the selected region (16 rows overflow a phone)
 
 local EggPanel = {}
 
@@ -53,8 +47,26 @@ local function render(force: boolean?)
 		Parent = content,
 	})
 	local list = Ui.list(left, 8)
+	local selIndex = table.find(AnimalStats.eggs, AnimalStats.egg[selected :: string]) or 1
+	local want = Vector2.new(0, scrollY or math.max(0, (selIndex - 1) * 72 - 72))
+	-- set again once AutomaticCanvasSize has grown, or the position stays clamped to 0
+	list:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
+		list.CanvasPosition = want
+	end)
+	list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		scrollY = list.CanvasPosition.Y
+	end)
 
-	local fishing = RegionPicker.current(data).id
+	local fishing = AnimalStats.fishingRegion(data).id
+	-- phones: the left column is ~250 px, so the button shrinks to its icon and the text may go to 11 px
+	local small = Ui.small()
+	local textW = if small then -132 else -184
+	local function fit(l: TextLabel, min: number): TextLabel
+		if small then
+			(l:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = min
+		end
+		return l
+	end
 	for i, egg in AnimalStats.eggs do
 		local row = Ui.make("TextButton", {
 			Text = "",
@@ -77,31 +89,37 @@ local function render(force: boolean?)
 			Parent = row,
 		}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(Color3.new(0, 0, 0), 2) })
 		local unlocked = table.find(AnimalStats.unlockedRegions(data), egg.id) ~= nil
-		Ui.label(`{egg.name}  {RegionPicker.badge(data, egg)}`, {
-			Position = UDim2.fromOffset(54, 6),
-			Size = UDim2.new(1, -184, 0, 26),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = row,
-		})
-		Ui.label(
-			if egg.minDepth == 0
-				then "any cast"
-				elseif egg.minDepth > AnimalStats.maxDepth(data) then `🔒 needs {NumberFormat.meters(
-					egg.minDepth
-				)} reach`
-				else `cast below {NumberFormat.meters(egg.minDepth)}`,
-			{
-				Position = UDim2.fromOffset(54, 32),
-				Size = UDim2.new(1, -184, 0, 20),
+		fit(
+			Ui.label(`{egg.name}  {RegionPicker.badge(data, egg)}`, {
+				Position = UDim2.fromOffset(54, 6),
+				Size = UDim2.new(1, textW, 0, 26),
 				TextXAlignment = Enum.TextXAlignment.Left,
-				TextColor3 = Ui.colors.muted,
 				Parent = row,
-			}
+			}),
+			11
+		)
+		fit(
+			Ui.label(
+				if egg.minDepth == 0
+					then "open from the start"
+					elseif egg.minDepth > AnimalStats.maxDepth(data) then `🔒 needs {NumberFormat.meters(
+						egg.minDepth
+					)} reach`
+					else `from {NumberFormat.meters(egg.minDepth)} down`,
+				{
+					Position = UDim2.fromOffset(54, 32),
+					Size = UDim2.new(1, textW, 0, 20),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextColor3 = Ui.colors.muted,
+					Parent = row,
+				}
+			),
+			10
 		)
 		if unlocked then
 			local here = egg.id == fishing
 			Ui.button(
-				if here then "✓ Fishing" else "🎣 Fish here",
+				if small then (if here then "✓" else "🎣") elseif here then "✓ Fishing" else "🎣 Fish here",
 				if here then Ui.colors.good else Ui.colors.blue,
 				function()
 					if not here then
@@ -111,7 +129,7 @@ local function render(force: boolean?)
 				{
 					AnchorPoint = Vector2.new(1, 0),
 					Position = UDim2.new(1, -8, 0, 8),
-					Size = UDim2.fromOffset(120, 48),
+					Size = UDim2.fromOffset(if small then 64 else 120, 48),
 					Parent = row,
 				}
 			)
@@ -120,7 +138,7 @@ local function render(force: boolean?)
 
 	-- odds in the selected region
 	local egg = AnimalStats.egg[selected :: string]
-	-- your luck there today without timing or boosts: rod/reel x collection luck
+	-- your luck there today without boosts: rod x collection luck
 	local luck = AnimalStats.castLuck(data, egg.minDepth) * AnimalStats.collectionLuck(data)
 	local minOrder = AnimalStats.hatchMinOrder(data)
 	local forced = Genetics.forcedMinOrder(Economy.pity, data.pity)
@@ -177,11 +195,23 @@ local function render(force: boolean?)
 		end
 		local known = data.discovered[`{id}:None`]
 		row(
-			`{if known or t ~= "Secret" then AnimalStats.speciesName(id) else "???"} ({t})  1 in {oneIn(1 / chance)}`,
+			`{if known or t ~= "Secret" then AnimalStats.speciesName(id) else "???"} ({t})  1 in {NumberFormat.odds(
+				1 / chance
+			)}`,
 			if known then Color3.fromHex(AnimalStats.rarity[t].color) else Ui.colors.muted
 		)
 	end
-	row("Variants: Shiny 1 in 100, Prismatic 1 in 1,000 (any animal)", Ui.colors.accent)
+	local tags = {}
+	for _, g in AnimalStats.grades do -- weights sum to 100
+		table.insert(tags, `{g.id} {g.weight}%`)
+	end
+	for i = #AnimalStats.shines - 1, 1, -1 do -- rarest is first, Normal last
+		local variant = AnimalStats.shines[i]
+		table.insert(tags, `{variant.name} 1 in {NumberFormat.odds(variant.oneIn)}`)
+	end
+	for i = 1, #tags, 3 do
+		row(table.concat(tags, ", ", i, math.min(i + 2, #tags)), Ui.colors.accent)
+	end
 
 	local pity = {}
 	for _, rule in Economy.pity do
@@ -190,19 +220,22 @@ local function render(force: boolean?)
 			`{if rule.minOrder == 4 then "Epic+" else "Legendary+"} in {rule.after - (data.pity[rule.id] or 0)}`
 		)
 	end
-	Ui.label(`Guaranteed: {table.concat(pity, ", ")} catches`, {
-		Position = UDim2.new(0, 0, 1, -24),
-		Size = UDim2.new(1, 0, 0, 20),
-		TextColor3 = Ui.colors.muted,
-		Parent = right,
-	})
+	fit(
+		Ui.label(`Guaranteed: {table.concat(pity, ", ")} catches`, {
+			Position = UDim2.new(0, 0, 1, -24),
+			Size = UDim2.new(1, 0, 0, 20),
+			TextColor3 = Ui.colors.muted,
+			Parent = right,
+		}),
+		10
+	)
 end
 
 function EggPanel.open()
 	local _, content = Ui.panel(screen, "🎲 REGIONS & ODDS", function()
 		openContent = nil
 	end, Ui.colors.purple)
-	openContent = content
+	openContent, scrollY = content, nil
 	render(true)
 end
 

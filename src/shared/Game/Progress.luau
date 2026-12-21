@@ -1,5 +1,5 @@
 --!strict
--- Boosts, cast timing, shop prices, daily quests and login streak. Shared so the client shows
+-- Boosts, shop items, daily quests and login streak. Shared so the client shows
 -- exactly what the server will do.
 
 local Shared = script.Parent.Parent
@@ -26,15 +26,6 @@ end
 
 function Progress.secondsToNextWeek(t: number): number
 	return WEEK - t % WEEK
-end
-
--- Base-speed seconds into the dive when swimmer i (of n) appears: 3 at once, the rest spread out.
--- Server (FishingService) and client (DiveScene) both use it.
-function Progress.diveSpawnAt(i: number, n: number, duration: number): number
-	if i <= 3 then
-		return 0
-	end
-	return (i - 3) / math.max(1, n - 2) * math.max(0, duration - 1.2)
 end
 
 function Progress.secondsToNextDay(t: number): number
@@ -72,10 +63,66 @@ function Progress.grant(data: any, grants: { [string]: number }, now: number)
 	for id, n in grants do
 		if id == "superCast" then
 			data.superCasts = (data.superCasts or 0) + n -- tokens, not seconds
+		elseif id == "prismaticEggs" then
+			data.prismaticEggs = (data.prismaticEggs or 0) + n -- tokens, not seconds
 		else
 			data.boosts[id] = math.max(data.boosts[id] or 0, now) + n
 		end
 	end
+end
+
+-- Flat Reach (m) from any reward. Returns the regions it opened, shallow first (Config/Eggs entries).
+function Progress.addReach(data: any, meters: number): { any }
+	if not (meters > 0 and meters < math.huge) then
+		return {}
+	end
+	local before = data.reach
+	data.reach += meters
+	return Formulas.unlockedBy(AnimalStats.eggs, before, data.reach)
+end
+
+-- Coins one fish sells for (its own income: species, rarity, tag, size, mutation, variant).
+function Progress.sellPrice(animal: any): number
+	return Formulas.sellPrice(AnimalStats.income(animal), Economy.sell)
+end
+
+-- [uid] = true for every excess fish (Formulas.excess). extra = a fish the client knows of before its
+-- DataSync (the one just caught), with its uid. pick = Formulas.excess (hatch button) or Formulas.sellAll.
+local function excessSet(data: any, pick: any, extra: any?, extraUid: string?): { [string]: boolean }
+	local fish = {}
+	local function add(uid: string, a: any)
+		table.insert(fish, {
+			uid = uid,
+			key = AnimalStats.discoveryKey(a.species, a.shine),
+			income = AnimalStats.income(a),
+			at = a.at or 0,
+			tank = table.find(data.pens, uid) ~= nil,
+		})
+	end
+	for uid, a in data.animals do
+		if uid ~= extraUid then
+			add(uid, a)
+		end
+	end
+	if extra then
+		add(extraUid or "", extra)
+	end
+	return pick(fish, #AnimalStats.cleanPens(data) >= AnimalStats.penCap(data))
+end
+
+-- Uids SELL ALL sells (SellExcess, stand, My Fish, Hud): bag fish weaker than the weakest tank fish; with free
+-- tank slots only those that also have a better copy (Formulas.sellAll).
+function Progress.excessUids(data: any): { string }
+	local out = {}
+	for uid in excessSet(data, Formulas.sellAll) do
+		table.insert(out, uid)
+	end
+	return out
+end
+
+-- Hatch SELL button: a weaker duplicate, or (tank full) weaker than every tank fish. Pass its uid (FishResult.result.uid).
+function Progress.isExcess(data: any, animal: any, uid: string?): boolean
+	return excessSet(data, Formulas.excess, animal, uid)[uid or ""] == true
 end
 
 -- "2x Luck 1h + 2x Coins 15m" (sep joins the parts)
@@ -90,6 +137,9 @@ function Progress.describeGrants(grants: { [string]: number }, sep: string?): st
 	end
 	if grants.superCast then
 		table.insert(parts, `🌟 {grants.superCast} Super Lucky Cast`)
+	end
+	if grants.prismaticEggs then
+		table.insert(parts, `🥚 {grants.prismaticEggs} Prismatic Eggs`)
 	end
 	return table.concat(parts, sep or " + ")
 end
@@ -109,15 +159,20 @@ function Progress.grade(value: number): any
 	return Economy.fishing.meter.grades[#Economy.fishing.meter.grades]
 end
 
--- Seconds from the start of the hatch to the name landing (Economy.reveal).
--- qRank: quality tiers climbed, one step each; special: a size or mutation to show.
-function Progress.revealSeconds(qRank: number, special: boolean): number
+-- Seconds from the start of the hatch to the name landing (Economy.reveal). HatchStage builds the same stages:
+-- the tags below the real one are quick, then the real tag, Shiny, mutation and size.
+function Progress.revealSeconds(animal: any): number
 	local r = Economy.reveal
-	local t = r.slam + r.bounce * r.bounces + r.climb * qRank + r.color + r.name
-	for _, flip in r.flips do
-		t += flip
-	end
-	return t + (if special then r.special else 0)
+	local order = AnimalStats.rarity[animal.rarity].order
+	local quick = AnimalStats.gradeRank(animal.grade) - 1
+	local long = #AnimalStats.tags(animal)
+	return r.slam
+		+ r.bounce * r.bounces
+		+ r.charge * quick
+		+ r.climb * long
+		+ (if order >= 5 then r.suspense else 0)
+		+ r.leap
+		+ r.name
 end
 
 -- Coins worth `seconds` of the player's current income, at least `min`.
@@ -132,16 +187,12 @@ function Progress.rewardCoins(data: any, r: any): number
 end
 
 local items: { [string]: any } = {}
-for _, list in { Shop.coin, Shop.robux, Shop.passes } do
+for _, list in { Shop.robux, Shop.passes } do
 	for _, item in list do
 		items[item.id] = item
 	end
 end
 Progress.shopItem = items
-
-function Progress.shopPrice(data: any, item: any): number
-	return Progress.incomeCoins(data, item.incomeSeconds, item.minCoins)
-end
 
 -- Today's / this week's quests from the pools: the same picks on server and client.
 function Progress.dailyQuests(day: number): { any }

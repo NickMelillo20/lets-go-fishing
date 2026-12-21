@@ -1,10 +1,11 @@
 --!strict
--- Always-on HUD. Bottom left: Reach over coins as big outlined numbers (coins interpolated between syncs,
--- "+" opens the Shop). Top: the goal text, a settings gear, the Lucky Waters chip and boost timers. Left: a
--- 5-tile menu (Shop, Quests, Index, Rewards, Inventory). Coins fly to the counter on every gain and from it
--- on every spend.
+-- Always-on HUD. Top bar, right after Roblox's own buttons: Inventory, Settings, Profile, Playtime gift. Left: Shop,
+-- Quests, Index, Rewards. Right: the fish in your aquarium (FishPanel). Bottom left: luck, Reach and coins as big
+-- outlined numbers (coins interpolated between syncs, "+" opens the Shop). Top: the goal text, the Lucky Waters chip
+-- and boost timers. Coins fly to the counter on every gain and from it on every spend.
 
 local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -16,7 +17,6 @@ local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sfx)
-local Objective = require(script.Parent.Objective)
 local ZooPanel = require(script.Parent.ZooPanel)
 local IndexPanel = require(script.Parent.IndexPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
@@ -24,29 +24,78 @@ local RewardsPanel = require(script.Parent.RewardsPanel)
 local QuestPanel = require(script.Parent.QuestPanel)
 local SettingsPanel = require(script.Parent.SettingsPanel)
 local PlaytimePanel = require(script.Parent.PlaytimePanel)
+local ProfilePanel = require(script.Parent.ProfilePanel)
+local FishPanel = require(script.Parent.FishPanel)
 -- Upgrades, Rods and Aquarium open from their world stalls; odds from the Index.
 
 local screen = Ui.screen("Hud", 1)
 
--- top right: gear, then the Lucky Waters chip and boost timers under it
+-- top bar: round dark buttons like Roblox's own, starting where those end (TopbarSafeInsets)
+local topScreen = Ui.screen("TopBar", 1)
+topScreen.ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets
+local topBar = Ui.make("Frame", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundTransparency = 1,
+	Parent = topScreen,
+}, {
+	Ui.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+	}),
+	Ui.make("UIPadding", { PaddingLeft = UDim.new(0, 8) }),
+})
+local TOP = 44 -- px, the size of Roblox's buttons, so not scaled
+local TOP_COLOR = Color3.fromRGB(18, 18, 21)
+local function topButton(name: string, order: number, onClick: () -> ()): TextButton
+	local b = Ui.make("TextButton", {
+		Name = name,
+		Text = "",
+		BackgroundColor3 = TOP_COLOR,
+		BackgroundTransparency = 0.08,
+		Size = UDim2.fromOffset(TOP, TOP),
+		LayoutOrder = order,
+		Parent = topBar,
+	}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	Ui.pressable(b, onClick)
+	return b
+end
+local function topIcon(b: TextButton, icon: string)
+	local art = Ui.icon(icon, 30)
+	art.Position = UDim2.fromOffset(TOP / 2, TOP / 2)
+	art.Parent = b
+end
+topIcon(topButton("Inventory", 1, Ui.toggle("ZooPanel", ZooPanel.open)), "inventory")
+topIcon(topButton("Settings", 2, Ui.toggle("SettingsPanel", SettingsPanel.open)), "settings")
+Ui.make("ImageLabel", { -- your own face
+	Image = `rbxthumb://type=AvatarHeadShot&id={Players.LocalPlayer.UserId}&w=150&h=150`,
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(4, 4),
+	Size = UDim2.fromOffset(TOP - 8, TOP - 8),
+	Parent = topButton("Profile", 3, Ui.toggle("ProfilePanel", ProfilePanel.open)),
+}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+-- playtime gift: counts down to the next one, then turns green and reads CLAIM!
+local giftButton = topButton("PlaytimeGift", 4, Ui.toggle("PlaytimePanel", PlaytimePanel.open))
+giftButton.Size = UDim2.fromOffset(128, TOP)
+giftButton.Visible = false
+topIcon(giftButton, "gift")
+local giftCaption = Ui.label("", {
+	Position = UDim2.fromOffset(TOP, 10),
+	Size = UDim2.new(1, -TOP - 10, 1, -20),
+	Parent = giftButton,
+})
+local giftReady = false
+
+-- top right: the Lucky Waters chip, boost timers under it
 local topRight = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
 	Position = UDim2.new(1, -10, 0, 6),
-	Size = UDim2.fromOffset(264, 84 + 40),
+	Size = UDim2.fromOffset(264, 40),
 	BackgroundTransparency = 1,
 	Parent = screen,
 })
 Ui.fit(topRight)
-local gear = Ui.button("", Color3.fromHex("#7A8299"), Ui.toggle("SettingsPanel", SettingsPanel.open), {
-	Name = "Settings",
-	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, 0, 0, 0),
-	Size = UDim2.fromOffset(76, 76),
-	Parent = topRight,
-})
-local gearIcon = Ui.icon("settings", 50)
-gearIcon.Position = UDim2.fromScale(0.5, 0.5)
-gearIcon.Parent = gear
 
 -- bottom left: luck, Reach, coins, no boxes, just a big icon and outlined numbers
 local ROW = 50 -- row height; taller on touch, where the small text sits under the number
@@ -117,11 +166,10 @@ local plus = Ui.button("+", Ui.colors.good, Ui.toggle("ShopPanel", ShopPanel.ope
 	Parent = pill,
 })
 
--- Lucky Waters chip under the gear: glowing green countdown while the server event runs,
+-- Lucky Waters chip: glowing green countdown while the server event runs,
 -- dim "in m:ss" otherwise. Times come from workspace attributes LuckyUntil / LuckyNext.
 local luckyChip = Ui.make("Frame", {
-	Position = UDim2.fromOffset(24, 84),
-	Size = UDim2.fromOffset(240, 40),
+	Size = UDim2.fromOffset(264, 40), -- full width of topRight: ~158 px on a phone
 	BackgroundColor3 = Ui.colors.panel,
 	Visible = false,
 	Parent = topRight,
@@ -136,17 +184,7 @@ local luckyLabel = Ui.label("", {
 })
 local luckyActive = false
 
--- top center: the current goal in big outlined text
-local objectiveLabel = Ui.label("", {
-	AnchorPoint = Vector2.new(0.5, 0),
-	Position = UDim2.new(0.5, 0, 0, 10),
-	Size = UDim2.new(0.46, 0, 0, 46),
-	Parent = screen,
-})
-local objectiveStroke = objectiveLabel:FindFirstChildOfClass("UIStroke") :: UIStroke
-objectiveStroke.Thickness = 3
-
--- under it while training at the pond: Reach so far out of what the next zone needs
+-- top center, always on: Reach so far out of what the next zone needs, its name and fish count
 local zoneBar = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0.5, 0),
 	BackgroundColor3 = Ui.colors.ink,
@@ -165,28 +203,44 @@ local zoneText = Ui.label("", {
 	ZIndex = 2,
 	Parent = zoneBar,
 })
+-- phones: the bar is ~250 px, so its text may shrink to 11 px instead of cutting the name off
+local zoneFit = zoneText:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+zoneFit.MinTextSize = 12
+local zoneScale = Ui.make("UIScale", { Parent = zoneBar })
+local zoneNear = false -- within 10% of the next region: the bar pulses
 local function showZone(reach: number)
 	for _, egg in AnimalStats.eggs do
 		if reach < egg.minDepth then
+			local fish = 0
+			for _ in egg.species do
+				fish += 1
+			end
 			zoneFill.Size = UDim2.fromScale(math.max(0.04, reach / egg.minDepth), 1)
-			zoneText.Text = `{NumberFormat.meters(reach)} / {NumberFormat.meters(egg.minDepth)}  •  {egg.name}`
+			zoneText.Text =
+				`NEXT: {egg.name} • {fish} fish   {NumberFormat.meters(reach)} / {NumberFormat.meters(egg.minDepth)}`
+			zoneNear = reach >= egg.minDepth * 0.9
 			return
 		end
 	end
+	zoneNear = false
 	zoneFill.Size = UDim2.fromScale(1, 1)
 	zoneText.Text = "Every zone unlocked!"
 end
-local objectiveScale = Ui.make("UIScale", { Parent = objectiveLabel })
 
--- left: one column of 5 square tiles
+-- left: one column of 4 square tiles; 2x2 on very short screens (layout() sets the width, the grid wraps)
+local TILE, GAP = 84, 10
 local menu = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5),
 	Position = UDim2.new(0, 14, 0.45, 0),
-	Size = UDim2.fromOffset(84, 5 * 84 + 4 * 10),
+	Size = UDim2.fromOffset(TILE, 4 * TILE + 3 * GAP),
 	BackgroundTransparency = 1,
 	Parent = screen,
 }, {
-	Ui.make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+	Ui.make("UIGridLayout", {
+		CellSize = UDim2.fromOffset(TILE, TILE),
+		CellPadding = UDim2.fromOffset(GAP, GAP),
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	}),
 })
 Ui.fit(menu)
 
@@ -218,13 +272,36 @@ local rewardTile = Ui.tile(
 	Ui.toggle("RewardsPanel", RewardsPanel.open),
 	{ LayoutOrder = 4, Parent = menu }
 )
-Ui.tile(
-	"inventory",
-	"Inventory",
-	Ui.colors.blue,
-	Ui.toggle("ZooPanel", ZooPanel.open),
-	{ LayoutOrder = 5, Parent = menu }
-)
+
+-- right: the fish in your aquarium
+local fishHolder = Ui.make("Frame", {
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -14, 0.5, 0),
+	Size = UDim2.fromOffset(84, 84),
+	BackgroundTransparency = 1,
+	Parent = screen,
+})
+Ui.fit(fishHolder)
+local fishTile =
+	Ui.tile("aquarium", "My Fish", Ui.colors.orange, Ui.toggle("FishPanel", FishPanel.open), { Parent = fishHolder })
+-- gold pill: how many extra fish you could sell (gold, not red: it is a hint, not a claim). Pops when it grows.
+local extraPill = Ui.make("Frame", {
+	AnchorPoint = Vector2.new(0.5, 0.5),
+	Position = UDim2.new(0, 6, 0, 6),
+	Size = UDim2.fromOffset(36, 28),
+	BackgroundColor3 = Ui.colors.accent,
+	Visible = false,
+	ZIndex = 3,
+	Parent = fishTile,
+}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }), Ui.stroke(Ui.colors.ink, 3) })
+local extraLabel = Ui.label("", {
+	Size = UDim2.new(1, -6, 1, -2),
+	Position = UDim2.fromOffset(3, 1),
+	ZIndex = 4,
+	Parent = extraPill,
+})
+local extraScale = Ui.make("UIScale", { Parent = extraPill })
+local lastExtra = 0
 
 -- Shop tile: slow gold/pink outline sweep (the one always-on accent)
 local shopStroke = shopTile:FindFirstChildOfClass("UIStroke") :: UIStroke
@@ -238,19 +315,42 @@ local shopSpin = Ui.make("UIGradient", {
 	}),
 	Parent = shopStroke,
 })
+-- limited offer chip beside the Shop tile: opens the shop, shown only while the first-hour offer is live
+local offerChip = Ui.button("LIMITED OFFERS", Ui.colors.bad, Ui.toggle("ShopPanel", ShopPanel.open), {
+	Name = "OfferChip",
+	AnchorPoint = Vector2.new(0, 0.5),
+	Position = UDim2.new(1, 8, 0.5, 0),
+	Size = UDim2.fromOffset(190, 48),
+	Visible = false,
+	ZIndex = 5,
+	Parent = shopTile,
+})
+local offerScale = Ui.make("UIScale", { Parent = offerChip })
+
 RunService.RenderStepped:Connect(function()
+	offerScale.Scale = if offerChip.Visible and not Ui.calm() then 1 + 0.05 * math.sin(os.clock() * math.pi * 2) else 1
 	if not Ui.calm() then
 		shopSpin.Rotation = (os.clock() * 60) % 360
 	end
+	giftButton.BackgroundColor3 = if giftReady
+		then Ui.colors.good:Lerp(
+			Color3.new(1, 1, 1),
+			if Ui.calm() then 0 else 0.15 + 0.15 * math.sin(os.clock() * math.pi * 2)
+		)
+		else TOP_COLOR
 	-- gentle 2 s pulse on the Lucky chip while the event is live
 	luckyScale.Scale = if luckyActive and not Ui.calm() then 1 + 0.04 * math.sin(os.clock() * math.pi) else 1
+	-- almost at the next region: a quicker 1 s pulse on the zone bar
+	zoneScale.Scale = if zoneNear and not Ui.calm() then 1 + 0.05 * math.sin(os.clock() * math.pi * 2) else 1
 end)
 
--- red dot per tile, only while that menu has something to claim. Pops in, then sits still.
+-- red dot per tile, only while that menu has something to claim. Pops in, then bobs slowly (2 s period) until
+-- claimed; only these two badges bob. Reduced motion: no bob.
 local function badge(tile: GuiObject): Frame
+	local home = UDim2.new(1, -6, 0, 6)
 	local dot = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(1, -6, 0, 6),
+		Position = home,
 		Size = UDim2.fromOffset(28, 28),
 		BackgroundColor3 = Ui.colors.bad,
 		Visible = false,
@@ -259,11 +359,21 @@ local function badge(tile: GuiObject): Frame
 	}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }), Ui.stroke(Ui.colors.ink, 3) })
 	Ui.label("!", { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = dot })
 	local scale = Ui.make("UIScale", { Parent = dot })
+	local bob = TweenService:Create(
+		dot,
+		TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{ Position = home - UDim2.fromOffset(0, 5) }
+	)
 	dot:GetPropertyChangedSignal("Visible"):Connect(function()
+		bob:Cancel()
+		dot.Position = home
 		if dot.Visible then
 			scale.Scale = 0.2
 			TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 			Sfx.play("tick", 1.4)
+			if not Ui.calm() then
+				bob:Play()
+			end
 		end
 	end)
 	return dot
@@ -272,45 +382,10 @@ local rewardBadge = badge(rewardTile) -- milestones, achievements
 local questBadge = badge(questTile) -- daily/weekly quests, daily reward, pinned first catch
 local FIRST = AnimalStats.achievement.first1
 
--- Playtime gift: a second column beside the Shop tile (same anchor and scale as the menu, so it follows it
--- on touch). Caption counts down to the next gift, or reads CLAIM! with a pulse and gold glow.
-local giftColumn = Ui.make("Frame", {
-	AnchorPoint = menu.AnchorPoint,
-	Position = menu.Position,
-	Size = UDim2.fromOffset(84 + 10 + 84, menu.Size.Y.Offset),
-	BackgroundTransparency = 1,
-	Visible = false,
-	Parent = screen,
-})
-Ui.fit(giftColumn)
-local giftHolder = Ui.make("Frame", { -- holds the pulse UIScale (the tile's own belongs to pop())
-	Position = UDim2.fromOffset(94, 0),
-	Size = UDim2.fromOffset(84, 84),
-	BackgroundTransparency = 1,
-	Parent = giftColumn,
-})
-local giftPulse = Ui.make("UIScale", { Parent = giftHolder })
-local giftTile = Ui.tile(
-	"gift",
-	"",
-	Color3.fromHex("#FF6FB5"),
-	Ui.toggle("PlaytimePanel", PlaytimePanel.open),
-	{ Name = "PlaytimeGift", Parent = giftHolder }
-)
-local giftCaption = giftTile:FindFirstChildOfClass("TextLabel") :: TextLabel
-local giftStroke = giftTile:FindFirstChildOfClass("UIStroke") :: UIStroke
-local giftReady = false
-RunService.RenderStepped:Connect(function()
-	local wave = math.sin(os.clock() * math.pi * 2) -- 1 s period
-	giftPulse.Scale = if giftReady and not Ui.calm() then 1 + 0.05 * wave else 1
-	giftStroke.Color = if giftReady then Ui.colors.accent:Lerp(Color3.new(1, 1, 1), 0.5 + 0.5 * wave) else Ui.colors.ink
-	giftStroke.Thickness = if giftReady then 4 else 3
-end)
-
 -- under the Lucky Waters chip (same parent, so it scales and moves with it): active boost timers
 local boostList = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, 0, 0, 84 + 40 + 8),
+	Position = UDim2.new(1, 0, 0, 40 + 8),
 	Size = UDim2.fromOffset(240, 134),
 	BackgroundTransparency = 1,
 	Parent = topRight,
@@ -330,16 +405,26 @@ local reachBoostChip = boostChip(Ui.colors.blue)
 local luckFrame, coinFrame = luckChip.Parent :: Frame, coinChip.Parent :: Frame
 local reachBoostFrame = reachBoostChip.Parent :: Frame
 
--- Touch: the thumbstick owns the bottom-left, so the menu hugs the top-left and the goal text narrows
--- to fit between the menu and the counter. Mouse/gamepad: menu mid-left.
-Ui.onInput(function(input)
-	local touch = input == "Touch"
-	menu.AnchorPoint = if touch then Vector2.new(0, 0) else Vector2.new(0, 0.5)
-	menu.Position = if touch then UDim2.fromOffset(10, 8) else UDim2.new(0, 14, 0.45, 0)
-	giftColumn.AnchorPoint, giftColumn.Position = menu.AnchorPoint, menu.Position
+-- Touch: the thumbstick owns the bottom-left, so the menu hugs the top-left, the stats sit above the thumbstick
+-- (bottom at 63% of the screen) beside the menu, and the goal text narrows to fit between the menu and the counter.
+-- Short keyboard windows (Ui.small) also hug the top-left so the menu clears the stats. Else: menu mid-left.
+local function layout(_: string?)
+	local touch = Ui.input == "Touch"
+	local top = touch or Ui.small()
+	-- under 300 px of safe height (Galaxy A06: 280) a 4-tall column reaches the thumbstick ring: go 2x2
+	local grid = screen.AbsoluteSize.Y < 300
+	menu.Size = if grid
+		then UDim2.fromOffset(2 * TILE + GAP, 2 * TILE + GAP)
+		else UDim2.fromOffset(TILE, 4 * TILE + 3 * GAP)
+	local menuRight = 10 + ((if grid then 2 * TILE + GAP else TILE) + 12) * Ui.scaleFactor()
+	menu.AnchorPoint = if top then Vector2.new(0, 0) else Vector2.new(0, 0.5)
+	menu.Position = if top then UDim2.fromOffset(10, 8) else UDim2.new(0, 14, 0.45, 0)
 	plus.Visible = not touch
-	-- phone: beside the menu tiles, rate under the number, so the row ends before the centered CAST button
-	stats.Position = if touch then UDim2.new(0, 10 + 96 * Ui.scaleFactor(), 1, -10) else UDim2.new(0, 14, 1, -10)
+	-- short keyboard windows: the stats sit right of the menu too, so they never slide under its last tile
+	stats.Position = if touch
+		then UDim2.new(0, menuRight, 0.63, 0)
+		elseif top then UDim2.new(0, menuRight, 1, -10)
+		else UDim2.new(0, 14, 1, -10)
 	stats.Size = UDim2.fromOffset(440, 3 * (if touch then 64 else ROW))
 	for number, small in { [luckStat] = luckStatNote, [reachLabel] = reachRateLabel, [coinsLabel] = rateLabel } do
 		local row = (number.Parent :: Instance):FindFirstChildOfClass("UIListLayout") :: UIListLayout
@@ -349,11 +434,21 @@ Ui.onInput(function(input)
 		number.Size = UDim2.fromOffset(0, if touch then 38 else 48)
 		small.Size = UDim2.fromOffset(0, if touch then 26 else 34)
 	end
-	objectiveLabel.Position = if touch then UDim2.new(0.45, 0, 0, 10) else UDim2.new(0.5, 0, 0, 10)
-	objectiveLabel.Size = if touch then UDim2.new(0.36, 0, 0, 40) else UDim2.new(0.46, 0, 0, 46)
-	zoneBar.Position = objectiveLabel.Position + UDim2.fromOffset(0, 54)
-	zoneBar.Size = UDim2.new(if touch then 0.36 else 0.32, 0, 0, if touch then 26 else 36)
-end)
+	-- portrait (375x812): zone bar spans the width under the top row, the menu column starts below it
+	local portrait = screen.AbsoluteSize.X < screen.AbsoluteSize.Y
+	offerChip.Size = UDim2.fromOffset(190, if portrait then 74 else 48) -- 74 x 0.6 scale = 44 px tall
+	if portrait then
+		menu.AnchorPoint = Vector2.new(0, 0)
+		menu.Position = UDim2.fromOffset(10, 70)
+		zoneBar.Position = UDim2.new(0.5, 0, 0, 36)
+		zoneBar.Size = UDim2.new(1, -20, 0, 26)
+		return
+	end
+	zoneBar.Position = UDim2.new(if touch then 0.55 else 0.5, 0, 0, if touch then 34 else 40) -- touch: right of the LIMITED OFFER chip
+	zoneBar.Size = UDim2.new(if touch then 0.4 else 0.36, 0, 0, if touch then 26 else 34)
+end
+Ui.onInput(layout)
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout) -- safe-area size, after insets
 
 local function clock(seconds: number): string
 	local h, m, sec = seconds // 3600, seconds % 3600 // 60, seconds % 60
@@ -470,16 +565,18 @@ local function onData(d: any)
 		end
 	end
 	lastReach = d.reach
-	local perSecond = AnimalStats.trainRate(d) * State.pondMult()
+	local perSecond = AnimalStats.trainRate(d, Players.LocalPlayer:GetAttribute("Reach2x") == true) * State.pondMult()
 	reachRate = NumberFormat.short(perSecond)
 	showZone(d.reach)
 	reachLabel.Text = NumberFormat.meters(d.reach)
-	local goal = Objective(d)
-	if goal ~= objectiveLabel.Text then
-		objectiveLabel.Text = goal
-		objectiveScale.Scale = 1.25
-		TweenService:Create(objectiveScale, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
+	local extra = #Progress.excessUids(d)
+	extraPill.Visible = extra > 0
+	extraLabel.Text = if extra > 99 then "99+" else tostring(extra)
+	if extra > lastExtra and not Ui.calm() then
+		extraScale.Scale = 1.3
+		TweenService:Create(extraScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
+	lastExtra = extra
 end
 State.Changed:Connect(onData)
 if State.data then
@@ -497,6 +594,9 @@ task.spawn(function()
 			local luck, coins = Progress.boostLeft(d, "luck", now), Progress.boostLeft(d, "coins", now)
 			luckChip.Text = `🍀 2x Luck {clock(luck)}`
 			coinChip.Text = `💰 2x Coins {clock(coins)}`
+			local offerLeft = ShopPanel.offerLeft()
+			offerChip.Visible = offerLeft > 0
+			offerChip.Text = `LIMITED OFFERS {clock(offerLeft)}`
 			luckFrame.Visible = luck > 0
 			coinFrame.Visible = coins > 0
 			local reachId = if Progress.boostLeft(d, "reach3", now) > 0 then "reach3" else "reach"
@@ -512,11 +612,28 @@ task.spawn(function()
 				)
 			local ready, nextIn, allDone = PlaytimePanel.status()
 			giftReady = ready
-			giftColumn.Visible = not allDone
+			giftButton.Visible = not allDone
 			giftCaption.Text = if ready then "CLAIM!" elseif nextIn then clock(math.max(0, math.ceil(nextIn))) else ""
-			giftCaption.TextColor3 = if ready then Ui.colors.accent else Ui.colors.text
+			-- the cast meter / dive / reveal own the screen: hide the goal so it never touches the meter's region tag
+			local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
+			local casting = Players.LocalPlayer:GetAttribute("Casting") == true
+				or (
+					playerGui ~= nil
+					and (playerGui:FindFirstChild("Dive") or playerGui:FindFirstChild("Reveal")) ~= nil
+				)
 			local training = os.clock() < trainingUntil
-			zoneBar.Visible = training
+			-- the next-area goal shows only while standing at the AFK pond (where Reach grows), never during a cast
+			local atPond = false
+			local map = Workspace:FindFirstChild("Map")
+			local pond = map and map:FindFirstChild("TrainingPond")
+			local anchor = pond and pond:FindFirstChild("SignAnchor") :: BasePart?
+			local hrp = Players.LocalPlayer.Character
+				and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+			if anchor and hrp then
+				local off = (hrp :: BasePart).Position - anchor.Position
+				atPond = Vector3.new(off.X, 0, off.Z).Magnitude <= Economy.training.radius + 4
+			end
+			zoneBar.Visible = atPond and not casting
 			local event = if luckyActive then Economy.events.lucky.luck else 1
 			local passLuck = Players.LocalPlayer:GetAttribute("PassLuck") or 1
 			local total = AnimalStats.rod(d).luck * Progress.luckBonus(d, now, passLuck, event)
@@ -531,7 +648,7 @@ task.spawn(function()
 		luckyChip.Visible = luckyActive or nextT > serverNow
 		luckyLabel.Text = if luckyActive
 			then `🍀 x2 LUCK {clock(math.ceil(untilT - serverNow))}`
-			else `🍀 Lucky Waters in {clock(math.max(0, math.ceil(nextT - serverNow)))}`
+			else `🍀 Lucky in {clock(math.max(0, math.ceil(nextT - serverNow)))}` -- short: fits the phone pill at 14 px
 		luckyChip.BackgroundColor3 = if luckyActive then Ui.colors.good else Ui.colors.panel
 		luckyChip.BackgroundTransparency = if luckyActive then 0 else 0.35
 		luckyStroke.Color = if luckyActive then Color3.fromHex("#B8FFC8") else Ui.colors.ink

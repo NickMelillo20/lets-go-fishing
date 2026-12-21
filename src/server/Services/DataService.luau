@@ -11,6 +11,9 @@ local Template = require(script.Parent.Parent.Data.Template)
 local Migrations = require(script.Parent.Parent.Data.Migrations)
 local Net = require(script.Parent.Parent.Net)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local Shop = require(ReplicatedStorage.Shared.Config.Shop)
+local Offers = require(ReplicatedStorage.Shared.Util.Offers)
 
 local STORE_NAME = "PlayerData_v1"
 local SYNC_INTERVAL = 0.25 -- seconds; dirty players are synced in one batch
@@ -49,8 +52,23 @@ local releaseCallbacks: { Callback } = {}
 
 local DataService = {}
 
-local function snapshot(data: any): any
+local function snapshot(player: Player, data: any): any
 	local copy = table.clone(data)
+	-- limited offers: itemId -> seconds left; absent = hide (no product yet, bought, perk already owned, or over)
+	local offers = {}
+	for _, offer in Shop.offers do
+		local item = Progress.shopItem[offer.itemId]
+		if item and item.productId ~= 0 then
+			local flag = if item.perk then `perk:{item.perk}` else `offer:{offer.itemId}`
+			local owned = item.perk ~= nil and player:GetAttribute(item.perk) == true
+			local left =
+				Offers.secondsLeft(data.stats.playSeconds, offer.windowSeconds, owned or data.receipts[flag] ~= nil)
+			if left > 0 then
+				offers[offer.itemId] = left
+			end
+		end
+	end
+	copy.offers = offers
 	copy.receipts = nil -- server-only
 	return copy
 end
@@ -69,7 +87,7 @@ local function load(player: Player)
 	end
 
 	-- Migrate before Reconcile: Reconcile would stamp the current schemaVersion onto an old save.
-	local migrated, err = Migrations.run(profile.Data)
+	local migrated, err = Migrations.run(profile.Data, AnimalStats.species)
 	if migrated == nil then
 		warn(`[DataService] {player.UserId}: {err}`)
 		profile:EndSession() -- Data untouched, so this saves nothing new
@@ -79,6 +97,13 @@ local function load(player: Player)
 	profile.Data = migrated
 	profile:AddUserId(player.UserId) -- GDPR erasure lookup
 	profile:Reconcile()
+	-- species removed from Config/Species since this save was written would crash every income lookup
+	local lostAnimals, lostEntries = Migrations.pruneSpecies(profile.Data, AnimalStats.species)
+	if lostAnimals + lostEntries > 0 then
+		warn(
+			`[DataService] {player.UserId}: dropped {lostAnimals} animals, {lostEntries} index entries of unknown species`
+		)
+	end
 
 	profile.OnSessionEnd:Connect(function()
 		profiles[player] = nil
@@ -105,7 +130,7 @@ local function load(player: Player)
 	for _, cb in loadedCallbacks do
 		task.spawn(cb, player, profile.Data)
 	end
-	Net.fire(player, "DataSync", snapshot(profile.Data))
+	Net.fire(player, "DataSync", snapshot(player, profile.Data))
 end
 
 local function release(player: Player)
@@ -142,6 +167,14 @@ function DataService.onRelease(cb: Callback)
 	table.insert(releaseCallbacks, cb)
 end
 
+-- Writes the save now instead of at the next autosave (Robux purchases).
+function DataService.saveNow(player: Player)
+	local profile = profiles[player]
+	if profile then
+		profile:Save()
+	end
+end
+
 -- Queue a client sync after mutating a player's data.
 function DataService.markDirty(player: Player)
 	if profiles[player] then
@@ -163,7 +196,7 @@ function DataService.start()
 			for player in dirty do
 				local data = DataService.get(player)
 				if data then
-					Net.fire(player, "DataSync", snapshot(data))
+					Net.fire(player, "DataSync", snapshot(player, data))
 				end
 			end
 			table.clear(dirty)

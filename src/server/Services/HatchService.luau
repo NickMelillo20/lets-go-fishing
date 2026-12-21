@@ -12,7 +12,11 @@ local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
 local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local Shines = require(ReplicatedStorage.Shared.Config.Shines)
+local Grades = require(ReplicatedStorage.Shared.Config.Grades)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Aquarium = require(ReplicatedStorage.Shared.Config.Aquarium)
+local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local DataService = require(script.Parent.DataService)
 local Net = require(script.Parent.Parent.Net)
 
@@ -27,11 +31,12 @@ local function chanceOf(entries: { Genetics.Entry }, id: string): number
 	return 1
 end
 
--- Odds of this exact rarity + mutation + size at the egg's luck, shown as "1 in X" on the reveal.
+-- Odds of this exact rarity + mutation + size + tag at the egg's luck, shown as "1 in X" on the reveal.
 local function oneIn(egg: any, luck: number, r: any): number
 	local p = chanceOf(Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil), r.rarity)
 		* chanceOf(Mutations, r.mutation)
 		* chanceOf(Sizes, r.size)
+		* chanceOf(Grades, r.grade)
 	return math.max(1, math.floor(1 / p + 0.5))
 end
 
@@ -42,28 +47,33 @@ local function nextNumber(): number
 end
 
 -- The egg's own quality roll (variant, size, mutation), made at hatch and hidden until the egg pops.
--- shineMult (cast timing) multiplies the shine chances.
--- New players (no Shiny yet) get a big shine boost and a sure Shiny by catch Economy.firstShiny.sure,
+-- shineMult (Super Lucky Cast) multiplies the shine chances.
+-- New players (no Shiny yet) get a sure Shiny by catch Economy.firstShiny.sure,
 -- or on their first Super Lucky Cast (sure = true).
 function HatchService.rollQuality(
 	data: any,
 	shineMult: number?,
 	sure: boolean?
-): { shine: string, size: string, mutation: string }
-	local first = Economy.firstShiny
+): { shine: string, size: string, mutation: string, grade: string }
 	local newbie = data and data.stats.shinyFinds == 0
-	local mult = (shineMult or 1) * (if newbie then first.boost else 1)
-	local q = Genetics.rollQuality(Shines, Mutations, Sizes, mult, nextNumber)
-	if newbie and q.shine == "None" and (sure or data.stats.hatches + 1 >= first.sure) then
+	local q = Genetics.rollQuality(Shines, Mutations, Sizes, Grades, shineMult or 1, nextNumber)
+	if newbie and q.shine == "None" and (sure or data.stats.hatches + 1 >= Economy.firstShiny.sure) then
 		q.shine = "Shiny"
 	end
 	return q
 end
 
--- Roll one swimmer's SPECIES (and so rarity) without saving it (the dive shows several; only the
--- hooked one is kept, via commit). usePity: this candidate honours pity / first-catch floors.
+-- Roll one swimmer's SPECIES (and so rarity) without saving it (many swim by; only the
+-- tapped one is kept, via commit). usePity: this candidate honours pity / first-catch floors.
 -- Quality is not rolled here: commit rolls it fresh, so seeing a swimmer tells nothing about its variant.
-function HatchService.candidate(data: any, eggId: string, luck: number, shineMult: number?, usePity: boolean?): any
+function HatchService.candidate(
+	data: any,
+	eggId: string,
+	luck: number,
+	shineMult: number?,
+	usePity: boolean?,
+	floorOrder: number?
+): any
 	local egg = AnimalStats.egg[eggId]
 	local r = Genetics.rollHatch({
 		speciesWeights = egg.species,
@@ -75,7 +85,7 @@ function HatchService.candidate(data: any, eggId: string, luck: number, shineMul
 		luck = luck,
 		pityRules = Economy.pity,
 		pity = if usePity then data.pity else {},
-		minOrder = if usePity then AnimalStats.hatchMinOrder(data) else nil,
+		minOrder = math.max(floorOrder or 0, if usePity then AnimalStats.hatchMinOrder(data) or 0 else 0),
 		nextNumber = nextNumber,
 	})
 	return {
@@ -96,11 +106,17 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		mutation = q.mutation,
 		size = q.size,
 		shine = q.shine,
+		grade = q.grade,
 		at = os.time(),
 	}
+	if c.prismatic then -- Prismatic Egg: the variant is certain, so it adds nothing to the "1 in X" shown
+		animal.shine = "Prismatic"
+		animal.bonus = Economy.prismaticEgg.bonus
+		q.shine = "Prismatic"
+	end
 	local odds = oneIn(c.egg, c.luck, animal)
 	local shine = AnimalStats.shine[animal.shine]
-	if shine.oneIn > 1 then
+	if shine.oneIn > 1 and not c.prismatic then
 		odds = math.floor(odds * shine.oneIn / c.shineMult + 0.5)
 	end
 	local uid = HttpService:GenerateGUID(false)
@@ -129,13 +145,22 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 	if after ~= before then
 		data.stats.regionsCompleted = AnimalStats.regionsCompleted(data)
 		local bonus = AnimalStats.regionBonus(data)
-		regionAward = { egg = region.id, status = after, gain = bonus - bonusBefore }
+		-- optional flat Reach for a region (Aquarium.regionBonus.completeReach / secretReach, m)
+		local rb = Aquarium.regionBonus :: any
+		local reach = (if before == "none" then rb.completeReach or 0 else 0)
+			+ (if after == "secret" then rb.secretReach or 0 else 0)
+		local unlocked = {}
+		for _, egg in Progress.addReach(data, reach) do
+			table.insert(unlocked, egg.name)
+		end
+		regionAward =
+			{ egg = region.id, status = after, gain = bonus - bonusBefore, reach = reach, unlocked = unlocked }
 	end
 	return {
 		uid = uid,
 		animal = animal,
 		oneIn = odds,
-		quality = { shine = q.shine, size = q.size, mutation = q.mutation },
+		quality = { shine = q.shine, size = q.size, mutation = q.mutation, grade = q.grade },
 		newShine = new,
 		newDiscovery = new,
 		regionAward = regionAward,
@@ -162,11 +187,15 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 			if award then
 				local name = AnimalStats.egg[award.egg].name
 				local pct = math.floor(award.gain * 1000 + 0.5) / 10
+				local extra = if award.reach > 0 then ` + {NumberFormat.meters(award.reach)} Reach` else ""
+				for _, unlocked in award.unlocked do
+					extra ..= ` + {unlocked} unlocked`
+				end
 				Net.fire(player, "Notify", {
 					kind = "milestone",
 					text = if award.status == "secret"
-						then `🌌 {name} Secret found! +{pct}% coins forever`
-						else `🌊 {name} complete! +{pct}% coins forever`,
+						then `🌌 {name} Secret found! +{pct}% coins forever{extra}`
+						else `🌊 {name} complete! +{pct}% coins forever{extra}`,
 				})
 			end
 			local rarity = AnimalStats.rarity[res.animal.rarity]
@@ -196,6 +225,7 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 							species = res.animal.species,
 							rarity = res.animal.rarity,
 							shine = res.animal.shine,
+							grade = res.animal.grade,
 						})
 					end
 				end

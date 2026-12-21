@@ -21,6 +21,12 @@ require("./numberformat.spec")(test)
 require("./migrations.spec")(test)
 require("./playtime.spec")(test)
 require("./pondboost.spec")(test)
+require("./starter.spec")(test)
+require("./luckwords.spec")(test)
+require("./board.spec")(test)
+require("./offers.spec")(test)
+require("./funnel.spec")(test)
+require("./invariants.spec")(test)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

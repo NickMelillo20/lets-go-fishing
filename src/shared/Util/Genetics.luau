@@ -211,14 +211,15 @@ function Genetics.rollHatch(input: HatchInput): HatchResult
 end
 
 -- The egg's quality roll, independent of the hooked species: variant (rarest first, 1 in oneIn/shineMult),
--- size and mutation.
+-- size, mutation and tag (Config/Grades).
 function Genetics.rollQuality(
 	shines: { any },
 	mutations: { Entry },
 	sizes: { Entry },
+	grades: { Entry },
 	shineMult: number,
 	rng: () -> number
-): { shine: string, size: string, mutation: string }
+): { shine: string, size: string, mutation: string, grade: string }
 	local shine = "None"
 	for _, s in shines do
 		if s.oneIn <= 1 or rng() < shineMult / s.oneIn then
@@ -226,7 +227,12 @@ function Genetics.rollQuality(
 			break
 		end
 	end
-	return { shine = shine, size = Genetics.pick(sizes, rng()), mutation = Genetics.pick(mutations, rng()) }
+	return {
+		shine = shine,
+		size = Genetics.pick(sizes, rng()),
+		mutation = Genetics.pick(mutations, rng()),
+		grade = Genetics.pick(grades, rng()),
+	}
 end
 
 return Genetics

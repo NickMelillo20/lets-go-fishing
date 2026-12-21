@@ -1,0 +1,268 @@
+--!strict
+-- "My Fish": drawer on the right. Top: the fish in your aquarium, best income first; PICK UP moves one to the bag.
+-- Under it: your bag, each fish with SELL <price> (fish that are not excess ask "SURE?" first: tap again within 3 s).
+-- Bottom: EQUIP BEST fills the aquarium with your best fish; SELL EXCESS sells every duplicate / not-worth-a-slot fish
+-- (Progress.excessUids, the server's own rule). The whole collection is in the Inventory (ZooPanel).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local AnimalPreview = require(script.Parent.AnimalPreview)
+local State = require(script.Parent.State)
+local Ui = require(script.Parent.Ui)
+
+local remotes = ReplicatedStorage:WaitForChild("Remotes")
+local storeRemote = remotes:WaitForChild("StoreFish") :: RemoteEvent
+local bestRemote = remotes:WaitForChild("PlaceBest") :: RemoteEvent
+local sellRemote = remotes:WaitForChild("SellFish") :: RemoteEvent
+local sellExcessRemote = remotes:WaitForChild("SellExcess") :: RemoteEvent
+
+local BAG_ROWS = 40 -- shortcut: one ViewportFrame per row, so the bag list stops at 40; the rest are the worst fish, which SELL EXCESS covers
+local screen = Ui.screen("FishPanel", 5)
+local openList: ScrollingFrame? = nil
+local openCount: TextLabel? = nil
+local openSellAll: TextButton? = nil
+local lastSig = ""
+
+-- Short screens (Ui.small, e.g. iPhone SE): 56 px rows, two text lines, 44 px buttons, so 2.5+ rows show.
+local compact = false
+
+local function fishRow(list: Instance, a: any, order: number): Frame
+	local rarityColor = Color3.fromHex(AnimalStats.rarity[a.rarity].color)
+	local rowH = if compact then 56 else 112
+	local row = Ui.make("Frame", {
+		BackgroundColor3 = Ui.colors.ink,
+		Size = UDim2.new(1, -14, 0, rowH),
+		LayoutOrder = order,
+		Parent = list,
+	}, { Ui.corner(14), Ui.stroke(Color3.new(1, 1, 1), 3) })
+	local picture = Ui.make("Frame", {
+		Position = UDim2.fromOffset(if compact then 5 else 9, if compact then 5 else 9),
+		Size = UDim2.fromOffset(rowH - (if compact then 10 else 18), rowH - (if compact then 10 else 18)),
+		BackgroundColor3 = rarityColor:Lerp(Ui.colors.ink, 0.55),
+		Parent = row,
+	}, { Ui.corner(14), Ui.stroke() })
+	local big = table.clone(a)
+	big.size = "Huge" -- every picture fills its frame; the real size is in the text
+	AnimalPreview(picture, big, { Size = UDim2.fromScale(1, 1) })
+
+	local lines = Ui.make("Frame", {
+		Position = UDim2.fromOffset(rowH + 2, if compact then 2 else 6),
+		Size = UDim2.new(1, -(rowH + 2) - (if compact then 112 else 122), 1, if compact then -4 else -12),
+		BackgroundTransparency = 1,
+		Parent = row,
+	}, {
+		Ui.make("UIListLayout", {
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+		}),
+	})
+	local function line(text: string, height: number, color: Color3, place: number)
+		Ui.label(text, {
+			Size = UDim2.new(1, 0, 0, height),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = color,
+			LayoutOrder = place,
+			Parent = lines,
+		})
+	end
+	local tags = AnimalStats.tags(a)
+	if compact then
+		line(AnimalStats.name(a), 26, rarityColor, 1)
+		line(
+			`+{NumberFormat.short(AnimalStats.income(a))}/s  {table.concat(tags, " "):upper()}`,
+			22,
+			Ui.colors.money,
+			2
+		)
+		return row
+	end
+	if a.size ~= "Normal" then
+		table.remove(tags) -- the size is last and has its own line
+		line(a.size:upper(), 22, Ui.colors.text, 3)
+	end
+	local special = AnimalStats.shine[a.shine or "None"].color or AnimalStats.grade[a.grade or "Good"].color
+	line(table.concat(tags, " "):upper(), 22, Color3.fromHex(special), 1)
+	line(AnimalStats.name(a), 28, rarityColor, 2)
+	line(`+{NumberFormat.short(AnimalStats.income(a))}/s`, 26, Ui.colors.money, 4)
+	return row
+end
+
+-- the button on the right of a row
+local function action(row: Frame): { [string]: any }
+	return {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, if compact then -6 else -10, 0.5, 0),
+		Size = if compact then UDim2.fromOffset(100, 44) else UDim2.fromOffset(104, 50),
+		Parent = row,
+	}
+end
+
+-- SELL <price>. A fish that is not excess (best copy, or good enough for the tank) needs a second tap within 3 s.
+local function sellButton(row: Frame, uid: string, a: any, excess: boolean)
+	local text = `SELL {NumberFormat.short(Progress.sellPrice(a))}`
+	local color = if excess then Ui.colors.good else Ui.colors.orange
+	local armedUntil = 0
+	local props = action(row)
+	local b: TextButton
+	b = Ui.button(text, color, function()
+		if not excess and os.clock() > armedUntil then
+			armedUntil = os.clock() + 3
+			b.Text, b.BackgroundColor3 = "SURE?", Ui.colors.bad
+			task.delay(3, function()
+				if os.clock() >= armedUntil then
+					b.Text, b.BackgroundColor3 = text, color
+				end
+			end)
+			return
+		end
+		armedUntil = 0
+		sellRemote:FireServer(uid) -- coins fly from this button (Hud.coinPop uses Ui.pressedAt)
+	end, props)
+end
+
+local function render(force: boolean?)
+	local list, count, sellAll, data = openList, openCount, openSellAll, State.data
+	if list == nil or count == nil or sellAll == nil or data == nil then
+		return
+	end
+	local cap = AnimalStats.penCap(data)
+	local bag = AnimalStats.bag(data)
+	local sig = `{table.concat(data.pens, ",")}|{cap}|{table.concat(bag, ",")}`
+	if not force and sig == lastSig then
+		return
+	end
+	lastSig = sig
+	count.Text = `IN YOUR AQUARIUM  {#data.pens}/{cap}`
+	for _, child in list:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local uids = table.clone(data.pens)
+	table.sort(uids, function(a, b)
+		local ia, ib = AnimalStats.income(data.animals[a]), AnimalStats.income(data.animals[b])
+		return if ia == ib then a < b else ia > ib
+	end)
+	for i, uid in uids do
+		local row = fishRow(list, data.animals[uid], i)
+		Ui.button("PICK UP", Ui.colors.blue, function()
+			storeRemote:FireServer(uid)
+		end, action(row))
+	end
+	if #uids == 0 then
+		Ui.label("No fish yet. Catch one and place it!", { Size = UDim2.new(1, -14, 0, 60), Parent = list })
+	end
+
+	-- the bag: everything not in the tank, best first (same order as the hotbar)
+	local excess, n, total = {}, 0, 0
+	for _, uid in Progress.excessUids(data) do
+		n += 1
+		excess[uid] = true
+		total += Progress.sellPrice(data.animals[uid])
+	end
+	local order = #uids + 1
+	if #bag > 0 then
+		Ui.label(`IN YOUR BAG  {#bag}`, {
+			Size = UDim2.new(1, -14, 0, 30),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Ui.colors.accent,
+			LayoutOrder = order,
+			Parent = list,
+		})
+	end
+	for i = 1, math.min(#bag, BAG_ROWS) do
+		local uid = bag[i]
+		sellButton(fishRow(list, data.animals[uid], order + i), uid, data.animals[uid], excess[uid] == true)
+	end
+	if #bag > BAG_ROWS then
+		Ui.label(`+{#bag - BAG_ROWS} more in your Inventory`, {
+			Size = UDim2.new(1, -14, 0, 30),
+			TextColor3 = Ui.colors.muted,
+			LayoutOrder = order + BAG_ROWS + 1,
+			Parent = list,
+		})
+	end
+
+	sellAll.Text = if n > 0 then `SELL {n} EXTRA  {NumberFormat.short(total)}` else "NO EXTRAS"
+	sellAll.BackgroundColor3 = if n > 0 then Ui.colors.orange else Ui.colors.panelLight
+	sellAll:SetAttribute("BaseColor", sellAll.BackgroundColor3)
+end
+
+local FishPanel = {}
+
+function FishPanel.open()
+	local frame, content, close = Ui.panel(screen, "My Fish", function()
+		openList, openCount, openSellAll = nil, nil, nil
+	end, Ui.colors.orange)
+	-- the centered panel becomes a drawer on the right, closed by the arrow at its left edge
+	frame.AnchorPoint = Vector2.new(1, 0.5)
+	frame.Position = UDim2.new(1, -10, 0.5, 0)
+	compact = Ui.small()
+	frame.Size = UDim2.new(0, 440, if compact then 0.96 else 0.8, 0)
+	if compact then -- slim header (44 px, was 60) so the list gets the room
+		local header = frame:FindFirstChild("Header") :: Frame
+		header.Size = UDim2.new(1, 0, 0, 44)
+		local title = header:FindFirstChildOfClass("TextLabel") :: TextLabel
+		title.Position, title.Size = UDim2.fromOffset(18, 6), UDim2.new(1, -90, 0, 32)
+		content.Position, content.Size = UDim2.fromOffset(14, 52), UDim2.new(1, -28, 1, -60)
+	end
+	local top = if compact then 28 else 34 -- list starts under the count line
+	local bottom = if compact then 44 else 58 -- EQUIP BEST / SELL EXTRA height
+	local x = frame:FindFirstChildOfClass("TextButton") :: TextButton
+	x:Destroy()
+	Ui.button(">", Ui.colors.bad, close, {
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(0, -8, 0.5, 0),
+		Size = UDim2.fromOffset(56, 56),
+		Parent = frame,
+	})
+	openCount = Ui.label("", {
+		Size = UDim2.new(1, 0, 0, top - 6),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Ui.colors.money,
+		Parent = content,
+	})
+	local list = Ui.list(content, if compact then 6 else 12)
+	list.Position = UDim2.fromOffset(0, top)
+	list.Size = UDim2.new(1, 0, 1, -top - bottom - 10)
+	Ui.make("UIPadding", { -- room for the row outlines
+		PaddingTop = UDim.new(0, 4),
+		PaddingBottom = UDim.new(0, 4),
+		PaddingLeft = UDim.new(0, 4),
+		Parent = list,
+	})
+	openList = list
+	Ui.button("EQUIP BEST", Ui.colors.good, function()
+		bestRemote:FireServer()
+	end, {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.fromScale(0, 1),
+		Size = UDim2.new(0.5, -5, 0, bottom),
+		Parent = content,
+	})
+	local sellAll: TextButton
+	sellAll = Ui.button("", Ui.colors.orange, function()
+		local data = State.data
+		if data == nil or #Progress.excessUids(data) == 0 then
+			Ui.deny(sellAll)
+			return
+		end
+		sellExcessRemote:FireServer()
+	end, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.fromScale(1, 1),
+		Size = UDim2.new(0.5, -5, 0, bottom),
+		Parent = content,
+	})
+	openSellAll = sellAll
+	render(true)
+end
+
+State.Changed:Connect(function()
+	render(false)
+end)
+
+return FishPanel

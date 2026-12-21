@@ -3,7 +3,7 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 1, -- = Migrations.CURRENT, so a new save skips every migration
+	schemaVersion = 6, -- = Migrations.CURRENT, so a new save skips every migration
 
 	coins = 0,
 
@@ -14,8 +14,9 @@ return {
 	-- Where each placed animal swims: [uid] = { x, z } studs from the aquarium floor's center
 	spots = {},
 
-	reach = 0, -- max cast depth (m), raised at the fishing pond; = Economy.training.startReach. Unlocks regions.
+	reach = 0, -- max cast depth (m), raised at the fishing pond; = starts at 0. Unlocks regions.
 	upgrades = { rod = 0, reel = 0, pens = 0, income = 0, train = 0, water = 0, plants = 0 }, -- rod = index into Economy.rods - 1; pens = capacity upgrades; water/plants = Config/Aquarium tier - 1
+	rodEquipped = 1, -- index into Economy.rods of the rod in hand (EquipRod); 1..upgrades.rod + 1, buying a rod equips it
 	discovered = {}, -- ["<species>:<None|Shiny|Prismatic>"] = true: the index; each entry is permanent luck
 	milestones = {}, -- [tostring(k)] = true: collection milestones claimed (Economy.milestones)
 	achievements = {}, -- [achievementId] = true: claimed
@@ -31,7 +32,9 @@ return {
 	weekly = { week = 0, base = {}, claimed = {} }, -- week = UTC week number
 	daily = { day = 0, streak = 0 }, -- last claimed login-reward day and streak length
 	playtime = { day = 0, seconds = 0, claimed = {} }, -- play seconds this UTC day; claimed[tostring(tier)]
+	pickupAt = 0, -- os.time() the free item is back (Economy.pickup); 0 = there now
 	superCasts = 0, -- Super Lucky Cast tokens (daily quests, streak, Robux)
+	prismaticEggs = 0, -- Prismatic Egg tokens (Robux): the next cast's catch is Prismatic with x2 income
 	ftue = { step = 0 },
 	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false, screenShake = true, region = "" },
 	stats = {

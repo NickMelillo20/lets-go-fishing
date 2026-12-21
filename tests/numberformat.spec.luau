@@ -18,6 +18,9 @@ return function(test)
 			{ 999_999, "999.99K" },
 			{ 1e6, "1M" },
 			{ 2.5e9, "2.5B" },
+			{ 1e15, "1Qa" },
+			{ 3.5e20, "350Qi" },
+			{ 1e33, "1Dc" },
 			{ 1.5e33, "1.5Dc" },
 			{ 1e36, "1.00e+36" },
 			{ -2500, "-2.5K" },
@@ -33,6 +36,12 @@ return function(test)
 			{ [0] = "0m", [999.9] = "999m", [1000] = "1,000m", [50000] = "50,000m", [1234567] = "1,234,567m" }
 		do
 			assert(NumberFormat.meters(n) == want, `{n} -> {NumberFormat.meters(n)}`)
+		end
+	end)
+
+	test("odds are whole numbers", function()
+		for n, want in { [0.4] = "1", [3] = "3", [3.4] = "3", [14.6] = "15", [12400] = "12,400", [2500000] = "2.5M" } do
+			assert(NumberFormat.odds(n) == want, `{n} -> {NumberFormat.odds(n)}`)
 		end
 	end)
 end

@@ -3,7 +3,10 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": { "$path": "src/shared" },
+      "AnimalModels": { "$path": "assets/fish/AnimalModels.rbxm" },
+      "WorldModels": { "$path": "assets/world/WorldModels.rbxm" },
+      "RodModels": { "$path": "assets/rods/RodModels.rbxm" }
     },
     "ServerScriptService": {
       "Server": { "$path": "src/server" }

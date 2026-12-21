@@ -37,7 +37,7 @@ local function session(character: Model, hrp: BasePart, humanoid: Humanoid, cent
 	FishingFx.setRodAngle(weld, 60)
 	local bobber: BasePart? = nil
 	while active() do
-		FishingFx.swing(weld)
+		FishingFx.swing(weld, true) -- gentle flick
 		if not active() then
 			break
 		end
@@ -84,7 +84,7 @@ task.spawn(function()
 			and humanoid
 			and inPond(hrp, center)
 			and humanoid.MoveDirection.Magnitude < 0.1
-			and character:FindFirstChild("FishingRod") == nil
+			and character:FindFirstChild("Fishing") == nil -- not already fishing (FishingFx.makeRod)
 		then
 			session(character, hrp, humanoid, center, waterTop)
 		end

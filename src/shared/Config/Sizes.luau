@@ -1,14 +1,26 @@
 --!strict
--- One size per animal, rolled independently. `scale` is visual only.
+-- One size per animal, rolled independently. `scale` is visual only (hatch, hands, pictures).
+-- Aquarium only (client AquariumLife, visual): `tank` = size in the tank relative to the animal at
+-- scale 1, `swim` = speed and tail-beat multiplier (above 1 also darts), `breach` = share of the animal's
+-- height allowed above the water, so Huge and Gigantic ones tower out over the rim.
 
-export type Size = { id: string, weight: number, scale: number, incomeMult: number }
+export type Size = {
+	id: string,
+	weight: number,
+	scale: number,
+	incomeMult: number,
+	tank: number,
+	swim: number,
+	breach: number,
+}
 
 local Sizes: { Size } = {
-	{ id = "Tiny", weight = 12, scale = 0.6, incomeMult = 0.75 },
-	{ id = "Small", weight = 20, scale = 0.8, incomeMult = 0.9 },
-	{ id = "Normal", weight = 55, scale = 1, incomeMult = 1 },
-	{ id = "Huge", weight = 11.5, scale = 1.5, incomeMult = 1.5 },
-	{ id = "Colossal", weight = 1.5, scale = 2.2, incomeMult = 3 },
+	{ id = "Tiny", weight = 10, scale = 0.6, incomeMult = 0.75, tank = 0.6, swim = 1.5, breach = 0 },
+	{ id = "Small", weight = 17, scale = 0.8, incomeMult = 0.9, tank = 0.8, swim = 1.2, breach = 0 },
+	{ id = "Normal", weight = 42, scale = 1, incomeMult = 1, tank = 1, swim = 1, breach = 0 },
+	{ id = "Big", weight = 19, scale = 1.25, incomeMult = 1.2, tank = 1.45, swim = 0.85, breach = 0 },
+	{ id = "Huge", weight = 10, scale = 1.5, incomeMult = 1.5, tank = 2.3, swim = 0.7, breach = 0.25 },
+	{ id = "Gigantic", weight = 2, scale = 2.2, incomeMult = 3, tank = 3.8, swim = 0.5, breach = 0.45 },
 }
 
 return Sizes

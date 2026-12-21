@@ -23,6 +23,7 @@ local openContent: Frame? = nil
 local lastSig = ""
 local countdowns: { [number]: TextLabel } = {}
 local pulses: { UIScale } = {}
+local renderedAt = 0
 
 -- seconds only change on server ticks: count up locally from the moment the value last changed
 local snapSeconds, snapAt = 0, os.clock()
@@ -81,21 +82,36 @@ function PlaytimePanel.status(): (boolean, number?, boolean)
 	return ready, nextIn, allDone
 end
 
-local function card(list: Instance, i: number, tier: any, d: any): GuiObject?
+local function card(list: Instance, i: number, tier: any, d: any, isNext: boolean): GuiObject?
 	local claimed = claimedAt(d, i)
 	local ready = not claimed and table.find(Progress.playtimeClaimable(d), i) ~= nil
 	local frame = Ui.make("Frame", {
-		Size = UDim2.fromOffset(108, 200),
+		-- fills the row: it is only ~150 px on an 800x360 phone, ~200 px on desktop
+		Size = UDim2.new(0, 108, 1, -12),
 		BackgroundColor3 = if ready then Color3.fromHex("#2E4A2A") else Ui.colors.panelLight,
 		LayoutOrder = i,
 		Parent = list,
-	}, { Ui.corner(14), Ui.stroke(if ready then Ui.colors.good else Ui.colors.ink, if ready then 4 else 3) })
-	Ui.label(if tier.at >= 3600 then `{tier.at // 3600} HOUR` else `{tier.at // 60} MIN`, {
-		Position = UDim2.fromOffset(4, 6),
-		Size = UDim2.new(1, -8, 0, 28),
-		TextColor3 = Ui.colors.accent,
-		Parent = frame,
+	}, {
+		Ui.corner(14),
+		Ui.stroke(
+			if ready then Ui.colors.good elseif isNext then GOLD else Ui.colors.ink,
+			if ready or isNext then 4 else 3
+		),
+		-- a tall desktop panel must not stretch the card: cap it at the old 108x200 look
+		Ui.make("UISizeConstraint", { MaxSize = Vector2.new(108, 200) }),
 	})
+	Ui.label(
+		if tier.at >= 3600
+			then `{tier.at // 3600} HOUR`
+			elseif tier.at < 60 then `{tier.at} SEC`
+			else `{tier.at // 60} MIN`,
+		{
+			Position = UDim2.new(0, 4, 0.02, 0),
+			Size = UDim2.new(1, -8, 0.15, 0),
+			TextColor3 = Ui.colors.accent,
+			Parent = frame,
+		}
+	)
 	-- reward: one icon + line per boost kind (luck green, coins gold); the 1 hour gift has all three
 	local kinds = {}
 	for _, id in Progress.boostIds do
@@ -105,20 +121,21 @@ local function card(list: Instance, i: number, tier: any, d: any): GuiObject?
 	end
 	for k, id in kinds do
 		local isReach = id == "reach" or id == "reach3"
-		local icon = Ui.icon(
-			if id == "coins" then "coin" elseif isReach then "reach" else id,
-			if #kinds > 2 then 32 elseif #kinds > 1 then 40 else 54
-		)
-		icon.Position = UDim2.new((2 * k - 1) / (2 * #kinds), 0, 0, 68)
+		local icon =
+			Ui.icon(if id == "coins" then "coin" elseif isReach then "reach" else id, if #kinds > 2 then 32 else 40)
+		icon.Position = UDim2.fromScale((2 * k - 1) / (2 * #kinds), 0.29)
 		icon.Parent = frame
 		Ui.label(`{Progress.boostName(id)} {span(tier.boost[id])}`, {
-			Position = UDim2.fromOffset(4, if #kinds > 2 then 94 + (k - 1) * 18 else 100 + (k - 1) * 22),
-			Size = UDim2.new(1, -8, 0, if #kinds > 2 then 18 else 20),
+			Position = UDim2.new(0, 4, if #kinds > 2 then 0.4 + (k - 1) * 0.1 else 0.46 + (k - 1) * 0.12, 0),
+			Size = UDim2.new(1, -8, if #kinds > 2 then 0.1 else 0.12, 0),
 			TextColor3 = if id == "luck" then Ui.colors.money elseif isReach then Ui.colors.blue else GOLD,
 			Parent = frame,
 		})
 	end
-	local slot = { Position = UDim2.fromOffset(8, 150), Size = UDim2.new(1, -16, 0, 42), Parent = frame }
+	if ready or isNext then
+		Ui.shineSweep(frame, 3, i * 0.5, 14)
+	end
+	local slot = { Position = UDim2.new(0, 8, 0.72, 0), Size = UDim2.new(1, -16, 0.26, 0), Parent = frame }
 	if claimed then
 		-- faded: dark veil over the card, check on top
 		Ui.make("Frame", {
@@ -168,21 +185,16 @@ local function render(force: boolean?)
 		return
 	end
 	lastSig = sig
+	renderedAt = os.clock()
 	content:ClearAllChildren()
 	table.clear(countdowns)
 	table.clear(pulses)
 
-	Ui.label("resets daily", {
-		Size = UDim2.new(1, 0, 0, 22),
-		TextColor3 = Ui.colors.muted,
-		Parent = content,
-	})
-	-- one row of 6 cards; scrolls sideways when the panel is narrower than 688 px (phones)
+	-- one row of 6 cards, the whole panel height; scrolls sideways when narrower than 688 px (phones)
 	local row = Ui.make("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 28),
-		Size = UDim2.new(1, 0, 1, -28),
+		Size = UDim2.fromScale(1, 1),
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
 		ScrollingDirection = Enum.ScrollingDirection.X,
@@ -191,16 +203,33 @@ local function render(force: boolean?)
 	}, {
 		Ui.make("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
-			HorizontalAlignment = Enum.HorizontalAlignment.Center,
-			Padding = UDim.new(0, 8),
+			HorizontalAlignment = Enum.HorizontalAlignment.Left, -- Center pushes the first card off the left edge when the row overflows
+			VerticalAlignment = Enum.VerticalAlignment.Center, -- capped cards sit in the middle of a tall row
+			Padding = UDim.new(0, 6),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
-		Ui.make("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }),
+		Ui.make("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2) }),
 	})
+	row.CanvasPosition = Vector2.zero
+	local nextIdx = 0 -- the next gift still counting down
+	for i in Economy.playtime do
+		if nextIdx == 0 and not claimedAt(d, i) and not table.find(claimable, i) then
+			nextIdx = i
+		end
+	end
+	local cards: { GuiObject } = {}
 	local first: GuiObject? = nil
 	for i, tier in Economy.playtime do
-		local b = card(row, i, tier, d)
+		local b = card(row, i, tier, d, i == nextIdx)
 		first = first or b
+	end
+	for _, c in row:GetChildren() do
+		if c:IsA("Frame") then
+			table.insert(cards, c)
+		end
+	end
+	if force then
+		Ui.stagger(cards)
 	end
 	if first and Ui.input == "Gamepad" then
 		GuiService.SelectedObject = first
@@ -218,13 +247,37 @@ function PlaytimePanel.open()
 		end
 	end, PINK)
 	openContent = content
+	-- size the panel to the 7 cards (no empty band above and below them); a narrow screen scrolls sideways
+	local frame = content.Parent :: Frame
+	local view = screen.AbsoluteSize
+	local cap = frame:FindFirstChildOfClass("UISizeConstraint")
+	if cap then
+		cap.MaxSize = Vector2.new(850, 560) -- 7 cards need about 836 px
+	end
+	frame.Size = UDim2.fromOffset(math.min(842, view.X * 0.96), math.min(310, view.Y * 0.96))
+	-- "resets daily" lives beside the title, not alone above the cards
+	local header = content.Parent and content.Parent:FindFirstChild("Header")
+	if header then
+		local pill = Ui.make("Frame", {
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, -72, 0, 30),
+			Size = UDim2.fromOffset(112, 26),
+			BackgroundColor3 = Ui.colors.ink,
+			BackgroundTransparency = 0.35,
+			ZIndex = 3,
+			Parent = header,
+		}, { Ui.corner(13) })
+		Ui.label("resets daily", { Size = UDim2.fromScale(1, 1), TextColor3 = GOLD, ZIndex = 4, Parent = pill })
+	end
 	render(true)
 	local nextTick = 0
 	stepConn = RunService.RenderStepped:Connect(function()
 		-- claimable cards pulse gently (not under reduced motion)
 		local s = if Ui.calm() then 1 else 1 + 0.03 * math.sin(os.clock() * math.pi * 2)
-		for _, p in pulses do
-			p.Scale = s
+		if os.clock() - renderedAt > 0.7 then -- after the cards finished springing in
+			for _, p in pulses do
+				p.Scale = s
+			end
 		end
 		if os.clock() >= nextTick then
 			nextTick = os.clock() + 0.2

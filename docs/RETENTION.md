@@ -14,10 +14,10 @@ Launch goals are hypotheses, not benchmarks: D1 >= 20%, D7 >= 6%, D30 >= 2%, med
 | 66 achievements (catches per rarity, variants, income, depth per region, upgrades, regions completed, casts, coins, play time) | D7, D30 | Always a next goal; many give permanent luck or a title |
 | Region award: +2% coins forever per completed region, +3% more with its Secret | D7, D30 | Visible collection gaps pay off permanently |
 | Aquarium water colors (coins) and plants (luck) | Session length | Visible tank upgrades as mid-term coin sinks |
-| Index (64 animals x 3 variants), milestones, achievements | D7, D30 | Completionist long goal; each discovery gives permanent luck |
+| Index (128 animals x 3 variants), milestones, achievements | D7, D30 | Completionist long goal; each discovery gives permanent luck |
 | Titles, aquarium decorations, hook skin | D30 | Show-off rewards for finishing regions |
 | Friend aquarium visits, showcase | D7, D30 | Social flex (not built) |
-| Leaderboards (income, index %) | D30 | Long-term status (not built) |
+| Leaderboards (income, index %) | D30 | Long-term status. Top 10 by lifetime gold is built (2026-12-20); index % is not |
 | New regions and animals every 2 weeks | D30 | New things to collect |
 
 ## Rules

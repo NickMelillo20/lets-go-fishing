@@ -4,19 +4,22 @@ Roblox aquarium simulator. It was called "Splice Zoo" until 2026-12-19; the proj
 
 **Core loop:**
 1. AFK-fish at the pond to raise Reach.
-2. Cast from the dock: a timing meter sets the depth, and depth decides which of the 8 ocean regions you fish.
-3. Dive: the hook sinks (hold S to sink faster); steer it into a real ocean animal. The one you hook is the one you get.
-4. The egg lands in front of you and ranks up once per quality tier, one big animation each (never after the hatch). Only then it bursts and shows the animal.
+2. Cast from the dock: a timing meter sets a luck grade (x1 to x2), then the hook sinks past the older regions to your deepest one (longer, with a banner, the first time).
+3. The hook hangs in the water; fish swim in from the left and right, no timer: tap one to catch it. W / S (D-pad on touch) changes region, never the mouse. A free item lies on the floor of the fishing lake, back left corner: swim down and walk over it, back every hour. The one you tap is the one you get.
+4. The egg lands on the dock with its odds over it. The tag climbs first, to the one the fish really has (`Config/Grades`: Good to Godly, every fish has one, income x1 to x2, separate from Shiny / Prismatic) with one new color per tag and no color twice, then Shiny, mutation and size as extras. Every word shown is real: it trembles, pops, gets larger, the word slams in and the number counts up to the real odds (never after the hatch). The rarity is not announced: the player picked the fish. Only then it bursts and the caught fish jumps out (no silhouettes). An excess catch (`Progress.isExcess`) gets a KEEP / SELL row; SELL leaves the player on the dock.
 5. You teleport home carrying the animal and place it in your tank yourself.
-6. Animals in the tank earn coins.
+6. Animals in the tank earn coins. The tank shows size (`Config/Sizes` `tank`/`swim`/`breach`, looks only): Gigantic is about 4x Normal and breaks the surface.
 
-**Spending:** coins buy rods, reel, pond training and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, at most 14, prices in `Economy.upgrades.pens`). Robux charms give permanent luck.
+**Spending:** coins buy rods, the fishing hook (`reel`: more fish, new hook color), pond training and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, at most 20, prices in `Economy.upgrades.pens`). Robux charms give permanent luck. Robux item art: `assets/robux/<id>.png`, asset id in the Shop item's `image`.
 
 **Progression and collection:**
 - Index: every animal in 3 variants (Normal, Shiny, Prismatic). New entries give no luck by themselves.
-- Milestones: every 5 unique discoveries, forever (`Economy.milestones`). Each gives +1% luck, claimed by hand in Rewards; some add coins, titles or decorations.
-- Economy (v3.0): every shown number is built from 5s and 10s (`Formulas.niceRound`: 15K, 20K, 250K); only % increases may break that. Region 5 at about 20 min, last region about 1.2 h, last rod about 2.4 h (simulated); players start at 0 m, first milestone 50 m; pond Reach 1 m/s at start, then multiples of 5, 250 m/s with the last rod, +20% per Pond Training level; region depths 0 / 250 / 1,000 / 2,500 / 10,000 / 25,000 / 50,000 / 100,000 m (the user's list, do not change); income = rarity (Common 5 .. Mythic 100, Secret 200) x region (1 / 2 / 5 / 15 / 50 / 150 / 500 / 2000); variant x1 / x3 / x10; 17 rods, 4 new ones in the first 10 min; 14 tank slots at most; the next upgrade is never much more than 10 min away before the last region.
-- 8 ocean regions (Coral Cove to The Forgotten Deep), 8 animals each (64).
+- Milestones: every 5 unique discoveries, forever (`Economy.milestones`). Each gives +1% luck and flat Reach, claimed by hand in Rewards; some add coins, titles or decorations.
+- Flat Reach: any reward may carry `reach = <m>` (`Progress.addReach`); a finished region gives `Aquarium.regionBonus.completeReach` (500 m), its Secret `secretReach` (1,000 m).
+- Selling (remotes `SellFish(uid)`, `SellExcess()`, server -> client `SoldFish { count, coins }`): hatch SELL, SELL per bag fish in My Fish, SELL n EXTRA and the sell stand (`SellStand` tag, `SellPrompt`). Bulk = `Formulas.sellAll`, never a tank fish. Price `Economy.sell`.
+- Economy (v3.0): every shown number is built from 5s and 10s (`Formulas.niceRound`: 15K, 20K, 250K); only % increases may break that. Target (user, 2026-12-20): region 8 at about 2 h, then regions 9-16 stretch later play. Now (v5 pacing, 2026-12-20; the user's exact price lists for tank slots (1K, 10K, 50K, 100K, 500K, 1M, 2M ... 100T, 500T, 1Qa; 20 slots), Aquarium Ads (500, 1K, 5K, 10K, 25K, 100K, 500K, 1M ...), pond (500, 1K, 10K, 50K, 100K, 1M, 5M, 10M, 50M, 100M, 1B ...), water and plants (1K, 5K, 15K, 35K, 65K, 100K, 500K): region 5 at 8 min, region 8 at about 50 min, region 12 at 3 h 40, region 16 at 8 h 15, Void Rod about 14 h; about 80 buys in the first 40 min; longest wait before minute 30: 2.5-3.8 min, then up to 8-12 min in hours 1-2; pond Reach per second lowered to 5 ... 8,000 to offset the cheap pond; income upgrade is a fixed `prices` list, ×1.3-1.45 per level after level 20; players start at 0 m, first milestone 50 m; pond Reach 1 m/s at start up to 15,000 m/s at pond level 15 (16 levels, `Economy.pond`, 100 to 400T coins, `BuyUpgrade 'train'`, sign by the pond; rods give no Reach); Fishing Hook 20 levels (-5% time between fish each); income 100 levels (+5% each); region depths 0 / 250 / 1,000 / 2,500 / 10,000 / 25,000 / 50,000 / 100,000 m (the user's list, do not change); income = `baseIncome` per animal in `Config/Species.luau` (regions 1 and 2 set by the user, 3 to 8 copy the shape of region 2); variant x1 / x3 / x10; 29 rods priced 100 to 10Qa (user list 2026-12-20; `luck` shown x1 to x500, `real` x1 to x10 used by rolls; Rod Shop `EquipRod`, save `rodEquipped`, schema 5; 8 after Trident for regions 9-16), Bamboo paid by the first quest, Willow / Reed / Cork / Brass in the first 2 min (500 / 2.5K / 5K / 10K), then about one every 5-15 min to region 7, quickly after it, then one per deep region; flat Reach from quests, achievements, milestones, playtime gifts and region completion (about a third of Reach by region 8); selling a fish pays 1.5 s of its income (`Economy.sell`, user call); 20 tank slots at most; the next upgrade is never much more than 10 min away before the last region. 
+- Pacing v6 (2026-12-21): prices of income 9-100, rods 11-27, Hook 12-20, tank slots 8-14 re-spaced for shorter waits (sim worst of seeds 1-3: 75-98 s in min 1-10, 57-131 s in 10-30, 3-4 min in 30-60, region 8 at 55 min, region 12 at 3.5 h, region 16 at 7.8 h).
+- 16 ocean regions (Coral Cove to The Dreaming Void; 9-16 are 250,000 m to 50,000,000 m), 8 animals each (128). Farm animals with fins up top, myths at the bottom (roster v5). Region 12 at about 3 h 40, region 16 at about 8 h 15 (sim median).
 - Animals are tied to rarity: 2 Common, then one each of Uncommon through Mythic, and 1 Secret (tiny chance, huge income).
 
 Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable demo they test in Studio.
@@ -26,7 +29,7 @@ Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable d
   - `Config/`: all tunables, pure tables;
   - `Util/`: pure logic (Genetics, Formulas);
   - `Game/`: AnimalStats and Progress, shared server/client derived numbers;
-  - `Visual/AnimalBuilder`;
+  - `Visual/AnimalBuilder` (uses the sculpted models in `assets/fish/AnimalModels.rbxm`), `Visual/Swim` (bends their bones);
   - `Remotes.luau`.
 - `src/server` -> ServerScriptService.Server:
   - `init.server.luau` (boot order);
@@ -35,8 +38,8 @@ Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable d
   - `Net.luau`;
   - `Vendor/ProfileStore.luau`.
 - `src/client` -> StarterPlayerScripts.Client. Key modules:
-  - CastGame (cast), DiveScene (steer), HatchStage (the egg, in the world), RevealFx (its screen effects);
-  - HoldFish (carry and place), AquariumLife (swimming), Hud;
+  - CastGame (cast), DiveScene (pick a fish), HatchStage (the egg, on the dock), Cover (hides scene changes), SeaItem (hourly free item on the lake floor), RevealFx (its screen effects);
+  - Hotbar (bag fish, best first, keys 1-5), HoldFish (carry and place; E with empty hands places the best bag fish), AquariumLife (swimming), Hud (top bar, left menu, My Fish button), FishPanel (My Fish drawer, SELL), SoldPopup (sell-all card), ProfilePanel (stats, rarest fish);
   - panels, Sfx.
 - `assets/`: Blender sources. `tools/blender/`: generators. `tests/`: Lune specs. `tools/simulate_economy.luau`.
 
@@ -79,6 +82,7 @@ Run the lead as the main agent: `claude --agent bigwabbit`. Subagents can't star
 | bigwabbit | Lead: splits work, sets contracts (remote names, data shapes), dispatches, merges, records lessons | the plan, CLAUDE.md lessons |
 | function-rabbit | Gameplay code | server services, remotes, saves and migrations, Util/Game, tests |
 | art-rabbit | 3D look | WorldService builds, Visual/ (AnimalBuilder, Decorations), Species `look`, AquariumLife, Blender |
+| thumbnail-rabbit | Icons, thumbnails, ads, store page | `tools/blender/{thumbnails,hero_fish,thumb_check}.py`, `assets/thumbnails/`, docs/THUMBNAILS.md, docs/THUMBNAIL_STUDY.md |
 | ui-rabbit | Screens and game feel | client UI, HUD, panels, dive and reveal animation, Sfx |
 | flow-rabbit | Player loop and playtests | Objective, WorldHints, CastGame flow, HoldFish, Studio MCP runs |
 | design-rabbit | Balance, content, docs | Config/ (except art parts), economy sim, README, TASKS, docs/ |
@@ -99,6 +103,11 @@ Rules: one owner per file at a time. Contracts are decided before parallel work.
 - `Progress.revealSeconds` drives the hatch length on server and client. Change `Economy.reveal` and both follow.
 
 - A save version bump also changes `schemaVersion` in `Data/Template.luau`, or new players run through old migrations.
+
+- Studio's importer merges the skeletons of animals in one file and reads vertex colors as sRGB. `tools/pack_animals.luau` and `build_animals.py` handle both.
+- A mesh with bones must be resized with `Model:ScaleTo`. Setting `Size` on the part leaves the bones behind and the fish comes apart.
+- Studio captures have a white 3D world while its window is minimized, and again after Play starts until the window is refocused.
+- With StreamingEnabled, parts and bones can reach the client after their Model. Use `ModelStreamingMode = Atomic` when a client script needs them at once.
 
 ## Docs to keep in sync
 README.md, TASKS.md, docs/{GAME_DESIGN,ARCHITECTURE,ECONOMY,RETENTION,MONETIZATION,ROADMAP,TESTING,CHANGELOG}.md

@@ -30,5 +30,6 @@ return {
 		{ name = "Ancient Garden", luck = 0.75, kinds = { "kelp", "coral", "anemone", "glowcoral", "crystal" } },
 	},
 	-- Discover every normal non-Secret animal of a region = +complete coins forever; its Secret too = +secret more.
-	regionBonus = { complete = 0.02, secret = 0.03 },
+	-- completeReach / secretReach: flat Reach (m) granted once when that happens.
+	regionBonus = { complete = 0.02, secret = 0.03, completeReach = 500, secretReach = 1000 },
 }

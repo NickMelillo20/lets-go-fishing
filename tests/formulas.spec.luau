@@ -63,24 +63,11 @@ return function(test)
 		assert(Formulas.offlineEarnings(10, 0, 10_000, cfg) == 500)
 	end)
 
-	test("cast depth: power maps minPower..1 of max, clamped", function()
-		assert(Formulas.castDepth(100, 0, 0.35) == 35)
-		assert(Formulas.castDepth(100, 1, 0.35) == 100)
-		assert(Formulas.castDepth(100, 5, 0.35) == 100)
-	end)
-
 	test("cast luck: zone depth x rod, clamped", function()
 		assert(Formulas.castLuck(0, 1, 1, 15) == 1)
 		assert(Formulas.castLuck(1, 1, 1, 15) == 2)
 		assert(Formulas.castLuck(5, 1, 3, 15) == 6) -- zoneFrac clamped to 1
 		assert(Formulas.castLuck(1, 1, 100, 15) == 15)
-	end)
-
-	test("sink time capped and reduced by reel", function()
-		local f = { sinkBase = 1, sinkPerMeter = 1 / 60, sinkMax = 5 }
-		assert(Formulas.sinkSeconds(0, f, 0, 0.9) == 1)
-		assert(Formulas.sinkSeconds(10000, f, 0, 0.9) == 5)
-		assert(math.abs(Formulas.sinkSeconds(10000, f, 1, 0.9) - 4.5) < 1e-9)
 	end)
 
 	test("seededPick: quest picks stable for a day, differ across days", function()
@@ -127,5 +114,74 @@ return function(test)
 		assert(a and u == 1320 and n == 1800)
 		a, u, n = Formulas.eventWindow(1320, 600, 120)
 		assert(not a and u == 1320 and n == 1800, "ends after duration")
+	end)
+
+	test("sellPrice: seconds of income, nice-rounded, at least min", function()
+		local sell = { seconds = 60, min = 5 }
+		assert(Formulas.sellPrice(0, sell) == 5, "min")
+		assert(Formulas.sellPrice(1, sell) == 60)
+		assert(Formulas.sellPrice(22, sell) == 1500, tostring(Formulas.sellPrice(22, sell))) -- 1320 -> 1500
+	end)
+
+	test("excess: weaker duplicates and fish below a full tank, never tank fish", function()
+		local function f(uid, key, income, at, tank)
+			return { uid = uid, key = key, income = income, at = at, tank = tank }
+		end
+		local fish = {
+			f("t1", "A:None", 10, 1, true),
+			f("t2", "B:None", 50, 1, true),
+			f("b1", "A:None", 10, 2, false), -- tie with a tank copy: excess
+			f("b2", "A:Shiny", 5, 3, false), -- own variant, only copy
+			f("b3", "C:None", 30, 4, false),
+			f("b4", "C:None", 40, 5, false), -- better copy wins: b3 excess
+			f("b5", "D:None", 99, 6, false),
+			f("b6", "D:None", 99, 7, false), -- tie, both in bag: the newer one goes
+		}
+		local open = Formulas.excess(fish, false)
+		local function list(set)
+			local out = {}
+			for uid in set do
+				table.insert(out, uid)
+			end
+			table.sort(out)
+			return table.concat(out, ",")
+		end
+		assert(list(open) == "b1,b3,b6", list(open))
+		local full = Formulas.excess(fish, true) -- weakest tank fish earns 10: b2 (5) goes too
+		assert(list(full) == "b1,b2,b3,b6", list(full))
+		assert(not full.t1 and not full.t2, "tank fish stay")
+	end)
+
+	test("sellAll: weaker than the weakest tank fish; free slots = only such duplicates", function()
+		local function f(uid, key, income, tank)
+			return { uid = uid, key = key, income = income, at = 0, tank = tank }
+		end
+		local fish = {
+			f("t1", "A:None", 10, true),
+			f("t2", "B:None", 50, true),
+			f("b1", "A:None", 8, false), -- weaker duplicate
+			f("b2", "C:None", 5, false), -- weak, only copy
+			f("b3", "D:None", 20, false), -- strong enough for the tank
+			f("b4", "D:None", 15, false), -- duplicate, but above the bar
+		}
+		local function list(set)
+			local out = {}
+			for uid in set do
+				table.insert(out, uid)
+			end
+			table.sort(out)
+			return table.concat(out, ",")
+		end
+		assert(list(Formulas.sellAll(fish, true)) == "b1,b2", list(Formulas.sellAll(fish, true)))
+		assert(list(Formulas.sellAll(fish, false)) == "b1", list(Formulas.sellAll(fish, false)))
+		assert(list(Formulas.sellAll({ f("b9", "A:None", 1, false) }, true)) == "", "empty tank sells nothing")
+	end)
+
+	test("unlockedBy: regions crossed by a Reach change", function()
+		local R = { { minDepth = 0 }, { minDepth = 250 }, { minDepth = 1000 } }
+		assert(#Formulas.unlockedBy(R, 0, 249) == 0)
+		local got = Formulas.unlockedBy(R, 100, 1000)
+		assert(#got == 2 and got[1] == R[2] and got[2] == R[3])
+		assert(#Formulas.unlockedBy(R, 250, 900) == 0, "already open")
 	end)
 end

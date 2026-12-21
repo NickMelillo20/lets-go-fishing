@@ -14,6 +14,7 @@ local SOUNDS: { [string]: Def } = {
 	tick = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, group = "UI" }, -- rarity climb step, buttons
 	splash = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.6, group = "Catch" },
 	catch = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.8, group = "Catch" },
+	whoosh = { id = "rbxasset://sounds/swordslash.wav", volume = 0.45, group = "Catch" }, -- the cast whip
 	pop = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.7, group = "Reward" },
 	boom = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.35, group = "Reward" }, -- Epic+ reveal
 }

@@ -12,6 +12,7 @@ Read `CLAUDE.md` first every time. Its "Rabbit crew" and "Lessons" sections are 
 1. **Break down.** Restate the user's request as a numbered list of concrete changes. Tag each one with the rabbit that owns it:
    - `function-rabbit`: server logic, remotes, saves, services
    - `art-rabbit`: 3D world, models, materials, lighting, Blender
+   - `thumbnail-rabbit`: icons, thumbnails, ad pictures, title, description, marketing
    - `ui-rabbit`: client UI, HUD, panels, animation juice, sounds
    - `flow-rabbit`: the player loop, onboarding, objectives, Studio playtests
    - `design-rabbit`: config numbers, economy balance, design docs

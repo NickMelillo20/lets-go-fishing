@@ -1,17 +1,35 @@
 --!strict
 -- Makes every aquarium feel alive, client-side only: fish roam the whole tank (starting from the spot
--- where the player placed them), gliding between random points with eased turns, bobbing, wiggling and
--- facing where they swim; seaweed and upgrade plants sway.
+-- where the player placed them), gliding between random points with eased turns, bobbing, bending their
+-- bodies (Visual/Swim) and facing where they swim; seaweed and upgrade plants sway.
+-- Size tags show in the tank (Config/Sizes tank / swim / breach): Gigantic fish tower out over the rim and
+-- glide slowly, Tiny ones dart about.
 -- Prismatic animals cycle their colors through the rainbow (only near the camera, to save mobile).
 -- Moving anchored parts locally is visual only; the server never reads these positions.
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+
+local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
+local Swim = require(ReplicatedStorage.Shared.Visual.Swim)
+local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 
 local STEP = 1 / 30 -- update rate (s)
 local TANK_TOP = 12 -- fallback swim ceiling above the sand if the tank's Water part is missing
 local MARGIN = 2.5 -- keep fish this far from the glass
 local FAR = 150 -- beyond this from the camera, keep simulating but skip PivotTo / sway
+local PLATE_HIDE = 10 -- a fish's nameplate hides when the camera is this close (inside the tank it filled a phone)
+local NEAR = 80 -- bodies bend and Prismatic colors cycle only this close to the camera
+local MIN_LEN, MAX_LEN = 1.6, 20 -- longest side in the tank (studs): Tiny stays visible, Gigantic still turns
+local sizeByScale: { [number]: Sizes.Size } = {} -- AnimalBuilder tags each model with its size's `scale`
+local normalSize = Sizes[1]
+for _, size in Sizes do
+	sizeByScale[size.scale] = size
+	if size.id == "Normal" then
+		normalSize = size
+	end
+end
 
 type Swimmer = {
 	model: Model,
@@ -24,7 +42,14 @@ type Swimmer = {
 	cruise: number,
 	target: Vector3,
 	phase: number,
+	rig: Swim.Rig?, -- nil = a model without bones
+	beat: number, -- where the swim cycle is (radians)
+	tempo: number, -- Config/Sizes swim: speed, steering and tail beat
+	dart: number, -- above 0: quick bursts of speed (small fish)
+	bob: number, -- bob height (studs)
+	plate: BillboardGui?, -- ZooService's nameplate
 	hues: { { part: BasePart, h: number, s: number, v: number } },
+	band: { from: number, span: number }?, -- the colors the rainbow tiers cycle
 }
 local swimmers: { [Model]: Swimmer } = {}
 local weeds: { { part: BasePart, base: CFrame, phase: number, len: number } } = {}
@@ -51,8 +76,8 @@ local function addFish(model: Instance)
 	end
 	-- wait a frame so the server's PivotTo has replicated
 	task.defer(function()
-		if model.Parent == nil then
-			return
+		if model.Parent == nil or swimmers[model] then
+			return -- a second call would scale it twice
 		end
 		local plot = model.Parent.Parent
 		local base = plot and plot:FindFirstChild("Base")
@@ -61,12 +86,25 @@ local function addFish(model: Instance)
 		end
 		local hues = {}
 		local shine = model:GetAttribute("Shine")
-		if shine == "Prismatic" or shine == "Celestial" or shine == "Cosmic" then
+		local band = AnimalBuilder.HUES[shine]
+		if band then
 			for _, part in model:GetDescendants() do
-				if part:IsA("BasePart") and part.Transparency < 1 then
+				if part:IsA("BasePart") and part.Transparency < 1 and part.Name ~= "Eye" then
 					local h, sat, v = part.Color:ToHSV()
 					table.insert(hues, { part = part, h = h, s = math.max(sat, 0.55), v = math.max(v, 0.85) })
 				end
+			end
+		end
+		-- the size tag in the tank: grow from the server's hatch-sized model to the tank size
+		local size = sizeByScale[model:GetAttribute("SizeScale") :: number] or normalSize
+		local ext0 = model:GetExtentsSize()
+		local longest = math.max(ext0.X, ext0.Y, ext0.Z) * size.tank / size.scale
+		local grow = math.clamp(longest, MIN_LEN, MAX_LEN) / math.max(ext0.X, ext0.Y, ext0.Z, 1e-3)
+		if math.abs(grow - 1) > 1e-3 then
+			model:ScaleTo(model:GetScale() * grow) -- bones too (never Size)
+			local gui = model:FindFirstChildOfClass("BillboardGui")
+			if gui then -- same rule as ZooService: 1.8 studs over the top
+				gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y + 1.8, 0)
 			end
 		end
 		-- swim box: the floor minus a margin (wider for big fish), from the sand to just under the surface.
@@ -82,13 +120,15 @@ local function addFish(model: Instance)
 		local hx, hz = math.max(half.X - m, 1), math.max(half.Z - m, 1)
 		local yLo = top + 0.8 + below
 		local lo = Vector3.new(base.Position.X - hx, yLo, base.Position.Z - hz)
-		-- 1 stud headroom covers the 0.3 bob and the climb tilt
-		local hi = Vector3.new(base.Position.X + hx, math.max(surface - 1 - above, yLo), base.Position.Z + hz)
+		-- 1 stud headroom covers the bob and the climb tilt; Huge and Gigantic may rise out over the rim
+		local ceiling = surface - 1 - above + size.breach * ext.Y
+		local hi = Vector3.new(base.Position.X + hx, math.max(ceiling, yLo), base.Position.Z + hz)
 		local start = model:GetPivot() -- the server-placed spot is just the start point
 		local look = start.LookVector
 		local flat = Vector3.new(look.X, 0, look.Z)
 		local s: Swimmer = {
 			hues = hues,
+			band = band,
 			model = model,
 			lo = lo,
 			hi = hi,
@@ -96,9 +136,15 @@ local function addFish(model: Instance)
 			dir = look,
 			face = if flat.Magnitude > 0.1 then flat.Unit else -Vector3.zAxis,
 			speed = 0,
-			cruise = rng:NextNumber(2.5, 4.5),
+			cruise = rng:NextNumber(2.5, 4.5) * size.swim,
 			target = Vector3.zero,
 			phase = rng:NextNumber(0, math.pi * 2),
+			rig = Swim.attach(model, tostring(model:GetAttribute("Plan"))),
+			beat = rng:NextNumber(0, math.pi * 2),
+			tempo = size.swim,
+			dart = math.max(size.swim - 1, 0),
+			bob = 0.3 * math.sqrt(size.tank),
+			plate = model:FindFirstChildOfClass("BillboardGui"),
 		}
 		s.target = pickTarget(s)
 		swimmers[model] = s
@@ -162,8 +208,6 @@ RunService.Heartbeat:Connect(function(dt)
 	acc = 0
 	local t = os.clock()
 	local camPos = Workspace.CurrentCamera.CFrame.Position
-	local turn = 1 - math.exp(-1.6 * step) -- eased steering
-	local ease = 1 - math.exp(-1.2 * step) -- eased speed changes
 	for model, s in swimmers do
 		if model.Parent == nil then
 			swimmers[model] = nil
@@ -176,28 +220,49 @@ RunService.Heartbeat:Connect(function(dt)
 			to = s.target - s.pos
 			dist = to.Magnitude
 		end
+		local turn = 1 - math.exp(-1.6 * s.tempo * step) -- eased steering: big fish turn slowly
+		local ease = 1 - math.exp(-1.2 * s.tempo * step) -- eased speed changes
 		local want = to / math.max(dist, 1e-3)
 		local dir = s.dir:Lerp(want, turn)
 		s.dir = if dir.Magnitude > 1e-3 then dir.Unit else s.face
 		-- slow down while arriving and while turning hard, cruise otherwise
 		local speed = s.cruise * math.clamp(dist / 5, 0.35, 1) * (0.55 + 0.45 * math.max(s.dir:Dot(want), 0))
 		s.speed += (speed - s.speed) * ease
-		s.pos = (s.pos + s.dir * s.speed * step):Max(s.lo):Min(s.hi)
+		local burst = 1 + s.dart * 3 * math.max(math.sin(t * 2.3 + s.phase), 0) ^ 6 -- small fish dart
+		s.pos = (s.pos + s.dir * s.speed * burst * step):Max(s.lo):Min(s.hi)
 		local flat = Vector3.new(s.dir.X, 0, s.dir.Z)
 		if flat.Magnitude > 0.2 then
 			s.face = flat.Unit
 		end
-		local pos = s.pos + Vector3.new(0, math.sin(t * 1.7 + s.phase) * 0.3, 0)
-		if (pos - camPos).Magnitude > FAR then
+		local pos = s.pos + Vector3.new(0, math.sin(t * 1.7 + s.phase) * s.bob, 0)
+		local camDist = (pos - camPos).Magnitude
+		local plate = s.plate
+		if plate and plate.Enabled ~= (camDist > PLATE_HIDE) then -- write only on change
+			plate.Enabled = camDist > PLATE_HIDE
+		end
+		if camDist > FAR then
 			continue
 		end
 		-- models face -Z; tilt gently with climbs and dives, wiggle the tail
 		local look = s.face + Vector3.new(0, math.clamp(s.dir.Y, -0.4, 0.4), 0)
-		local wiggle = math.sin(t * 9 + s.phase) * math.rad(7)
+		local wiggle = if s.rig then 0 else math.sin(t * 9 + s.phase) * math.rad(7)
 		model:PivotTo(CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, wiggle, 0))
-		if #s.hues > 0 and (pos - camPos).Magnitude < 80 then
+		if camDist > NEAR then
+			continue
+		end
+		if s.rig then -- faster fish beat faster and bend a little more
+			local effort = s.speed / s.cruise
+			s.beat += step * s.rig.rate * s.tempo * (0.5 + 0.5 * effort)
+			Swim.pose(s.rig, s.beat, 0.7 + 0.4 * effort)
+		end
+		local band = s.band
+		if band then
 			for _, p in s.hues do
-				p.part.Color = Color3.fromHSV((p.h + t * 0.25) % 1, p.s, p.v)
+				local hue = (p.h + t * 0.25) % 1
+				if band.span < 1 then -- Celestial / Cosmic: swing inside their own colors
+					hue = band.from + band.span * (0.5 + 0.5 * math.sin(t * 1.5 + p.h * 40))
+				end
+				p.part.Color = Color3.fromHSV(hue, p.s, p.v)
 			end
 		end
 	end

@@ -6,7 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
-local Analytics = require(script.Parent.Parent.Analytics)
+local AnalyticsService = require(script.Parent.AnalyticsService)
 local DataService = require(script.Parent.DataService)
 local ZooService = require(script.Parent.ZooService)
 local WorldService = require(script.Parent.WorldService)
@@ -27,13 +27,11 @@ local function onBuy(player: Player, id: string)
 		Net.fire(player, "Notify", { kind = "bad", text = `Need {NumberFormat.short(cost)} coins.` })
 		return
 	end
-	local total = 0
-	for _, lvl in data.upgrades do
-		total += lvl
-	end
-	local firstUpgrade = total == 0
 	data.coins -= cost
 	data.upgrades[id] = level + 1
+	if id == "rod" then
+		data.rodEquipped = level + 2 -- a new rod goes straight into the hand
+	end
 	if id == "pens" then
 		data.stats.capacityUpgrades += 1
 		local plot = WorldService.plotOf(player)
@@ -59,9 +57,7 @@ local function onBuy(player: Player, id: string)
 		else `Upgraded {id} to level {level + 1}!`
 	-- routine: the client shows juice, not a banner, for "good"
 	Net.fire(player, "Notify", { kind = "good", text = text })
-	if firstUpgrade then
-		Analytics.onboarding(player, 4, "FirstUpgrade")
-	end
+	AnalyticsService.sink(player, `{id}_{level + 1}`, cost)
 end
 
 local EconomyService = {}
@@ -70,6 +66,16 @@ function EconomyService.start()
 	Net.on("BuyUpgrade", 5, function(id)
 		return type(id) == "string" and Economy.upgrades[id] ~= nil
 	end, onBuy)
+	Net.on("EquipRod", 5, function(index)
+		return type(index) == "number" and index == math.floor(index) and index >= 1 and index <= #Economy.rods
+	end, function(player, index)
+		local data = DataService.get(player)
+		if data == nil or index > data.upgrades.rod + 1 or index == data.rodEquipped then
+			return -- only rods the player owns
+		end
+		data.rodEquipped = index
+		DataService.markDirty(player)
+	end)
 	-- The stand in front of each aquarium opens the client's Aquarium Upgrades panel, which buys
 	-- through BuyUpgrade: onBuy only ever touches the caller's own data.
 end

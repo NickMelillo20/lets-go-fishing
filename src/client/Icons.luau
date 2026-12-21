@@ -35,6 +35,44 @@ type Opt = {
 	t: number?, -- fill transparency
 }
 
+-- Painted icons (ChatGPT sheets, cut by tools/cut_icon_sheet.py into assets/icons/, uploaded 2026-12-20).
+-- A name here draws its image; the others fall back to the GUI drawings below.
+local IMAGES: { [string]: string } = {
+	["aquarium"] = "rbxassetid://129633970705258",
+	["bolt"] = "rbxassetid://76868599626028",
+	["boostCoins"] = "rbxassetid://123800510644500",
+	["boostLuck"] = "rbxassetid://72449134145279",
+	["boostReach"] = "rbxassetid://97051050888337",
+	["chat"] = "rbxassetid://105587885156705",
+	["close"] = "rbxassetid://82711873156509",
+	["coin"] = "rbxassetid://130706166023611",
+	["egg"] = "rbxassetid://85554691379714",
+	["gift"] = "rbxassetid://131597017456538",
+	["index"] = "rbxassetid://96234388413281",
+	["inventory"] = "rbxassetid://84627529647956",
+	["lock"] = "rbxassetid://77447445745085",
+	["luck"] = "rbxassetid://135227753806256",
+	["moneybag"] = "rbxassetid://84633647175901",
+	["new"] = "rbxassetid://119623438916836",
+	["odds"] = "rbxassetid://139180690833113",
+	["pond"] = "rbxassetid://111758580022641",
+	["quest-daily"] = "rbxassetid://81884357893905",
+	["quest-weekly"] = "rbxassetid://84464100330786",
+	["quests"] = "rbxassetid://99457289730800",
+	["reach"] = "rbxassetid://109955978913670",
+	["region"] = "rbxassetid://123929895257846",
+	["rewards"] = "rbxassetid://137996185230588",
+	["rods"] = "rbxassetid://117525859157534",
+	["sell"] = "rbxassetid://133157613137990",
+	["sellAll"] = "rbxassetid://93391358822102",
+	["settings"] = "rbxassetid://114649563642596",
+	["shine"] = "rbxassetid://118925722001570",
+	["shop"] = "rbxassetid://124897936707079",
+	["tank"] = "rbxassetid://111345141847555",
+	["title"] = "rbxassetid://102441327694327",
+	["upgrade"] = "rbxassetid://81411922288549",
+}
+
 local stroke = 2 -- px, set per make() from the icon size
 
 local function shape(root: Frame, x: number, y: number, w: number, h: number, color: Color3, opt: Opt?): Frame
@@ -222,7 +260,18 @@ draw.close = function(root) -- X
 	}, C.red, 1)
 end
 
+-- Robux mark: white hexagon (three rotated bars) with a square ring cut-out. Tint via the `tint` arg is not needed: it stays white.
+draw.robux = function(root)
+	union(root, {
+		{ 0.5, 0.5, 0.96, 0.83, 0, 0 },
+		{ 0.5, 0.5, 0.96, 0.83, 60, 0 },
+		{ 0.5, 0.5, 0.96, 0.83, 120, 0 },
+	}, C.light, 1)
+	shape(root, 0.5, 0.5, 0.36, 0.36, C.light, { ring = true, r = 0.12, z = 4 })
+end
+
 Icons.names = {
+	"robux",
 	"shop",
 	"index",
 	"rewards",
@@ -274,8 +323,18 @@ function Icons.make(name: string, size: number): Frame
 	art.Position = UDim2.fromScale(0.5, 0.5)
 	art.Size = UDim2.new(1, -stroke * 2, 1, -stroke * 2)
 	art.Parent = root
-	local fn = draw[name] or fallback
-	fn(art)
+	local image = IMAGES[name]
+	if image then
+		local img = Instance.new("ImageLabel")
+		img.BackgroundTransparency = 1
+		img.Size = UDim2.fromScale(1, 1)
+		img.Image = image
+		img.ScaleType = Enum.ScaleType.Fit
+		img.Parent = art
+	else
+		local fn = draw[name] or fallback
+		fn(art)
+	end
 	return root
 end
 

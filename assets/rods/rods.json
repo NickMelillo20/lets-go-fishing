@@ -1,0 +1,1355 @@
+{
+ "1": {
+  "level": 1,
+  "id": "Twig",
+  "name": "Twig Rod",
+  "meshes": [
+   "Rod1_Body",
+   "Rod1_Glow"
+  ],
+  "glow": "Rod1_Glow",
+  "glowColor": "#FFD23F",
+  "parts": {
+   "Body": {
+    "size": [
+     0.25,
+     0.25,
+     7.0
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.3,
+     0.3,
+     0.6
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     -3.5
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 24
+ },
+ "2": {
+  "level": 2,
+  "id": "Bamboo",
+  "name": "Bamboo Rod",
+  "meshes": [
+   "Rod2_Body"
+  ],
+  "glow": null,
+  "glowColor": null,
+  "parts": {
+   "Body": {
+    "size": [
+     0.407,
+     0.79,
+     7.158
+    ],
+    "pos": [
+     0.022,
+     -0.185,
+     -0.04
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 776
+ },
+ "3": {
+  "level": 3,
+  "id": "Driftwood",
+  "name": "Driftwood Rod",
+  "meshes": [
+   "Rod3_Body"
+  ],
+  "glow": null,
+  "glowColor": null,
+  "parts": {
+   "Body": {
+    "size": [
+     0.407,
+     0.81,
+     7.49
+    ],
+    "pos": [
+     0.022,
+     -0.195,
+     -0.206
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 886
+ },
+ "4": {
+  "level": 4,
+  "id": "Fiberglass",
+  "name": "Fiberglass Rod",
+  "meshes": [
+   "Rod4_Body"
+  ],
+  "glow": null,
+  "glowColor": null,
+  "parts": {
+   "Body": {
+    "size": [
+     0.407,
+     0.859,
+     7.178
+    ],
+    "pos": [
+     0.022,
+     -0.22,
+     -0.05
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1048
+ },
+ "5": {
+  "level": 5,
+  "id": "Seaglass",
+  "name": "Seaglass Rod",
+  "meshes": [
+   "Rod5_Body",
+   "Rod5_Glow"
+  ],
+  "glow": "Rod5_Glow",
+  "glowColor": "#9FFFE0",
+  "parts": {
+   "Body": {
+    "size": [
+     0.407,
+     0.869,
+     7.039
+    ],
+    "pos": [
+     0.022,
+     -0.225,
+     0.019
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.153,
+     0.33,
+     3.618
+    ],
+    "pos": [
+     0.0,
+     0.076,
+     -1.98
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1108
+ },
+ "6": {
+  "level": 6,
+  "id": "Carbon",
+  "name": "Carbon Rod",
+  "meshes": [
+   "Rod6_Body",
+   "Rod6_Glow"
+  ],
+  "glow": "Rod6_Glow",
+  "glowColor": "#FF3B3B",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.01,
+     7.639
+    ],
+    "pos": [
+     0.074,
+     -0.295,
+     -0.281
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.2,
+     0.231,
+     3.454
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     -2.492
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1327
+ },
+ "7": {
+  "level": 7,
+  "id": "Coral",
+  "name": "Coral Rod",
+  "meshes": [
+   "Rod7_Body",
+   "Rod7_Glow"
+  ],
+  "glow": "Rod7_Glow",
+  "glowColor": "#FFD0D6",
+  "parts": {
+   "Body": {
+    "size": [
+     0.911,
+     1.279,
+     7.589
+    ],
+    "pos": [
+     0.047,
+     -0.161,
+     -0.256
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.647,
+     0.1,
+     0.299
+    ],
+    "pos": [
+     0.0,
+     0.05,
+     -3.99
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1432
+ },
+ "8": {
+  "level": 8,
+  "id": "Tidecaller",
+  "name": "Tidecaller Rod",
+  "meshes": [
+   "Rod8_Body",
+   "Rod8_Glow"
+  ],
+  "glow": "Rod8_Glow",
+  "glowColor": "#7FD6FF",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.108,
+     8.039
+    ],
+    "pos": [
+     0.074,
+     -0.271,
+     -0.481
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.565,
+     0.884,
+     4.234
+    ],
+    "pos": [
+     0.0,
+     -0.16,
+     -0.895
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1510
+ },
+ "9": {
+  "level": 9,
+  "id": "Pearl",
+  "name": "Pearl Rod",
+  "meshes": [
+   "Rod9_Body",
+   "Rod9_Glow"
+  ],
+  "glow": "Rod9_Glow",
+  "glowColor": "#FFF4FA",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.095,
+     7.49
+    ],
+    "pos": [
+     0.074,
+     -0.277,
+     -0.206
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.31,
+     0.772,
+     5.191
+    ],
+    "pos": [
+     0.0,
+     -0.216,
+     -1.374
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1763
+ },
+ "10": {
+  "level": 10,
+  "id": "Riptide",
+  "name": "Riptide Rod",
+  "meshes": [
+   "Rod10_Body",
+   "Rod10_Glow"
+  ],
+  "glow": "Rod10_Glow",
+  "glowColor": "#7DF3FF",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.065,
+     7.039
+    ],
+    "pos": [
+     0.074,
+     -0.292,
+     0.019
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.424,
+     0.855,
+     5.523
+    ],
+    "pos": [
+     -0.006,
+     -0.174,
+     -1.54
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1479
+ },
+ "11": {
+  "level": 11,
+  "id": "Storm",
+  "name": "Storm Rod",
+  "meshes": [
+   "Rod11_Body",
+   "Rod11_Glow"
+  ],
+  "glow": "Rod11_Glow",
+  "glowColor": "#FFE24F",
+  "parts": {
+   "Body": {
+    "size": [
+     0.63,
+     1.19,
+     7.839
+    ],
+    "pos": [
+     0.015,
+     -0.23,
+     -0.381
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.31,
+     0.963,
+     5.671
+    ],
+    "pos": [
+     0.0,
+     -0.12,
+     -1.614
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1607
+ },
+ "12": {
+  "level": 12,
+  "id": "Nautilus",
+  "name": "Nautilus Rod",
+  "meshes": [
+   "Rod12_Body",
+   "Rod12_Glow"
+  ],
+  "glow": "Rod12_Glow",
+  "glowColor": "#FFD9A0",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.06,
+     7.574
+    ],
+    "pos": [
+     0.074,
+     -0.295,
+     -0.248
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.31,
+     0.722,
+     5.141
+    ],
+    "pos": [
+     0.0,
+     -0.241,
+     -1.349
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1716
+ },
+ "13": {
+  "level": 13,
+  "id": "Abyssal",
+  "name": "Abyssal Rod",
+  "meshes": [
+   "Rod13_Body",
+   "Rod13_Glow"
+  ],
+  "glow": "Rod13_Glow",
+  "glowColor": "#B388FF",
+  "parts": {
+   "Body": {
+    "size": [
+     0.805,
+     1.418,
+     7.847
+    ],
+    "pos": [
+     0.0,
+     -0.141,
+     -0.384
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.31,
+     1.177,
+     5.795
+    ],
+    "pos": [
+     0.0,
+     -0.028,
+     -1.661
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1641
+ },
+ "14": {
+  "level": 14,
+  "id": "Kraken",
+  "name": "Kraken Rod",
+  "meshes": [
+   "Rod14_Body",
+   "Rod14_Glow"
+  ],
+  "glow": "Rod14_Glow",
+  "glowColor": "#7CFFB2",
+  "parts": {
+   "Body": {
+    "size": [
+     1.437,
+     1.674,
+     7.707
+    ],
+    "pos": [
+     0.229,
+     -0.013,
+     -0.314
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.31,
+     0.757,
+     5.026
+    ],
+    "pos": [
+     0.0,
+     -0.238,
+     -1.276
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1896
+ },
+ "15": {
+  "level": 15,
+  "id": "Maelstrom",
+  "name": "Maelstrom Rod",
+  "meshes": [
+   "Rod15_Body",
+   "Rod15_Glow"
+  ],
+  "glow": "Rod15_Glow",
+  "glowColor": "#6FC3FF",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.085,
+     7.238
+    ],
+    "pos": [
+     0.074,
+     -0.332,
+     -0.08
+    ]
+   },
+   "Glow": {
+    "size": [
+     1.128,
+     1.111,
+     5.473
+    ],
+    "pos": [
+     0.0,
+     -0.076,
+     -1.485
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1920
+ },
+ "16": {
+  "level": 16,
+  "id": "Leviathan",
+  "name": "Leviathan Rod",
+  "meshes": [
+   "Rod16_Body",
+   "Rod16_Glow"
+  ],
+  "glow": "Rod16_Glow",
+  "glowColor": "#FFC83D",
+  "parts": {
+   "Body": {
+    "size": [
+     0.59,
+     1.387,
+     8.044
+    ],
+    "pos": [
+     0.035,
+     -0.206,
+     -0.483
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.31,
+     0.881,
+     5.13
+    ],
+    "pos": [
+     0.0,
+     -0.191,
+     -1.314
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1874
+ },
+ "17": {
+  "level": 17,
+  "id": "Trident",
+  "name": "Trident Rod",
+  "meshes": [
+   "Rod17_Body",
+   "Rod17_Glow"
+  ],
+  "glow": "Rod17_Glow",
+  "glowColor": "#2BD9FF",
+  "parts": {
+   "Body": {
+    "size": [
+     0.869,
+     1.085,
+     8.239
+    ],
+    "pos": [
+     -0.006,
+     -0.332,
+     -0.581
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.787,
+     0.859,
+     6.081
+    ],
+    "pos": [
+     0.0,
+     -0.202,
+     -1.789
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1863
+ },
+ "18": {
+  "level": 18,
+  "id": "Willow",
+  "name": "Willow Rod",
+  "meshes": [
+   "Rod18_Body",
+   "Rod18_Glow"
+  ],
+  "glow": "Rod18_Glow",
+  "glowColor": "#FFEA8C",
+  "parts": {
+   "Body": {
+    "size": [
+     0.563,
+     0.79,
+     7.039
+    ],
+    "pos": [
+     0.01,
+     -0.185,
+     0.019
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.153,
+     0.177,
+     0.318
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     -3.6
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1008
+ },
+ "19": {
+  "level": 19,
+  "id": "Reed",
+  "name": "Reed Rod",
+  "meshes": [
+   "Rod19_Body",
+   "Rod19_Glow"
+  ],
+  "glow": "Rod19_Glow",
+  "glowColor": "#FFEC9A",
+  "parts": {
+   "Body": {
+    "size": [
+     0.487,
+     0.812,
+     7.342
+    ],
+    "pos": [
+     0.0,
+     -0.196,
+     -0.132
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.173,
+     0.2,
+     0.199
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     -3.55
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 943
+ },
+ "20": {
+  "level": 20,
+  "id": "Cork",
+  "name": "Cork Rod",
+  "meshes": [
+   "Rod20_Body",
+   "Rod20_Glow"
+  ],
+  "glow": "Rod20_Glow",
+  "glowColor": "#FFEEA8",
+  "parts": {
+   "Body": {
+    "size": [
+     0.485,
+     0.908,
+     7.557
+    ],
+    "pos": [
+     0.0,
+     -0.174,
+     -0.2
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.121,
+     0.14,
+     0.139
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     -3.62
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1040
+ },
+ "21": {
+  "level": 21,
+  "id": "Brass",
+  "name": "Brass Rod",
+  "meshes": [
+   "Rod21_Body",
+   "Rod21_Glow"
+  ],
+  "glow": "Rod21_Glow",
+  "glowColor": "#FFF0B4",
+  "parts": {
+   "Body": {
+    "size": [
+     0.548,
+     1.005,
+     7.258
+    ],
+    "pos": [
+     0.057,
+     -0.285,
+     -0.09
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.156,
+     0.18,
+     0.179
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     -3.78
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1564
+ },
+ "22": {
+  "level": 22,
+  "id": "Ember",
+  "name": "Ember Rod",
+  "meshes": [
+   "Rod22_Body",
+   "Rod22_Glow"
+  ],
+  "glow": "Rod22_Glow",
+  "glowColor": "#FF6D00",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.035,
+     7.288
+    ],
+    "pos": [
+     0.074,
+     -0.308,
+     -0.105
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.337,
+     0.756,
+     6.848
+    ],
+    "pos": [
+     -0.006,
+     -0.224,
+     -0.926
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1381
+ },
+ "23": {
+  "level": 23,
+  "id": "Glacier",
+  "name": "Glacier Rod",
+  "meshes": [
+   "Rod23_Body",
+   "Rod23_Glow"
+  ],
+  "glow": "Rod23_Glow",
+  "glowColor": "#80E8FF",
+  "parts": {
+   "Body": {
+    "size": [
+     0.846,
+     1.123,
+     8.039
+    ],
+    "pos": [
+     0.0,
+     -0.239,
+     -0.481
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.173,
+     0.2,
+     1.847
+    ],
+    "pos": [
+     0.0,
+     0.0,
+     -3.224
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1140
+ },
+ "24": {
+  "level": 24,
+  "id": "Atlantean",
+  "name": "Atlantean Rod",
+  "meshes": [
+   "Rod24_Body",
+   "Rod24_Glow"
+  ],
+  "glow": "Rod24_Glow",
+  "glowColor": "#4DD0E1",
+  "parts": {
+   "Body": {
+    "size": [
+     0.908,
+     1.08,
+     8.339
+    ],
+    "pos": [
+     -0.006,
+     -0.285,
+     -0.631
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.31,
+     0.742,
+     6.131
+    ],
+    "pos": [
+     0.0,
+     -0.231,
+     -1.844
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1449
+ },
+ "25": {
+  "level": 25,
+  "id": "Bone",
+  "name": "Bone Rod",
+  "meshes": [
+   "Rod25_Body",
+   "Rod25_Glow"
+  ],
+  "glow": "Rod25_Glow",
+  "glowColor": "#76FF03",
+  "parts": {
+   "Body": {
+    "size": [
+     0.61,
+     1.053,
+     8.478
+    ],
+    "pos": [
+     -0.0,
+     -0.123,
+     -0.22
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.359,
+     0.3,
+     7.749
+    ],
+    "pos": [
+     -0.005,
+     0.0,
+     0.175
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1287
+ },
+ "26": {
+  "level": 26,
+  "id": "Dragonscale",
+  "name": "Dragonscale Rod",
+  "meshes": [
+   "Rod26_Body",
+   "Rod26_Glow"
+  ],
+  "glow": "Rod26_Glow",
+  "glowColor": "#FFD54F",
+  "parts": {
+   "Body": {
+    "size": [
+     0.708,
+     1.182,
+     8.244
+    ],
+    "pos": [
+     -0.006,
+     -0.234,
+     -0.583
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.31,
+     0.772,
+     5.391
+    ],
+    "pos": [
+     0.0,
+     -0.216,
+     -1.474
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1833
+ },
+ "27": {
+  "level": 27,
+  "id": "Stormforged",
+  "name": "Stormforged Rod",
+  "meshes": [
+   "Rod27_Body",
+   "Rod27_Glow"
+  ],
+  "glow": "Rod27_Glow",
+  "glowColor": "#FFE94F",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.09,
+     7.138
+    ],
+    "pos": [
+     0.074,
+     -0.28,
+     -0.03
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.406,
+     0.793,
+     7.46
+    ],
+    "pos": [
+     0.046,
+     -0.205,
+     -1.126
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1400
+ },
+ "28": {
+  "level": 28,
+  "id": "Starlight",
+  "name": "Starlight Rod",
+  "meshes": [
+   "Rod28_Body",
+   "Rod28_Glow"
+  ],
+  "glow": "Rod28_Glow",
+  "glowColor": "#E040FB",
+  "parts": {
+   "Body": {
+    "size": [
+     0.512,
+     1.1,
+     7.364
+    ],
+    "pos": [
+     0.074,
+     -0.275,
+     -0.143
+    ]
+   },
+   "Glow": {
+    "size": [
+     0.784,
+     0.984,
+     6.089
+    ],
+    "pos": [
+     0.0,
+     -0.11,
+     -0.674
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1612
+ },
+ "29": {
+  "level": 29,
+  "id": "Void",
+  "name": "Void Rod",
+  "meshes": [
+   "Rod29_Body",
+   "Rod29_Glow"
+  ],
+  "glow": "Rod29_Glow",
+  "glowColor": "#A24BFF",
+  "parts": {
+   "Body": {
+    "size": [
+     0.556,
+     1.085,
+     7.447
+    ],
+    "pos": [
+     0.053,
+     -0.282,
+     -0.185
+    ]
+   },
+   "Glow": {
+    "size": [
+     1.0,
+     1.019,
+     6.691
+    ],
+    "pos": [
+     0.03,
+     -0.092,
+     -0.333
+    ]
+   }
+  },
+  "grip": [
+   0,
+   0,
+   3
+  ],
+  "tip": [
+   0,
+   0,
+   -3.5
+  ],
+  "tris": 1828
+ }
+}

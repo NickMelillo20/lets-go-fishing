@@ -2,6 +2,7 @@
 -- Pens and income. Income is timestamp-based: one 1 s loop for all players adds
 -- rate * elapsed, and accrue() runs before any spend or rate change. No per-animal loops.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,7 +12,7 @@ local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
-local Analytics = require(script.Parent.Parent.Analytics)
+local AnalyticsService = require(script.Parent.AnalyticsService)
 local DataService = require(script.Parent.DataService)
 local WorldService = require(script.Parent.WorldService)
 local Net = require(script.Parent.Parent.Net)
@@ -86,7 +87,12 @@ local function refreshVisuals(player: Player, data: any)
 	if plot == nil then
 		return
 	end
-	plot.animals:ClearAllChildren()
+	-- only what changed: a rebuilt model would send every fish back to its start spot
+	for _, model in plot.animals:GetChildren() do
+		if not table.find(data.pens, model.Name) then
+			model:Destroy()
+		end
+	end
 	WorldService.setPlotIncome(player, AnimalStats.playerRate(data))
 	local cap = AnimalStats.penCap(data)
 	local cost = AnimalStats.upgradeCost("pens", data.upgrades.pens)
@@ -116,6 +122,13 @@ local function refreshVisuals(player: Player, data: any)
 		if a == nil then
 			continue
 		end
+		local income = AnimalStats.income(a)
+		if best == nil or income > bestIncome then
+			best, bestIncome = a, income
+		end
+		if plot.animals:FindFirstChild(uid) then
+			continue
+		end
 		local model = AnimalBuilder.build(a.species, AnimalStats.size[a.size].scale, a.mutation)
 		model.Name = uid
 		AnimalBuilder.applyShine(model, a.shine)
@@ -130,21 +143,12 @@ local function refreshVisuals(player: Player, data: any)
 		gui.Adornee = model.PrimaryPart
 		gui.Parent = model
 		local rarity = AnimalStats.rarity[a.rarity]
-		local tags = { a.rarity }
-		if a.shine ~= "None" then
-			table.insert(tags, 1, a.shine)
-		end
-		if a.mutation ~= "None" then
-			table.insert(tags, a.mutation)
-		end
-		if a.size ~= "Normal" then
-			table.insert(tags, a.size)
-		end
+		local tags = AnimalStats.tags(a)
+		table.insert(tags, a.rarity)
 		local rarityColor = Color3.fromHex(rarity.color)
 		label(gui, AnimalStats.name(a), rarityColor, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.3))
 		label(gui, table.concat(tags, " • "), rarityColor, UDim2.fromScale(0, 0.3), UDim2.fromScale(1, 0.22))
 		-- $/s is the line players compare across plots: biggest line
-		local income = AnimalStats.income(a)
 		label(
 			gui,
 			`+{NumberFormat.short(income)}/s`,
@@ -154,9 +158,6 @@ local function refreshVisuals(player: Player, data: any)
 		)
 
 		model.Parent = plot.animals
-		if best == nil or income > bestIncome then
-			best, bestIncome = a, income
-		end
 	end
 
 	-- hero stand: a still copy of the top earner on the glowing pedestal at the tank front
@@ -249,6 +250,10 @@ local function onPlace(player: Player, uid: string, x: number, z: number, replac
 			notify(player, "bad", "Aquarium full! Upgrade capacity, swap a fish, or keep it in your inventory.")
 			return
 		end
+		if AnimalStats.income(data.animals[uid]) <= AnimalStats.income(data.animals[replaceUid :: string]) then
+			notify(player, "info", "It earns less than every fish in your aquarium, so it stays in your bag.")
+			return
+		end
 		data.pens[i] = uid
 		data.spots[replaceUid :: string] = nil
 		notify(player, "good", `{AnimalStats.name(data.animals[replaceUid :: string])} moved to your inventory.`)
@@ -277,6 +282,79 @@ local function onStore(player: Player, uid: string)
 	ZooService.refresh(player)
 end
 
+-- Removes bag fish (never tank fish) and pays for them, in one step with no yield. Returns the coins paid.
+local function sell(player: Player, data: any, uids: { string }): number
+	local total = 0
+	for _, uid in uids do
+		local a = data.animals[uid]
+		if a and not table.find(data.pens, uid) then
+			total += Progress.sellPrice(a)
+			data.animals[uid] = nil
+			data.spots[uid] = nil
+		end
+	end
+	if total > 0 then
+		data.coins += total
+		data.stats.coinsEarned += total
+		AnalyticsService.source(player, "sell_fish", total)
+		DataService.markDirty(player)
+	end
+	return total
+end
+
+local function onSellFish(player: Player, uid: string)
+	local data = DataService.get(player)
+	local a = data and data.animals[uid]
+	if data == nil or a == nil then
+		return
+	end
+	local coins = sell(player, data, { uid })
+	if coins > 0 then
+		notify(player, "good", `Sold {AnimalStats.name(a)} for 💰 {NumberFormat.short(coins)}!`)
+	end
+end
+
+local lastExcess: { [Player]: number } = {}
+local function onSellExcess(player: Player)
+	local data = DataService.get(player)
+	if data == nil or os.clock() - (lastExcess[player] or -math.huge) < 1 then -- the stand prompt has no Net.on limit
+		return
+	end
+	lastExcess[player] = os.clock()
+	local uids = Progress.excessUids(data)
+	local coins = sell(player, data, uids)
+	if coins > 0 then
+		Net.fire(player, "SoldFish", { count = #uids, coins = coins }) -- the client's big center popup
+	else
+		notify(player, "info", "No excess fish to sell.")
+	end
+end
+
+-- Sell stand: every SellPrompt in a SellStand-tagged model (WorldService builds them). The server
+-- re-checks distance: an exploiter can trigger a prompt from anywhere.
+local function hookSellStand(stand: Instance)
+	-- the model must be whole when it is parented (or the tag can sit on the prompt itself)
+	local prompt = if stand.Name == "SellPrompt" then stand else stand:FindFirstChild("SellPrompt", true)
+	if not (prompt and prompt:IsA("ProximityPrompt")) then
+		return
+	end
+	local at = prompt.Parent
+	prompt.Triggered:Connect(function(player)
+		local character = player.Character
+		local where = if at and at:IsA("BasePart")
+			then at.Position
+			elseif at and at:IsA("Attachment") then at.WorldPosition
+			elseif at and at:IsA("Model") then at:GetPivot().Position
+			else nil
+		if character == nil or where == nil then
+			return
+		end
+		if (character:GetPivot().Position - where).Magnitude <= prompt.MaxActivationDistance + 6 then
+			onSellExcess(player)
+		end
+	end)
+end
+
 function ZooService.start()
 	local function finite(n: any): boolean
 		return type(n) == "number" and n == n and math.abs(n) < 1e6
@@ -291,6 +369,17 @@ function ZooService.start()
 	Net.on("StoreFish", 4, function(uid)
 		return type(uid) == "string" and #uid <= 64
 	end, onStore)
+	Net.on("SellFish", 4, function(uid)
+		return type(uid) == "string" and #uid <= 64
+	end, onSellFish)
+	Net.on("SellExcess", 2, function()
+		return true
+	end, onSellExcess)
+	for _, stand in CollectionService:GetTagged("SellStand") do
+		hookSellStand(stand)
+	end
+	CollectionService:GetInstanceAddedSignal("SellStand"):Connect(hookSellStand)
+
 	Net.on("PlaceBest", 1, function()
 		return true
 	end, function(player)
@@ -326,9 +415,6 @@ function ZooService.start()
 		data.lastCollect = now
 		refreshVisuals(player, data)
 		DataService.markDirty(player)
-		if data.stats.casts == 0 and data.stats.hatches == 0 then
-			Analytics.onboarding(player, 1, "Joined")
-		end
 	end)
 
 	DataService.onRelease(function(player)
@@ -336,6 +422,7 @@ function ZooService.start()
 		rates[player] = nil
 	end)
 	Players.PlayerRemoving:Connect(function(player)
+		lastExcess[player] = nil
 		task.defer(function() -- after DataService's release callback has accrued
 			rates[player] = nil
 		end)

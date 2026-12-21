@@ -1,40 +1,25 @@
 --!strict
--- A real 3D egg in a ViewportFrame: egg silhouette (round bottom, narrower top), speckles, a soft shine
--- and hidden crack lines. Used as the dive lure and the hatch egg in the reveal.
+-- The sculpted egg (ReplicatedStorage.AnimalModels.Egg, made by tools/blender/build_egg.py) in a ViewportFrame:
+-- two shell halves with a zig-zag seam, wave bands, a starfish, a coral crown, a glowing core and hidden crack lines. Used as the dive lure and the hatch egg in the reveal.
 -- egg:idle(now, shake, calm) bobs, sways, spins and squashes it; egg:crack(0..1) shows the cracks;
 -- egg:setQuality(shine) dresses it for the egg's quality roll (plain / gold Shiny / rainbow Prismatic).
 -- egg:pop(layer, power, calm) hides it and throws shell shards out (callers add flash/rings/sound).
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local ContentProvider = game:GetService("ContentProvider")
 
 local Ui = require(script.Parent.Ui)
-local AnimalStats = require(game:GetService("ReplicatedStorage").Shared.Game.AnimalStats)
+local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 
 local INK = Color3.fromRGB(40, 30, 50)
 local CENTER = Vector3.new(0, 0.35, 0) -- middle of the egg (bottom -1, top 1.75)
 
-local function sphere(model: Model, size: Vector3, pos: Vector3, color: Color3): Part
-	local p = Instance.new("Part")
-	p.Anchored = true
-	p.CanCollide = false
-	p.CastShadow = false
-	p.Material = Enum.Material.SmoothPlastic
-	p.Size = size
-	p.Color = color
-	p.CFrame = CFrame.new(pos)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
-	p.Parent = model
-	return p
-end
-
--- radius of the egg surface at height h (bottom sphere r=1, top ellipsoid 0.85 x 1.3 centered at 0.45)
+-- Egg outline, the same formula as radius() in build_egg.py.
 local function radiusAt(h: number): number
-	local bottom = if math.abs(h) < 1 then math.sqrt(1 - h * h) else 0
-	local k = (h - 0.45) / 1.3
-	local top = if math.abs(k) < 1 then 0.85 * math.sqrt(1 - k * k) else 0
-	return math.max(bottom, top)
+	local t = math.clamp((h - 0.375) / 1.375, -1, 1)
+	return 1.04 * math.sqrt(1 - t * t) * (1 - 0.17 * t)
 end
 
 -- CFrame on the surface at angle a, height h, facing outward
@@ -56,11 +41,18 @@ export type Egg = {
 	pop: (self: Egg, layer: Instance, power: number, calm: boolean) -> (),
 	color: Color3,
 	quality: string,
-	shell: { Part },
-	speckles: { Part },
+	band: { from: number, span: number }?, -- the hues a rainbow tier cycles
+	shell: { BasePart }, -- tinted in the egg color
+	speckles: { BasePart }, -- bands and pearls, a lighter tint
+	top: { BasePart }, -- everything that lifts off when it opens
+	core: Part, -- the light inside
 	cracks: { Part },
 	seed: number,
 }
+
+task.spawn(function() -- the first egg must not pop in piece by piece
+	ContentProvider:PreloadAsync({ ReplicatedStorage:WaitForChild("AnimalModels"):WaitForChild("Egg") })
+end)
 
 local EggModel = {}
 EggModel.__index = EggModel
@@ -89,29 +81,38 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 		model = model,
 		color = color,
 		quality = "None",
+		band = nil,
 		shell = {},
 		speckles = {},
+		top = {},
 		cracks = {},
 		seed = math.random() * 10,
 	}, EggModel) :: any
 
-	-- shell: round bottom + taller, narrower top = egg silhouette
-	table.insert(self.shell, sphere(model, Vector3.new(2, 2, 2), Vector3.zero, color))
-	table.insert(self.shell, sphere(model, Vector3.new(1.7, 2.6, 1.7), Vector3.new(0, 0.45, 0), color))
-	model.PrimaryPart = self.shell[1]
-	-- speckles (fixed layout so every egg reads the same)
-	local rng = Random.new(7)
-	for _ = 1, 14 do
-		local a, h = rng:NextNumber(-2.2, 2.2), rng:NextNumber(-0.7, 1.4)
-		local s = rng:NextNumber(0.18, 0.34)
-		local p = sphere(model, Vector3.new(s, s * 1.2, 0.08), Vector3.zero, color)
-		p.CFrame = onSurface(a, h, 0)
-		table.insert(self.speckles, p)
+	for _, part in (ReplicatedStorage:WaitForChild("AnimalModels"):WaitForChild("Egg") :: Model):GetChildren() do
+		local p = part:Clone() :: BasePart
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		p.Material = Enum.Material.SmoothPlastic
+		p.Parent = model
+		if p.Name == "Top" or p.Name == "Bottom" then
+			table.insert(self.shell, p)
+		elseif p.Name == "TopTrim" or p.Name == "BottomTrim" then
+			table.insert(self.speckles, p)
+		end
+		if p.Name == "Top" or p.Name == "TopTrim" or p.Name == "Crown" then
+			table.insert(self.top, p)
+		end
 	end
-	-- shine: soft highlight upper left
-	local shine = sphere(model, Vector3.new(0.4, 0.75, 0.1), Vector3.zero, Color3.new(1, 1, 1))
-	shine.CFrame = onSurface(0.6, 0.95, 0.02) * CFrame.Angles(0, 0, math.rad(20))
-	shine.Transparency = 0.25
+	local core = Instance.new("Part")
+	core.Name = "Core"
+	core.Shape = Enum.PartType.Ball
+	core.Anchored, core.CanCollide, core.CanQuery, core.CanTouch, core.CastShadow = true, false, false, false, false
+	core.Material = Enum.Material.Neon
+	core.Size = Vector3.one * 1.5
+	core.CFrame = CFrame.new(0, 0.35, 0)
+	core.Parent = model
+	self.core = core
+	model.WorldPivot = CFrame.new()
 	-- crack: zigzag ring around the front, hidden until crack()
 	for i = 1, 14 do
 		local a = -2.1 + (i - 1) * (4.2 / 13)
@@ -145,6 +146,7 @@ function EggModel.setColor(self: Egg, color: Color3)
 	for _, p in self.speckles do
 		p.Color = spot
 	end
+	self.core.Color = color:Lerp(Color3.new(1, 1, 1), 0.7)
 end
 
 -- "None" keeps the plain egg; "Shiny" = gold shell with glowing speckles; "Prismatic" = rainbow
@@ -152,6 +154,7 @@ end
 function EggModel.setQuality(self: Egg, shine: string)
 	local tier = AnimalStats.shine[shine]
 	self.quality = if tier and tier.indexAs == "Prismatic" then "Prismatic" else shine -- rainbow tiers
+	self.band = AnimalBuilder.HUES[shine]
 	if shine == "None" or tier == nil then
 		return
 	end
@@ -159,7 +162,6 @@ function EggModel.setQuality(self: Egg, shine: string)
 		self:setColor(Color3.fromHex(tier.color :: string))
 	end
 	for _, p in self.speckles do
-		p.Material = Enum.Material.Neon
 		p.Color = Color3.fromHex("#FFF6C8")
 	end
 end
@@ -192,11 +194,20 @@ function EggModel.veins(self: Egg, color: Color3)
 	end
 end
 
+-- Prismatic runs the whole wheel; Celestial and Cosmic swing inside their own colors, like the animals.
+function EggModel.hue(self: Egg, now: number): number
+	local band = self.band
+	if band and band.span < 1 then
+		return band.from + band.span * (0.5 + 0.5 * math.sin(now * 3))
+	end
+	return (now * 0.5) % 1
+end
+
 -- Call every frame. shake 0..1 = anticipation (harder wobble, faster jitter).
 function EggModel.idle(self: Egg, now: number, shake: number, calm: boolean)
 	local t = now + self.seed
 	if self.quality == "Prismatic" then
-		local hue = (now * 0.5) % 1
+		local hue = self:hue(now)
 		self.color = Color3.fromHSV(hue, 0.55, 1)
 		for _, p in self.shell do
 			p.Color = self.color

@@ -17,15 +17,19 @@ local screen = Ui.screen("Announcer", 14)
 local queue: { any } = {}
 local visitPlot: RemoteEvent? = nil
 
--- a dive (underwater ambience) or a reveal screen is on: the catch banner waits
+-- a dive (underwater ambience), a reveal screen or an open panel is on: the catch banner waits (or leaves),
+-- so it never covers a panel header
 local function busy(): boolean
-	return Sfx.ambienceName() == "underwater" or playerGui:FindFirstChild("Reveal") ~= nil
+	return Sfx.ambienceName() == "underwater" or playerGui:FindFirstChild("Reveal") ~= nil or Ui.openScreen() ~= nil
 end
 
 local function show(msg: any)
 	local rarity = AnimalStats.rarity[msg.rarity]
 	local color = if rarity then Color3.fromHex(rarity.color) else Ui.colors.accent
 	local words = {}
+	if msg.grade then
+		table.insert(words, msg.grade)
+	end
 	if msg.shine and msg.shine ~= "None" then
 		table.insert(words, msg.shine)
 	end

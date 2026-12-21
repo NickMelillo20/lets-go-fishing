@@ -1,50 +1,52 @@
 --!strict
 -- Fishing, client side. On the dock a big CAST button shows (also E / gamepad X):
---   1. the character slides to the end of the dock facing the water and the camera swings to a
---      cinematic view over the lake
---   2. a timing meter bounces; press again near the top (PERFECT = x2 luck and shine chance)
---   3. the rod swings, the bobber flies out with a trail and splashes down
---   4. underwater dive (DiveScene): steer the sinking hook into a swimmer; that animal is your catch
---   5. the rarity reveal climbs to its tier, then you are taken home to place it (HoldFish)
--- The server rolls everything (FishStart / FishCast(elapsed) -> FishDive -> FishPick(i) -> FishResult).
+--   1. the character slides to the end of the dock and a timing meter bounces: press again near the top for more luck
+--   2. the rod swings and the bobber splashes down, then the hook sinks (DiveScene): tap a fish, or drag / W to look
+--      at older regions
+--   3. the hatch reveal (HatchStage), then you are taken home to place it (HoldFish)
+-- A Cover hides every change of scene. The server rolls everything (FishStart -> FishCast -> FishDive, FishSwim... ->
+-- FishPick(id) -> FishResult).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Progress = require(ReplicatedStorage.Shared.Game.Progress)
-local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Ui = require(script.Parent.Ui)
 local HatchStage = require(script.Parent.HatchStage)
 local FishingFx = require(script.Parent.FishingFx)
 local DiveScene = require(script.Parent.DiveScene)
 local Sfx = require(script.Parent.Sfx)
 local HoldFish = require(script.Parent.HoldFish)
-local RegionPicker = require(script.Parent.RegionPicker)
+local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local State = require(script.Parent.State)
 local ShopPanel = require(script.Parent.ShopPanel)
 
-local METER_H = 380
-local NO_REPLY = 3 -- s after the cast to wait for the server before giving up
-local STOP_GRACE = 0.2 -- s: ignore the press that started the meter
+local NO_REPLY = 3 -- s to wait for the server before giving up
 local CAST_DISTANCE = 30 -- studs from the dock end to where the bobber lands
-local meterCfg = Economy.fishing.meter
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local startRemote = remotes:WaitForChild("FishStart") :: RemoteEvent
 local castRemote = remotes:WaitForChild("FishCast") :: RemoteEvent
+local zoneRemote = remotes:WaitForChild("FishZone") :: RemoteEvent
 local pickRemote = remotes:WaitForChild("FishPick") :: RemoteEvent
 local superRemote = remotes:WaitForChild("UseSuperCast") :: RemoteEvent
+local prismaticRemote = remotes:WaitForChild("UsePrismaticEgg") :: RemoteEvent
 
 local player = Players.LocalPlayer
 local camera = Workspace.CurrentCamera
 
 local screen = Ui.screen("CastGame", 4) -- under panels (5), so an open panel covers the CAST button
 local busy = false
+local meterCfg = Economy.fishing.meter
+local METER_H = 380
+local STOP_GRACE = 0.2 -- s: ignore the press that started the meter
 local onDock = false
-local pressed: BindableEvent = Instance.new("BindableEvent") -- fires on cast input while busy
+local pressed: BindableEvent = Instance.new("BindableEvent") -- fires on cast input
 local pendingDive: any = nil
 local pendingResult: any = nil
 
@@ -75,9 +77,9 @@ local superButton = Ui.button("🌟 SUPER CAST", Color3.fromHex("#FFB020"), func
 		superRemote:FireServer(not player:GetAttribute("SuperArmed"))
 	end
 end, {
-	AnchorPoint = Vector2.new(0, 1),
-	Position = UDim2.new(0.5, 142, 1, -24),
-	Size = UDim2.fromOffset(170, 64),
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -142), -- above CAST and its [E] hint: the jump button and thumbstick own the corners
+	Size = UDim2.fromOffset(170, 56),
 	Visible = false,
 	Parent = screen,
 })
@@ -102,6 +104,54 @@ task.spawn(function()
 	end
 end)
 
+-- Prismatic Egg: arm the next cast's guaranteed Prismatic (+x2 income). Shown only while you own one or it is armed.
+local prismaticButton = Ui.button("🌈 PRISMATIC EGG", Color3.fromHex("#FFB020"), function()
+	if (State.data and State.data.prismaticEggs or 0) > 0 or player:GetAttribute("PrismaticArmed") == true then
+		prismaticRemote:FireServer(not player:GetAttribute("PrismaticArmed"))
+	end
+end, {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Position = UDim2.new(0.5, 0, 1, -208), -- stacked above the super button, still clear of the corners
+	Size = UDim2.fromOffset(230, 56),
+	Visible = false,
+	Parent = screen,
+})
+local prismaticStroke = Ui.stroke(Color3.fromHex("#FFFFFF"), 3)
+prismaticStroke.Parent = prismaticButton
+local prismaticGradient = Ui.make("UIGradient", {
+	Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromHex("#FFD24A")),
+		ColorSequenceKeypoint.new(0.25, Color3.fromHex("#FF6AD5")),
+		ColorSequenceKeypoint.new(0.5, Color3.fromHex("#5BD8FF")),
+		ColorSequenceKeypoint.new(0.75, Color3.fromHex("#7CFF9B")),
+		ColorSequenceKeypoint.new(1, Color3.fromHex("#FFD24A")),
+	}),
+	Parent = prismaticStroke,
+})
+if not Ui.calm() then
+	TweenService:Create(
+		prismaticGradient,
+		TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
+		{ Rotation = 360 }
+	):Play()
+end
+local function refreshPrismatic()
+	local count = State.data and State.data.prismaticEggs or 0
+	local armed = player:GetAttribute("PrismaticArmed") == true
+	prismaticButton.Text = if armed then "ARMED: Prismatic!" else `🌈 PRISMATIC EGG x{count}`
+	prismaticStroke.Thickness = if armed then 6 else 3
+	prismaticButton.Visible = castButton.Visible and (count > 0 or armed)
+end
+player:GetAttributeChangedSignal("PrismaticArmed"):Connect(refreshPrismatic)
+task.spawn(function()
+	while true do
+		if castButton.Visible then
+			refreshPrismatic()
+		end
+		task.wait(0.5)
+	end
+end)
+
 local function showButton(visible: boolean)
 	castButton.Visible = visible
 	keyHint.Visible = visible
@@ -109,7 +159,7 @@ local function showButton(visible: boolean)
 	if visible then
 		refreshSuper()
 	end
-	RegionPicker.setVisible(visible)
+	refreshPrismatic()
 end
 
 -- ---------------------------------------------------------------- helpers
@@ -152,16 +202,13 @@ local function meter(parent: Instance): (Frame, (number) -> ())
 	-- not Ui.fit: the meter lives one cast, so a viewport listener per cast would leak
 	Ui.make("UIScale", { Scale = Ui.scaleFactor(), Parent = bar })
 	local data = State.data
-	if data then -- which region this cast fishes, and its depth range
-		local egg, auto = RegionPicker.current(data)
-		local text = if auto
-			then `🌊 Auto (cast power)\n{RegionPicker.autoRangeText(data)}`
-			else `🌊 {egg.name}\n{RegionPicker.rangeText(data, egg.id)}`
-		Ui.label(text, {
+	if data then -- the region this cast opens
+		local egg = AnimalStats.fishingRegion(data)
+		Ui.label(`🌊 {egg.name}`, {
 			AnchorPoint = Vector2.new(0.5, 1),
 			Position = UDim2.new(0.5, 0, 0, -12),
-			Size = UDim2.fromOffset(240, 56),
-			TextColor3 = if auto then Ui.colors.text else Color3.fromHex(egg.color),
+			Size = UDim2.fromOffset(240, 34),
+			TextColor3 = Color3.fromHex(egg.color),
 			Parent = bar,
 		})
 	end
@@ -256,7 +303,7 @@ local function waitPress(timeout: number): boolean
 	return got
 end
 
-local function cast()
+local function castInner()
 	local character = player.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -267,9 +314,11 @@ local function cast()
 		return
 	end
 	busy = true
+	player:SetAttribute("Casting", true) -- the Hud hides the goal text
 	showButton(false)
 	pendingDive = nil
 	pendingResult = nil
+	DiveScene.reset()
 	startRemote:FireServer()
 
 	-- 1. slide to the dock end, swing the camera out over the water
@@ -290,15 +339,15 @@ local function cast()
 	)
 	tween(camera, 0.55, { CFrame = camGoal }, Enum.EasingStyle.Sine)
 
-	-- 2. timing meter
+	-- 2. timing meter: stop it near the top for more luck
 	local meterFrame, setValue = meter(screen)
-	local meterStart = os.clock()
+	local started = os.clock()
 	local meterConn = RunService.RenderStepped:Connect(function()
-		setValue(Progress.meterValue(os.clock() - meterStart))
+		setValue(Progress.meterValue(os.clock() - started))
 	end)
 	task.wait(STOP_GRACE)
 	waitPress(meterCfg.timeout - STOP_GRACE)
-	local elapsed = os.clock() - meterStart
+	local elapsed = os.clock() - started
 	meterConn:Disconnect()
 	setValue(Progress.meterValue(elapsed))
 	castRemote:FireServer(elapsed)
@@ -308,20 +357,76 @@ local function cast()
 		meterFrame:Destroy()
 	end)
 
-	-- 3. rod swing + bobber flight + splash (CAST_ANIM on the server: 1.4 s)
-	tween(camera, 0.12, { FieldOfView = 62 })
-	FishingFx.swing(weld)
-	tween(camera, 0.4, { FieldOfView = 70 })
-	local bobber, line = FishingFx.makeBobber(tip, Color3.fromHex(grade.color))
-	FishingFx.fly(bobber, line, tip.WorldPosition, water, 0.7, 14)
-	FishingFx.splash(water, Color3.fromHex(grade.color))
-	Sfx.play("splash")
-	tween(camera, 0.6, {
-		CFrame = CFrame.lookAt(camGoal.Position + Vector3.new(0, 2, 0), water),
-	}, Enum.EasingStyle.Sine)
-	task.wait(0.25)
-
-	-- 4. wait for the server's dive, steer the lure into a swimmer, then the hatch reveal
+	-- 3. the cast, one motion (<= 1.3 s, CAST_ANIM on the server is 1.4 s):
+	--    wind-up 0.25 s (rod back over the shoulder, lean back, camera eases out)
+	--    -> whip 0.08 s -> bobber flies 0.7 s on an arc (line + tinted trail) -> splash + bob 0.25 s.
+	--    A tap, or the character dying, skips to the dive. Reduced motion: a quick 0.35 s lob, no lean/camera.
+	local calm = Ui.calm()
+	local gradeColor = Color3.fromHex(grade.color)
+	local skip = false
+	local skipConn = pressed.Event:Connect(function()
+		skip = true
+	end)
+	local diedConn = humanoid.Died:Connect(function()
+		skip = true
+	end)
+	local function nap(seconds: number) -- a wait a tap cuts short
+		local t0 = os.clock()
+		while not skip and os.clock() - t0 < seconds do
+			task.wait()
+		end
+	end
+	local bobber: BasePart? = nil
+	if not skip then
+		if not calm then
+			FishingFx.setRodAngle(weld, 130, 0.25)
+			tween(hrp, 0.25, { CFrame = stand * CFrame.Angles(math.rad(-10), 0, 0) }, Enum.EasingStyle.Sine)
+			tween(camera, 0.25, { FieldOfView = 76, CFrame = camera.CFrame * CFrame.new(0, 0.4, 2.5) })
+			Sfx.play("tick", 0.7)
+			nap(0.25)
+		end
+		-- whip forward and launch
+		if not calm then
+			FishingFx.setRodAngle(weld, 20, 0.12)
+			tween(hrp, 0.12, { CFrame = stand * CFrame.Angles(math.rad(8), 0, 0) }, Enum.EasingStyle.Back)
+			tween(camera, 0.12, { FieldOfView = 62, CFrame = camGoal }, Enum.EasingStyle.Quad)
+			Sfx.play("whoosh", 1 + math.random() * 0.1)
+			nap(0.08)
+		end
+		local line
+		bobber, line = FishingFx.makeBobber(tip, gradeColor)
+		local thrown = bobber :: BasePart
+		local flight = if calm then 0.35 else 0.7
+		local landed = false
+		task.spawn(function()
+			FishingFx.fly(thrown, line, tip.WorldPosition, water, flight, if calm then 6 else 14)
+			landed = true
+		end)
+		if not calm then
+			tween(hrp, 0.3, { CFrame = stand })
+			tween(camera, 0.5, { FieldOfView = 70 })
+			FishingFx.setRodAngle(weld, 40, 0.4)
+		end
+		local t0 = os.clock()
+		while not landed and not skip and os.clock() - t0 < flight + 0.3 do
+			task.wait()
+		end
+		if landed and not skip then
+			FishingFx.splash(water, gradeColor)
+			Sfx.play("splash")
+			if not calm then
+				-- the bobber settles with a little bob
+				tween(thrown, 0.12, { Position = water + Vector3.new(0, -0.5, 0) }, Enum.EasingStyle.Quad)
+				nap(0.12)
+				tween(thrown, 0.13, { Position = water + Vector3.new(0, 0.1, 0) }, Enum.EasingStyle.Back)
+				nap(0.13)
+			end
+		end
+	end
+	skipConn:Disconnect()
+	diedConn:Disconnect()
+	tween(hrp, 0.1, { CFrame = stand })
+	tween(camera, 0.2, { FieldOfView = 70 })
 	local function waitFor(get: () -> any): any
 		local waited = os.clock()
 		while get() == nil and os.clock() - waited < NO_REPLY do
@@ -334,39 +439,69 @@ local function cast()
 	end)
 	local function cleanup()
 		rod:Destroy()
-		bobber:Destroy()
+		if bobber then
+			bobber:Destroy()
+		end
 		humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = walkSpeed, jumpPower, jumpHeight
 		humanoid.AutoRotate = true
 		camera.CameraType = Enum.CameraType.Custom
 		camera.FieldOfView = 70
 		busy = false
+		player:SetAttribute("Casting", nil)
 		showButton(onDock)
 	end
 	if dive == nil then
+		pickRemote:FireServer(0)
 		cleanup()
 		return
 	end
 
-	-- bobber dips while the dive plays over the screen
-	local bobConn = RunService.RenderStepped:Connect(function()
-		bobber.Position = Vector3.new(water.X, water.Y + math.sin(os.clock() * 9) * 0.25 - 0.3, water.Z)
-	end)
-	DiveScene.play(screen, dive, function(index: number)
-		pickRemote:FireServer(index)
-	end)
-	bobConn:Disconnect()
-	local res = waitFor(function()
-		return pendingResult
+	-- 4. the underwater view; the screen is covered when it returns a catch
+	local res = DiveScene.play(dive, function(eggId: string)
+		zoneRemote:FireServer(eggId)
+	end, function(id: number): any
+		pendingResult = nil
+		pickRemote:FireServer(id)
+		return waitFor(function()
+			return pendingResult
+		end)
+	end, function(): boolean
+		return pendingResult ~= nil and pendingResult.closed == true
 	end)
 	if res == nil or res.result == nil then
-		cleanup() -- nothing hooked: it got away, cast again
+		pickRemote:FireServer(0)
+		cleanup()
 		return
 	end
-	rod:Destroy()
-	HatchStage.play(res.result, res.egg, res.luck, true, function()
+	-- 5. hatch it, then home
+	HatchStage.play(res.result, res.egg, function()
 		cleanup()
 		HoldFish.start(res.result) -- teleport home carrying the catch; the player places it
 	end)
+end
+
+-- A script error mid-cast must never strand the player frozen: restore everything and tell the server to drop the dive.
+local function cast()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	local walkSpeed, jumpPower, jumpHeight = nil, nil, nil
+	if humanoid then
+		walkSpeed, jumpPower, jumpHeight = humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight
+	end
+	local ok, err = pcall(castInner)
+	if not ok then
+		warn("[CastGame] cast failed: " .. tostring(err))
+		if humanoid and humanoid.Parent and walkSpeed then
+			humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = walkSpeed, jumpPower, jumpHeight
+			humanoid.AutoRotate = true
+		end
+		camera.CameraType = Enum.CameraType.Custom
+		camera.FieldOfView = 70
+		busy = false
+		player:SetAttribute("Casting", nil)
+		pickRemote:FireServer(0)
+		showButton(onDock)
+	end
 end
 
 -- ---------------------------------------------------------------- input + dock detection
@@ -409,6 +544,7 @@ task.spawn(function()
 		end
 		if now ~= onDock then
 			onDock = now
+			player:SetAttribute("OnDock", now) -- the hotbar makes room for CAST
 			showButton(now and not busy)
 		end
 		task.wait(0.15)
@@ -416,6 +552,8 @@ task.spawn(function()
 end)
 
 local CastGame = {}
+
+CastGame.fish = DiveScene.fish
 
 function CastGame.dive(dive: any)
 	pendingDive = dive

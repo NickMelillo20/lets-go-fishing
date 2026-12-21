@@ -4,81 +4,282 @@
 return {
 	startingPens = 3, -- aquarium slots before any capacity upgrade
 
-	-- Species.baseIncome = rarity[r] x region[i] coins/s, whole numbers (tests/config.spec.luau checks every
-	-- species). Each region's 2nd Common (in Species order) earns commonSecond instead of rarity.Common.
-	-- Region 1: 5, 10, 15, 25, 40, 60, 100, Secret 200, all in 5s (user call 2026-12-19); variant x Shines.incomeMult (1 / 3 / 10), so a
-	-- Prismatic Mythic earns 1,000/s. A region's Secret is out-earned by an Epic 3 regions deeper and a
-	-- Common 4 regions deeper.
-	income = {
-		rarity = { Common = 5, Uncommon = 15, Rare = 25, Epic = 40, Legendary = 60, Mythic = 100, Secret = 200 },
-		commonSecond = 10,
-		region = { 1, 2, 5, 15, 50, 150, 500, 2000 },
-	},
-
-	-- cost(n) = Formulas.niceRound(base * growth^n), n = current level; `prices` lists every price instead. Cheap early,
-	-- steep from region 3.
+	-- `prices` lists every price (or cost(n) = Formulas.niceRound(base * growth^n) when `base`/`growth` are given).
+	-- Pacing v5 (2026-12-20, tools/simulate_economy.luau, fast player): something affordable every 30-90 s until about
+	-- minute 25, waits grow from minute 25-30 (2-4 min by region 8), region 8 at about 1.1-1.2 h, region 16 at about 8 h.
+	-- Early prices are cheap on purpose; the deep pond levels and last rods are the grind.
 	upgrades = {
-		rod = { maxLevel = 16 }, -- level = index into `rods` - 1; prices live in `rods`
-		reel = { base = 50, growth = 3.6, maxLevel = 10, perLevel = 0.9 }, -- hook travel time x0.9 per level
-		-- Aquarium capacity (station in front of each tank): +1 slot per level, capped at 14 slots (user call
-		-- 2026-12-18): the 4th before region 2, the 5th before region 3, then about one every 13 minutes
-		pens = {
-			maxLevel = 11,
+		rod = { maxLevel = 28 }, -- level = index into `rods` - 1; prices live in `rods`
+		-- the Hook upgrade: time between fish x0.95 per level, and each level has its own hook color (from level 0).
+		-- 20 levels: the first four in the first minute (25 to 2.5K), then about one every 5-10 minutes
+		reel = {
+			maxLevel = 20,
 			prices = {
-				10000,
-				100000,
-				850000,
-				4500000,
+				25,
+				100,
+				500,
+				2500,
+				4000,
+				5000,
+				15000,
+				30000,
+				75000,
+				200000,
+				500000,
+				2500000,
+				4000000,
+				9500000,
+				20000000,
 				25000000,
-				50000000,
-				150000000,
-				250000000,
-				950000000,
-				1500000000,
-				3000000000,
+				30000000,
+				200000000,
+				700000000,
+				4500000000,
+			},
+			perLevel = 0.95,
+			colors = {
+				"#AEB8C8",
+				"#C9A27A",
+				"#E8854A",
+				"#F2B33D",
+				"#3ED34A",
+				"#2BB673",
+				"#2FD6FF",
+				"#1FA4C9",
+				"#4F7BFF",
+				"#7A5CFF",
+				"#B05CFF",
+				"#D94DFF",
+				"#FF5CB8",
+				"#FF7A7A",
+				"#FF4D4D",
+				"#FF8C1A",
+				"#C6FF3D",
+				"#7DFFB0",
+				"#FFD23F",
+				"#FFF3A0",
+				"#FFFFFF",
 			},
 		},
-		-- +20% pond Reach per second per level: on rods in 5s the result is always a whole number
-		train = { maxLevel = 5, perLevel = 0.2, prices = { 45000, 350000, 3500000, 9000000, 30000000 } },
-		income = { base = 2500, growth = 2.3, maxLevel = 50, perLevel = 0.1 }, -- +10% income per level
+		-- Aquarium capacity (station in front of each tank): +1 slot per level, capped at 14 slots (user call
+		-- 2026-12-18): the 4th and 5th in the first minute (1K, 25K), then about one every 10 minutes, the last near 2 h
+		pens = {
+			maxLevel = 17,
+			prices = {
+				1000,
+				10000,
+				50000,
+				100000,
+				500000,
+				1000000,
+				2000000,
+				20000000,
+				200000000,
+				2000000000,
+				25000000000,
+				250000000000,
+				3000000000000,
+				30000000000000,
+				100000000000000,
+				500000000000000,
+				1000000000000000,
+			},
+		},
+		-- The pond: one level per region (level 0 = region 1's pond ... 15 = region 16). Price and Reach per second per
+		-- level live in `pond`; the id stays "train" (remote BuyUpgrade, data.upgrades.train).
+		train = { maxLevel = 15 },
+		income = {
+			prices = {
+				500,
+				1000,
+				5000,
+				10000,
+				25000,
+				100000,
+				500000,
+				1000000,
+				3500000,
+				4000000,
+				9500000,
+				10000000,
+				15000000,
+				20000000,
+				25000000,
+				30000000,
+				35000000,
+				40000000,
+				45000000,
+				50000000,
+				55000000,
+				60000000,
+				65000000,
+				70000000,
+				75000000,
+				80000000,
+				100000000,
+				200000000,
+				250000000,
+				300000000,
+				650000000,
+				750000000,
+				850000000,
+				900000000,
+				3500000000,
+				4000000000,
+				4500000000,
+				5000000000,
+				5500000000,
+				8500000000,
+				9000000000,
+				9500000000,
+				10000000000,
+				15000000000,
+				25000000000,
+				30000000000,
+				35000000000,
+				40000000000,
+				45000000000,
+				50000000000,
+				55000000000,
+				60000000000,
+				70000000000,
+				95000000000,
+				450000000000,
+				900000000000,
+				950000000000,
+				1000000000000,
+				1500000000000,
+				3000000000000,
+				4000000000000,
+				4500000000000,
+				5000000000000,
+				5500000000000,
+				6000000000000,
+				15000000000000,
+				25000000000000,
+				55000000000000,
+				80000000000000,
+				85000000000000,
+				95000000000000,
+				150000000000000,
+				200000000000000,
+				250000000000000,
+				300000000000000,
+				350000000000000,
+				400000000000000,
+				450000000000000,
+				650000000000000,
+				3000000000000000,
+				4000000000000000,
+				8500000000000000,
+				9000000000000000,
+				15000000000000000,
+				45000000000000000,
+				75000000000000000,
+				350000000000000000,
+				700000000000000000,
+				950000000000000000,
+				4000000000000000000,
+				6500000000000000000,
+				7000000000000000000,
+				25000000000000000000,
+				60000000000000000000,
+				65000000000000000000,
+				95000000000000000000,
+				200000000000000000000,
+				350000000000000000000,
+				500000000000000000000,
+				1000000000000000000000,
+			},
+			maxLevel = 100,
+			perLevel = 0.05,
+		}, -- +5% income per level: 50, 80, 100, 200 ... ~25 levels in the first minute, then one every 1-3 minutes; level 100 costs about 350Qi (big numbers like Snipe for Animals)
 		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
-		-- prices alternate so a new look comes about every 10 minutes, the first at 5-8 (user call 2026-12-18)
-		water = { maxLevel = 7, prices = { 15000, 350000, 4500000, 20000000, 85000000, 250000000, 300000000 } },
-		plants = { maxLevel = 6, prices = { 7500, 75000, 1500000, 10000000, 50000000, 150000000 } },
+		-- prices alternate so a new look comes about every 10 minutes, the first at 5-10 (user call 2026-12-18)
+		water = { maxLevel = 7, prices = { 1000, 5000, 15000, 35000, 65000, 100000, 500000 } },
+		plants = { maxLevel = 6, prices = { 1000, 5000, 15000, 35000, 65000, 100000 } },
 	},
 
-	-- Bought in order. luck multiplies Rare+ weights; train = reach (m) gained per second of pond training
-	-- (x training.perSecond). 1, then multiples of 5 (user call 2026-12-19), each a clear jump: 4 new ones in the
-	-- first 10 minutes, the last around region 8.
-	-- Saves store the rod level (index - 1): adding or removing a rod needs a migration.
+	-- Bought in order (user prices 2026-12-20). `luck` is the number shown on the rod (x1, then x5 to x500); `real` is what drop
+	-- rolls use (AnimalStats.castLuck): the old 1 to 10 ladder, so the bigger shown luck changes no odds. Rods give no
+	-- Reach: the pond does (`pond`). Bamboo is paid by the first quest.
+	-- Saves store the rod level (index - 1): adding or removing a rod needs a migration (none before launch).
 	rods = {
-		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, train = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 1.1, train = 5 },
-		{ id = "Driftwood", name = "Driftwood Rod", price = 1000, luck = 1.2, train = 10 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 8000, luck = 1.3, train = 15 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 25000, luck = 1.4, train = 20 },
-		{ id = "Carbon", name = "Carbon Rod", price = 100000, luck = 1.5, train = 25 },
-		{ id = "Coral", name = "Coral Rod", price = 500000, luck = 1.75, train = 30 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 4000000, luck = 2, train = 35 },
-		{ id = "Pearl", name = "Pearl Rod", price = 9000000, luck = 2.25, train = 40 },
-		{ id = "Riptide", name = "Riptide Rod", price = 20000000, luck = 2.5, train = 50 },
-		{ id = "Storm", name = "Storm Rod", price = 55000000, luck = 2.75, train = 60 },
-		{ id = "Nautilus", name = "Nautilus Rod", price = 150000000, luck = 3, train = 75 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 300000000, luck = 3.25, train = 100 },
-		{ id = "Kraken", name = "Kraken Rod", price = 650000000, luck = 3.5, train = 125 },
-		{ id = "Maelstrom", name = "Maelstrom Rod", price = 1500000000, luck = 4, train = 150 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 2000000000, luck = 4.5, train = 200 },
-		{ id = "Trident", name = "Trident Rod", price = 3000000000, luck = 5, train = 250 },
+		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, real = 1 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 5, real = 1.1 },
+		{ id = "Willow", name = "Willow Rod", price = 500, luck = 10, real = 1.15 },
+		{ id = "Reed", name = "Reed Rod", price = 2500, luck = 15, real = 1.2 },
+		{ id = "Cork", name = "Cork Rod", price = 5000, luck = 20, real = 1.25 },
+		{ id = "Brass", name = "Brass Rod", price = 10000, luck = 25, real = 1.3 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 25000, luck = 30, real = 1.35 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 50000, luck = 35, real = 1.4 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 100000, luck = 40, real = 1.45 },
+		{ id = "Carbon", name = "Carbon Rod", price = 200000, luck = 45, real = 1.5 },
+		{ id = "Coral", name = "Coral Rod", price = 500000, luck = 50, real = 1.75 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 4000000, luck = 55, real = 2 },
+		{ id = "Pearl", name = "Pearl Rod", price = 15000000, luck = 60, real = 2.25 },
+		{ id = "Riptide", name = "Riptide Rod", price = 70000000, luck = 65, real = 2.5 },
+		{ id = "Storm", name = "Storm Rod", price = 600000000, luck = 70, real = 2.75 },
+		{ id = "Nautilus", name = "Nautilus Rod", price = 1000000000, luck = 75, real = 3 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 10000000000, luck = 80, real = 3.25 },
+		{ id = "Kraken", name = "Kraken Rod", price = 100000000000, luck = 85, real = 3.5 },
+		{ id = "Maelstrom", name = "Maelstrom Rod", price = 500000000000, luck = 90, real = 4 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 1000000000000, luck = 95, real = 4.5 },
+		{ id = "Trident", name = "Trident Rod", price = 5000000000000, luck = 100, real = 5 },
+		{ id = "Ember", name = "Ember Rod", price = 10000000000000, luck = 150, real = 5.5 },
+		{ id = "Glacier", name = "Glacier Rod", price = 50000000000000, luck = 200, real = 6 },
+		{ id = "Atlantean", name = "Atlantean Rod", price = 100000000000000, luck = 250, real = 6.5 },
+		{ id = "Bone", name = "Bone Rod", price = 250000000000000, luck = 300, real = 7 },
+		{ id = "Dragonscale", name = "Dragonscale Rod", price = 500000000000000, luck = 350, real = 7.5 },
+		{ id = "Stormforged", name = "Stormforged Rod", price = 1000000000000000, luck = 400, real = 8 },
+		{ id = "Starlight", name = "Starlight Rod", price = 5000000000000000, luck = 450, real = 9 },
+		{ id = "Void", name = "Void Rod", price = 10000000000000000, luck = 500, real = 10 },
 	},
 
-	-- Reach = max cast depth (m). Raised AFK at the training pond: rod.train x perSecond each second
-	-- x (1 + train upgrade) (a new player gains 1 m/s).
+	-- Pond levels (data.upgrades.train): level n is the pond of region n + 1, bought in order. reach = m gained per
+	-- second standing at the pond. Level 0 is the free start pond.
+	pond = {
+		{ price = 0, reach = 1 },
+		{ price = 500, reach = 5 },
+		{ price = 1000, reach = 10 },
+		{ price = 10000, reach = 15 },
+		{ price = 50000, reach = 20 },
+		{ price = 100000, reach = 25 },
+		{ price = 1000000, reach = 30 },
+		{ price = 5000000, reach = 35 },
+		{ price = 10000000, reach = 40 },
+		{ price = 50000000, reach = 45 },
+		{ price = 100000000, reach = 50 },
+		{ price = 1000000000, reach = 75 },
+		{ price = 15000000000, reach = 150 },
+		{ price = 150000000000, reach = 500 },
+		{ price = 1500000000000, reach = 2500 },
+		{ price = 15000000000000, reach = 8000 },
+	},
+
+	-- Reach = max cast depth (m). Raised AFK at the training pond: `pond[level].reach` each second
+	-- (a new player gains 1 m/s).
 	training = {
 		startReach = 0,
-		perSecond = 1,
 		radius = 10,
 		-- pop-up at the pond: claim it for mult x Reach. minGap..maxGap = random s between pop-ups, window = s it stays
-		boost = { mult = 2, seconds = 5, minGap = 8, maxGap = 18, window = 4 },
+		boost = { mult = 2, seconds = 5, minGap = 15, maxGap = 21, window = 4 },
+	},
+
+	-- Free item on the floor of the fishing lake (back left corner seen from the dock), per player, back every
+	-- `seconds`. Walk over it (within `radius` studs) to claim it.
+	-- One of `rewards` by weight: a random 2x boost, flat Reach (s of pond training), flat coins (s of income),
+	-- or an egg from your deepest region that is at least Shiny.
+	pickup = {
+		seconds = 3600,
+		position = { x = -34, y = -22, z = -118 }, -- lake floor: WorldService LAKE_*
+		radius = 7,
+		rewards = {
+			{ id = "boost", weight = 35, boosts = { "luck", "coins", "reach" }, seconds = 600 },
+			{ id = "reach", weight = 30, trainSeconds = 180 },
+			{ id = "coins", weight = 25, coinSeconds = 600, minCoins = 500 },
+			{ id = "egg", weight = 10 },
+		},
 	},
 
 	-- Collection milestones: one every `every` unique discoveries (species x variant), forever. Each gives
@@ -88,16 +289,16 @@ return {
 		every = 5,
 		luckEach = 0.01,
 		rewards = {
-			{ coins = 250 }, -- 5
-			{ coins = 1000 }, -- 10
-			{ coins = 5000 }, -- 15
-			{ title = "Collector", reach = 500 }, -- 20
-			{ coins = 25000 }, -- 25
-			{ decoration = "TreasureChest", reach = 1000 }, -- 30
-			{ coins = 100000 }, -- 35
-			{ cosmetic = "GoldenHook", reach = 1500 }, -- 40
-			{ coins = 500000 }, -- 45
-			{ coins = 2500000 }, -- 50
+			{ coins = 250, reach = 25 }, -- 5
+			{ coins = 1000, reach = 50 }, -- 10
+			{ coins = 5000, reach = 100 }, -- 15
+			{ title = "Collector", reach = 250 }, -- 20
+			{ coins = 25000, reach = 250 }, -- 25
+			{ decoration = "TreasureChest", reach = 250 }, -- 30
+			{ coins = 100000, reach = 500 }, -- 35
+			{ cosmetic = "GoldenHook", reach = 500 }, -- 40
+			{ coins = 500000, reach = 1000 }, -- 45
+			{ coins = 2500000, reach = 1000 }, -- 50
 			{ reach = 2500 }, -- 55
 			{ reach = 2500 }, -- 60
 			{ reach = 2500 }, -- 65
@@ -107,7 +308,28 @@ return {
 			{ reach = 5000 }, -- 85
 			{ reach = 5000 }, -- 90
 			{ reach = 5000 }, -- 95
-			{ title = "OceanLegend" }, -- 100
+			{ title = "OceanLegend", reach = 5000 }, -- 100
+			-- regions 9-16 (roster v5): Reach sized for million-metre zones; after 200 only the +1% luck
+			{ reach = 10000 }, -- 105
+			{ reach = 10000 }, -- 110
+			{ reach = 10000 }, -- 115
+			{ reach = 10000 }, -- 120
+			{ reach = 25000 }, -- 125
+			{ reach = 25000 }, -- 130
+			{ reach = 25000 }, -- 135
+			{ reach = 25000 }, -- 140
+			{ reach = 50000 }, -- 145
+			{ reach = 50000 }, -- 150
+			{ reach = 50000 }, -- 155
+			{ reach = 50000 }, -- 160
+			{ reach = 100000 }, -- 165
+			{ reach = 100000 }, -- 170
+			{ reach = 100000 }, -- 175
+			{ reach = 100000 }, -- 180
+			{ reach = 250000 }, -- 185
+			{ reach = 250000 }, -- 190
+			{ reach = 250000 }, -- 195
+			{ title = "MythMaster", reach = 500000 }, -- 200
 		},
 	},
 
@@ -115,13 +337,15 @@ return {
 
 	-- Super Lucky Cast token (daily quests, streak day 7, Robux): one cast at x luck, x shine chance.
 	superCast = { luck = 5, shine = 3 },
-	-- New players: no Shiny yet -> shine chance x boost for the first catches, a sure Shiny by catch `sure`
-	-- (or on their first Super Lucky Cast).
-	firstShiny = { boost = 15, sure = 6 },
+	-- Prismatic Egg token (Robux): the next cast's catch is Prismatic (species is a normal roll), income x bonus on top.
+	prismaticEgg = { bonus = 2 },
+	-- New players: a sure Shiny by catch `sure` (or on their first Super Lucky Cast).
+	firstShiny = { sure = 6 },
+	-- Fishing: a still underwater view per region. Fish swim in from one side and out of the other until you tap
+	-- one; no timer. Every fish is a full server roll at your luck: the one you tap is the one you get.
 	fishing = {
-		minPower = 0.7, -- weakest cast still reaches 70% of reach; the timing meter sets the rest
-		-- Timing meter: ping-pong 0..1 over `period` s. Highest grade whose `at` <= value wins;
-		-- mult multiplies luck and shine chance.
+		-- Timing meter on the dock: ping-pong 0..1 over `period` s. Highest grade whose `at` <= value wins;
+		-- mult multiplies luck and shine chance of every fish of that cast.
 		meter = {
 			period = 1.2,
 			timeout = 6, -- s before the meter casts by itself
@@ -132,29 +356,34 @@ return {
 				{ id = "OK", at = 0, mult = 1, color = "#AEB6CE" },
 			},
 		},
-		-- Dive: the hook sinks for (aimSeconds + sink s); hold S / Down to sink faster (boostSpeed x).
-		-- `targets` swimmers, each a full server roll at the cast's luck: the one you hook is the one you get.
-		-- spawnSpacing: swimmer i appears after i * spacing of base-speed travel (the server checks the
-		-- earliest possible catch time from it).
-		dive = { aimSeconds = 5, targets = 8, boostSpeed = 2.2, pace = 1.6 }, -- pace: on-screen dive is this much slower
+		swim = {
+			gap = 2.2, -- s between fish (x upgrades.reel.perLevel per Reel level: more fish swim by)
+			cross = 8, -- s a fish takes from one side to the other
+			burst = 4, -- entering a region fills the view: this many fish, burstGap s apart,
+			burstGap = 0.35,
+			burstEvery = 6, -- but at most once per this many s, so hopping regions is no free re-roll
+		},
+		superFish = 1, -- a Super Lucky Cast buffs every fish of the one cast it is spent on (flag, not a count)
 		depthLuck = 1, -- luck x(1 + depthLuck * zoneFrac): deep in a zone = up to 2x luck
-		sinkBase = 1, -- hook travel seconds = min(sinkMax, sinkBase + depth * sinkPerMeter) * reel^level
-		sinkPerMeter = 1 / 60,
-		sinkMax = 5,
 	},
 
 	-- hatch of a catch (client HatchStage), seconds per part; the server waits Progress.revealSeconds
 	reveal = {
-		slam = 0.35, -- egg falls in
-		bounce = 0.45, -- per bounce
-		bounces = 3,
-		flips = { 0.07, 0.07, 0.08, 0.09, 0.1, 0.12, 0.15, 0.19, 0.25, 0.33 }, -- silhouettes, slowing down
-		color = 0.6, -- the real one spins and gains its color
-		special = 0.7, -- "HUGE!", only when the size or mutation is not normal
-		climb = 0.95, -- per quality tier the egg ranks up before it hatches ("GOOD!", "GREAT!", ...): rarer = longer
+		slam = 0.6, -- the egg bursts out of the ground
+		bounce = 0.4, -- per wobble
+		bounces = 4, -- one after it lands, the rest crack it open after the last rank-up
+		leap = 0.6, -- the fish jumps out of the shell
+		charge = 0.5, -- per tag the egg passes on the way to the real one
+		suspense = 1.1, -- Legendary and up: the lights go down just before it bursts
+		climb = 1.2, -- per long stage: the real tag, then Shiny or better, a mutation and a size that is not Normal
 		name = 0.55, -- letters fill in
 		hold = 1.8, -- result stays up, then you go home (a tap goes sooner)
 	},
+
+	-- Selling a fish that is not in the tank (hatch SELL, My Fish, the sell stand): Formulas.sellPrice =
+	-- niceRound(the fish's own income x seconds), at least min. A little more than its income per second
+	-- (user call 2026-12-20): pocket change for a duplicate, never worth more than keeping a fish in the tank.
+	sell = { seconds = 1.5, min = 5 },
 
 	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return
 
@@ -167,13 +396,15 @@ return {
 
 	-- Playtime gifts: claimable once play time today (UTC day, counted while in game) reaches `at` seconds.
 	-- boost = seconds of each boost granted (stacks like every other boost). reach3 = 3x Reach, the rest are 2x.
+	-- reach = flat Reach (m), sized for where a first-day player is at that minute.
 	playtime = {
+		{ at = 30, boost = { coins = 180 } }, -- free gift at second 30: 3 min of x2 coins (user call 2026-12-20)
 		{ at = 120, boost = { luck = 300 } },
 		{ at = 300, boost = { reach = 300 } },
-		{ at = 600, boost = { coins = 300 } },
+		{ at = 600, boost = { coins = 300 }, reach = 100 },
 		{ at = 1200, boost = { reach3 = 300 } },
-		{ at = 1800, boost = { luck = 300, coins = 300 } },
-		{ at = 3600, boost = { luck = 300, reach = 300, coins = 300 } },
+		{ at = 1800, boost = { luck = 300, coins = 300 }, reach = 500 },
+		{ at = 3600, boost = { luck = 300, reach = 300, coins = 300 }, reach = 1000 },
 	},
 
 	pity = {

@@ -2,6 +2,7 @@ local Genetics = require("../src/shared/Util/Genetics")
 local Rarities = require("../src/shared/Config/Rarities")
 local Mutations = require("../src/shared/Config/Mutations")
 local Sizes = require("../src/shared/Config/Sizes")
+local Grades = require("../src/shared/Config/Grades")
 local Eggs = require("../src/shared/Config/Eggs")
 local Economy = require("../src/shared/Config/Economy")
 
@@ -64,7 +65,7 @@ return function(test)
 
 	test("luck scales only luck-affected tiers", function()
 		local e = Genetics.rarityEntries(Rarities, Eggs[1].rarityWeights, 2, nil)
-		assert(e[1].weight == 68 and e[3].weight == 18, `{e[1].weight} {e[3].weight}`)
+		assert(e[1].weight == 66.9 and e[3].weight == 18, `{e[1].weight} {e[3].weight}`)
 	end)
 
 	test("pity forces Epic+ on hatch 60 and resets", function()
@@ -109,7 +110,7 @@ return function(test)
 		local rare = (counts.Rare or 0) / n
 		assert(math.abs(common - 0.68) < 0.01, `Common {common}`)
 		assert(math.abs(rare - 0.09) < 0.01, `Rare {rare}`)
-		assert(math.abs((species.Seahorse or 0) / n - 0.09) < 0.01, "the only Rare species")
+		assert(math.abs((species.Cluckfish or 0) / n - 0.09) < 0.01, "the only Rare species")
 	end)
 	test("rollQuality: egg variant odds are independent of species", function()
 		math.randomseed(12345) -- seeded so the run is deterministic
@@ -117,8 +118,8 @@ return function(test)
 		local function rates(mult: number, n: number)
 			local c = {}
 			for _ = 1, n do
-				local q = Genetics.rollQuality(Shines, Mutations, Sizes, mult, rng)
-				assert(q.size and q.mutation, "quality has size and mutation")
+				local q = Genetics.rollQuality(Shines, Mutations, Sizes, Grades, mult, rng)
+				assert(q.size and q.mutation and q.grade, "quality has size, mutation and tag")
 				c[q.shine] = (c[q.shine] or 0) + 1
 			end
 			return (c.Shiny or 0) / n, (c.Prismatic or 0) / n
@@ -128,7 +129,7 @@ return function(test)
 		assert(math.abs(prism - 0.001) < 0.0003, `Prismatic {prism}`)
 		local shiny2 = rates(2, 400_000)
 		assert(math.abs(shiny2 - 0.031) < 0.002, `PERFECT doubles Shiny {shiny2}`)
-		local q = Genetics.rollQuality(Shines, Mutations, Sizes, 1, function()
+		local q = Genetics.rollQuality(Shines, Mutations, Sizes, Grades, 1, function()
 			return 0.999
 		end)
 		assert(q.shine == "None", "a high roll is Normal")

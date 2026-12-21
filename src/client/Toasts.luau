@@ -53,6 +53,18 @@ function Toasts.show(kind: string, text: string, color: string?)
 	if routine(kind, text) then
 		return
 	end
+	-- the 44 px banners would cover an open panel's header on a phone: hold them until it closes
+	if (kind == "milestone" or kind == "event") and Ui.openScreen() then
+		task.spawn(function()
+			repeat
+				task.wait(0.5)
+			until Ui.openScreen() == nil
+			Toasts.show(kind, text, color)
+		end)
+		return
+	end
+	-- under water the depth and zone name are at the top: go below them
+	holder.Position = UDim2.new(0.5, 0, 0, if (screen.Parent :: Instance):FindFirstChild("Dive") then 112 else 70)
 	-- at most 3 on screen: the oldest goes first
 	local shown = {}
 	for _, child in holder:GetChildren() do

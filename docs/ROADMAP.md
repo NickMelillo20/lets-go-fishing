@@ -3,7 +3,7 @@
 ## Done
 | Phase | Scope |
 |---|---|
-| Demo | 8 regions, 64 animals, cast and dive, egg reveal, carry-and-place, tank upgrades, Index, milestones, quests, shop, settings |
+| Demo | 16 regions, 128 animals, cast and dive, egg reveal, carry-and-place, tank upgrades, Index, milestones, quests, shop, settings |
 
 ## Next
 | Phase | Scope |
