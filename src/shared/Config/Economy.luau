@@ -239,8 +239,8 @@ return {
 	pond = {
 		{ price = 0, reach = 1 },
 		{ price = 3000, reach = 5 },
-		{ price = 30000, reach = 6 },
-		{ price = 150000, reach = 7.5 },
+		{ price = 30000, reach = 10 },
+		{ price = 150000, reach = 15 },
 		{ price = 2000000, reach = 30 },
 		{ price = 30000000, reach = 35 },
 		{ price = 400000000, reach = 60 },
