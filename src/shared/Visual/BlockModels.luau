@@ -10,6 +10,7 @@ for _, group in
 		require(script.Parent.Blocks.Regions05to08)(Kit),
 		require(script.Parent.Blocks.Regions09to12)(Kit),
 		require(script.Parent.Blocks.Regions13to16)(Kit),
+		require(script.Parent.Blocks.Regions17to20)(Kit),
 		require(script.Parent.Blocks.Christmas)(Kit),
 	}
 do

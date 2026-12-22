@@ -53,7 +53,7 @@ function UpgradeCard.widen(frame: Frame)
 	if not Ui.small() then
 		frame.Size = UDim2.fromScale(0.72, 0.8)
 	end
-	(frame:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint).MaxSize = Vector2.new(1000, 600)
+	(frame:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint).MaxSize = Vector2.new(1300, 600)
 end
 
 -- Clears `content` and returns the sideways row for the cards. The scroll survives the rebuild, and a moving row

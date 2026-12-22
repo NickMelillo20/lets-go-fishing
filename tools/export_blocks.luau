@@ -9,6 +9,7 @@ local GROUPS = {
 	Regions05to08 = require("../src/shared/Visual/Blocks/Regions05to08"),
 	Regions09to12 = require("../src/shared/Visual/Blocks/Regions09to12"),
 	Regions13to16 = require("../src/shared/Visual/Blocks/Regions13to16"),
+	Regions17to20 = require("../src/shared/Visual/Blocks/Regions17to20"),
 	Christmas = require("../src/shared/Visual/Blocks/Christmas"),
 	Hooks = require("../src/shared/Visual/Blocks/Hooks"),
 }

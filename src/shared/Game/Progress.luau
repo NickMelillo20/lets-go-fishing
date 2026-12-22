@@ -5,7 +5,6 @@
 local Shared = script.Parent.Parent
 local AnimalStats = require(script.Parent.AnimalStats)
 local Economy = require(Shared.Config.Economy)
-local PrismaticOdds = require(Shared.Config.PrismaticOdds)
 local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
 local LureConfig = require(Shared.Config.Lures)
@@ -148,8 +147,10 @@ function Progress.luckPieces(
 	eventLuck: number,
 	extras: { LuckPiece }
 ): { LuckPiece }
+	local fit = AnimalStats.rodFit(data, select(2, AnimalStats.eggAt(depth)))
 	local all: { LuckPiece } = {
-		{ id = "depth", mult = AnimalStats.castLuck(data, depth) / AnimalStats.rod(data).real },
+		{ id = "depth", mult = AnimalStats.castLuck(data, depth) / fit },
+		{ id = "rod", mult = fit }, -- only shown while the rod is behind the region
 		{ id = "rewards", mult = AnimalStats.collectionLuck(data) },
 		{ id = "plants", mult = AnimalStats.plantLuck(data) },
 		{ id = "christmas", mult = AnimalStats.christmasMult(data, "luck") },
@@ -199,7 +200,7 @@ function Progress.prismaticEggEntries(data: any, luckBonus: number): (any, { Gen
 	local egg = AnimalStats.eggAt(data.reach)
 	local luck = AnimalStats.castLuck(data, AnimalStats.fishingDepth(data, egg.id)) * luckBonus * cfg.luck
 	return egg,
-		Genetics.premiumEntries(Rarities, PrismaticOdds[egg.id].rarityWeights, luck, cfg.topTiers, cfg.minTiers),
+		Genetics.premiumEntries(Rarities, egg.rarityWeights, egg.luckyWeights, luck, cfg.topTiers, cfg.minTiers),
 		luck
 end
 
@@ -236,6 +237,16 @@ function Progress.grant(data: any, grants: { [string]: number }, now: number)
 			data.boosts[id] = math.max(data.boosts[id] or 0, now) + n
 		end
 	end
+end
+
+-- Reach (m) a reward pays right now: flat, or `gap` = a share of the distance between the player's deepest region and the
+-- next one (daily and weekly quests, so they stay worth it at every depth). Never enough to skip a region.
+function Progress.rewardReach(data: any, r: any): number
+	local _, i = AnimalStats.eggAt(data.reach)
+	return math.max(
+		r.reach or 0,
+		if r.gap then Formulas.niceRound(r.gap * Formulas.regionGap(AnimalStats.eggs, i)) else 0
+	)
 end
 
 -- Flat Reach (m) from any reward. Returns the regions it opened, shallow first (Config/Eggs entries).
@@ -403,9 +414,18 @@ function Progress.periodQuests(data: any, period: any): { any }
 end
 
 -- A quest's goal. goalSeconds = seconds of the player's current income, at least q.goal, so coin
--- quests keep pace late game (the goal follows income as it grows during the period).
+-- quests keep pace late game (the goal follows income as it grows during the period). Income of the best possible
+-- tank, so emptying the tank does not shrink the goal.
 function Progress.questTarget(q: any, data: any): number
-	return if q.goalSeconds then Progress.incomeCoins(data, q.goalSeconds, q.goal) else q.goal
+	if not q.goalSeconds then
+		return q.goal
+	end
+	local best = table.clone(data)
+	best.pens = AnimalStats.bestPens(data)
+	return math.max(
+		Progress.incomeCoins(data, q.goalSeconds, q.goal),
+		Progress.incomeCoins(best, q.goalSeconds, q.goal)
+	)
 end
 
 -- period = data.quests (daily) or data.weekly: progress = stat growth since the period's base.

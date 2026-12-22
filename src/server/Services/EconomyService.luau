@@ -55,6 +55,7 @@ local function onBuy(player: Player, id: string)
 		elseif id == "pens" then `🐟 Aquarium upgraded! {AnimalStats.penCap(data)} slots`
 		elseif id == "water" then `💧 New water: {water.name}! +{math.floor(water.coins * 100 + 0.5)}% coins`
 		elseif id == "plants" then `🌿 New plants: {plants.name}! +{math.floor(plants.luck * 100 + 0.5)}% luck`
+		elseif id == "polish" then `Shiny Polish level {level + 1}!`
 		else `Upgraded {id} to level {level + 1}!`
 	-- routine: the client shows juice, not a banner, for "good"
 	Net.fire(player, "Notify", { kind = "good", text = text })

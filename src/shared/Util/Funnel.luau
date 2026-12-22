@@ -115,6 +115,7 @@ Funnel.TRACKS = {
 	pens = "tank_slots",
 	water = "water",
 	plants = "plants",
+	polish = "shiny_polish",
 }
 
 -- Every player action -> its area. Funnel "Actions": one funnel session per area and play session (Roblox keeps the 10

@@ -15,7 +15,7 @@ local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
 local Offers = require(ReplicatedStorage.Shared.Util.Offers)
 
-local STORE_NAME = "PlayerData_v2" -- v2: everyone starts fresh (user 2026-12-21); the old saves stay in PlayerData_v1
+local STORE_NAME = "BalanceTest_PlayerData_v2" -- v2: everyone starts fresh (user 2026-12-21); the old saves stay in PlayerData_v1
 local SYNC_INTERVAL = 0.25 -- seconds; dirty players are synced in one batch
 local SAVE_INTERVAL = 60 -- seconds; one profile:Save() per player, well inside DataStore budgets
 
@@ -47,6 +47,7 @@ type Callback = (Player, any) -> ()
 local store = ProfileStore.New(STORE_NAME, Template)
 local profiles: { [Player]: any } = {}
 local dirty: { [Player]: boolean } = {} -- true = whole snapshot (markDirty), false = light sync (markLight)
+local closing: { [number]: any } = {} -- [UserId] = profile whose last save has not landed yet
 local loadedCallbacks: { Callback } = {}
 local releaseCallbacks: { Callback } = {}
 
@@ -93,6 +94,11 @@ end
 
 local function load(player: Player)
 	local started = os.clock()
+	-- a failed last save is retried by ProfileStore for a while. Loading on the same server before it lands would
+	-- bring back the older copy and void the retry. Still waiting after 60 s: Cancel below is true, so kick.
+	while closing[player.UserId] and player.Parent == Players and os.clock() - started <= 60 do
+		task.wait(0.1)
+	end
 	local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
 		-- give up after 60 s too: with a Cancel given ProfileStore has no timeout of its own, and a player
 		-- would walk a dead game while DataStores are down. The kick below tells them to rejoin.
@@ -171,7 +177,18 @@ local function release(player: Player)
 			warn(`[DataService] release callback failed: {err}`)
 		end
 	end
-	profile.Data.lastLogout = os.time()
+	local userId, now = player.UserId, os.time()
+	profile.Data.lastLogout = now
+	closing[userId] = profile
+	profile.OnAfterSave:Connect(function(saved)
+		-- another copy: an earlier save was still in flight, or another server owns the session now. The DataStore
+		-- answers again, so the last save is through or refused within its longest retry pause (20 s).
+		task.delay(if saved.lastLogout == now then 0 else 25, function()
+			if closing[userId] == profile then
+				closing[userId] = nil
+			end
+		end)
+	end)
 	profile:EndSession()
 end
 

@@ -29,6 +29,13 @@ local function nowNext(id: string, level: number): string
 			then `Income  +{pct(totals[level] or 0)}%  ->  +{pct(totals[level + 1])}%`
 			else `Income  +{pct(totals[level] or 0)}% (best)`
 	end
+	if id == "polish" then
+		local function x(n: number): string -- 1.7000000000000002 -> 1.7
+			return `x{math.round(AnimalStats.shinyPolish(n) * 100) / 100}`
+		end
+		local now = `Shiny chance  {x(level)}`
+		return if level < U.polish.maxLevel then `{now}  ->  {x(level + 1)}` else `{now} (best)`
+	end
 	return `Level {level}`
 end
 -- `short`: the same line for a landscape phone, where a card has ~100 px for it (two lines of ~17 letters)
@@ -38,8 +45,8 @@ local ROWS = {
 		name = "Fishing Hook",
 		icon = "rods",
 		color = Ui.colors.blue,
-		desc = `New hook color, fish swim by {pct(1 - U.reel.perLevel)}% more often`,
-		short = `Fish swim by {pct(1 - U.reel.perLevel)}% more often`,
+		desc = `Fish swim by {pct(1 - U.reel.perLevel)}% more often, +{pct(U.reel.reach)}% Reach`,
+		short = `More fish, +{pct(U.reel.reach)}% Reach`,
 	},
 	{
 		id = "train",
@@ -56,6 +63,14 @@ local ROWS = {
 		color = Ui.colors.purple,
 		desc = "More income from every fish in your tank",
 		short = "More income per fish",
+	},
+	{
+		id = "polish",
+		name = "Shiny Polish",
+		icon = "sparkle",
+		color = Color3.fromHex("#FF5CB8"),
+		desc = "More Shiny and Prismatic fish from every egg",
+		short = "More Shiny and Prismatic fish",
 	},
 }
 

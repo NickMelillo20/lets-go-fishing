@@ -120,7 +120,7 @@ local function sendFish(player: Player, data: any, session: Session, now: number
 	local luck = AnimalStats.castLuck(data, AnimalStats.fishingDepth(data, egg.id))
 		* Progress.luckBonus(data, os.time(), passLuck, eventLuck(os.time()))
 		* session.grade.mult
-	local shineMult = session.grade.mult
+	local shineMult = session.grade.mult * AnimalStats.shinyPolish(data.upgrades.polish)
 	local super = session.super > 0
 	if super then -- the whole cast: every fish that swims in this dive gets the buff
 		luck *= Economy.superCast.luck
@@ -134,7 +134,7 @@ local function sendFish(player: Player, data: any, session: Session, now: number
 	local event = if session.pity or data.stats.hatches == 0
 		then nil
 		else HatchService.eventCandidate(data, egg.id, luck, shineMult)
-	local c = event or HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder)
+	local c = event or HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder, nil, passLuck)
 	c.super = super
 	if not event then -- luck does not change the event chances: no luck roll before that hatch
 		c.pieces = Progress.luckPieces(
@@ -324,6 +324,10 @@ local function soldOverBag(player: Player, data: any, result: any, revealAt: num
 	end)
 end
 
+-- The pond pays nothing while a catch is still being shown: a modified client could teleport there between two catches.
+-- shortcut: Fast Reveal owners are not held, the server cannot see when they skip; send the skip if that is abused.
+local revealUntil: { [Player]: number } = {}
+
 local function onPick(player: Player, id: number)
 	local session, data = sessions[player], DataService.get(player)
 	if session == nil or data == nil then
@@ -360,15 +364,31 @@ local function onPick(player: Player, id: number)
 		DataService.saveNow(player)
 	end
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
+	-- every catch pays Reach (Economy.catchReach), with the same boosts as the pond
+	local reach = AnimalStats.catchReach(data, target.egg.id, target.animal.rarity)
+		* (if player:GetAttribute("Reach2x") == true then 2 else 1)
+		* Progress.boostMult(data, "reach", os.time())
+	result.reach = math.max(1, math.floor(reach))
+	local opened = Progress.addReach(data, result.reach)
 	DataService.markDirty(player)
 
 	-- the rest (rare-catch news, milestone toast) waits until the client's hatch shows the name
 	local revealAt = CATCH_BEAT + Progress.revealSeconds(result)
+	if player:GetAttribute("FastReveal") ~= true then
+		revealUntil[player] = os.clock() + revealAt
+	end
 	soldOverBag(player, data, result, revealAt)
 	AnalyticsService.caught(player, "cast", target.egg.id, result, revealAt)
 	busyUntil[player] = os.clock() + CATCH_BEAT + 1.5 + REEL_UP -- the hatch can be skipped, so this is only a floor
 	Net.fire(player, "FishResult", { egg = target.egg.id, luck = target.luck, result = result })
 	HatchService.finish(player, { result }, revealAt)
+	for _, egg in opened do
+		task.delay(revealAt, function()
+			if player.Parent == Players then
+				notify(player, "good", `Reach {NumberFormat.meters(egg.minDepth)}: {egg.name} unlocked! Go fish there!`)
+			end
+		end)
+	end
 	AnalyticsService.step(player, "first_fish_picked")
 	task.delay(revealAt, AnalyticsService.step, player, "first_hatch_revealed")
 end
@@ -534,7 +554,7 @@ local function onClaimPickup(player: Player)
 		if lifted then
 			q.shine = "Shiny"
 		end
-		local c = HatchService.candidate(data, egg.id, luck)
+		local c = HatchService.candidate(data, egg.id, luck, nil, nil, nil, nil, passLuck)
 		c.pieces = Progress.luckPieces(data, data.reach, now, passLuck, eventLuck(now), {})
 		local result = HatchService.commit(data, c, q)
 		if lifted then
@@ -566,6 +586,11 @@ local function reachHint(player: Player, data: any)
 	notify(player, "announce", "🎣 Fish at the pond to level up your Reach and find better fish!")
 end
 
+-- Reach starts after this many seconds in a row in the circle, and those seconds are then paid too: a teleporting
+-- client can't fish and train at once, and an honest player loses nothing.
+local SETTLE = 3
+local settled: { [Player]: number } = {} -- seconds in a row at the pond
+
 local function trainPlayer(player: Player, now: number)
 	local data = DataService.get(player)
 	if data == nil then
@@ -580,13 +605,24 @@ local function trainPlayer(player: Player, now: number)
 		AnalyticsService.pondBoost(player, if event == "open" then "offered" else "missed")
 		Net.fire(player, "PondBoost", if event == "open" then BOOST.window else 0)
 	end
-	if not here then
+	if not here or os.clock() < (revealUntil[player] or 0) then
+		settled[player] = nil
 		reachHint(player, data)
 		return
 	end
-	data.stats.trainSeconds += 1
+	local stood = (settled[player] or 0) + 1
+	settled[player] = stood
+	if stood < SETTLE then
+		return
+	end
+	local seconds = if stood == SETTLE then SETTLE else 1
+	data.stats.trainSeconds += seconds
 	local reach2x = player:GetAttribute("Reach2x") == true
-	addReach(player, data, AnimalStats.trainRate(data, reach2x) * mult * Progress.boostMult(data, "reach", now))
+	addReach(
+		player,
+		data,
+		AnimalStats.trainRate(data, reach2x) * seconds * mult * Progress.boostMult(data, "reach", now)
+	)
 end
 
 -- One loop for every player in the circle. pcall per player: one error must not stop training for the others.
@@ -640,6 +676,8 @@ function FishingService.start()
 		lastBurst[player] = nil
 		lastFish[player] = nil
 		busyUntil[player] = nil
+		revealUntil[player] = nil
+		settled[player] = nil
 		superArmed[player] = nil
 		carryPity[player] = nil
 		pondBoosts[player] = nil

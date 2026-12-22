@@ -64,12 +64,11 @@ end
 local TOP_N = 10
 local REFRESH = 60 -- s: top-10 reads, and at most one write per store per player (only when the value changed)
 local KEY = "Player_"
-local MAX = 9e18 -- OrderedDataStore holds int64
 
 type Spec = { field: string, store: string, value: string, sv: StringValue?, ds: OrderedDataStore? }
 local boards: { Spec } = {
-	{ field = "gold", store = "TopGold_v2", value = "LeaderboardTop" },
-	{ field = "odds", store = "TopOdds_v3", value = "LeaderboardLuckiest" },
+	{ field = "gold", store = "BalanceTest_TopGold_v2", value = "LeaderboardTop" },
+	{ field = "odds", store = "BalanceTest_TopOdds_v3", value = "LeaderboardLuckiest" },
 }
 for _, b in boards do
 	local sv = Instance.new("StringValue")
@@ -83,7 +82,7 @@ end
 
 local infoStore: DataStore?
 do
-	local ok, i = pcall(DataStoreService.GetDataStore, DataStoreService, "TopGoldInfo_v2")
+	local ok, i = pcall(DataStoreService.GetDataStore, DataStoreService, "BalanceTest_TopGoldInfo_v2")
 	infoStore = if ok then i else nil
 end
 
@@ -108,7 +107,7 @@ local function try(kind: Enum.DataStoreRequestType, fn: () -> any): (boolean, an
 end
 
 local function int(n: any): number
-	return if type(n) == "number" and n == n then math.clamp(math.floor(n), 0, MAX) else 0
+	return if type(n) == "number" and n == n then math.max(math.floor(n), 0) else 0
 end
 
 -- Board values of a loaded save.
@@ -130,9 +129,11 @@ local function publish(row: Board.Row)
 		local v, ds, pk = (row :: any)[b.field] or 0, b.ds, `{b.store}|{row.userId}`
 		if ds and v > 0 and published[pk] ~= v then
 			local store = ds
-			if try(Enum.DataStoreRequestType.SetIncrementSortedAsync, function()
-				store:SetAsync(key, v)
-			end) then
+			if
+				try(Enum.DataStoreRequestType.SetIncrementSortedAsync, function()
+					store:SetAsync(key, Board.encode(v))
+				end)
+			then
 				published[pk] = v
 			end
 		end
@@ -183,7 +184,7 @@ local function refreshBoard(b: Spec, live: { [number]: Board.Row })
 						gold = 0,
 						oddsSpecies = i.oddsSpecies,
 					}
-					row[b.field] = e.value
+					row[b.field] = Board.decode(e.value)
 					rows[userId] = row
 				end
 			end

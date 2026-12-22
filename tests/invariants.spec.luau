@@ -1,13 +1,15 @@
 local Economy = require("../src/shared/Config/Economy")
+local Eggs = require("../src/shared/Config/Eggs")
 local LureConfig = require("../src/shared/Config/Lures")
+local Formulas = require("../src/shared/Util/Formulas")
 local Lures = require("../src/shared/Util/Lures")
 
 local TYPES = LureConfig.types
 
 return function(test)
-	test("invariants: pond has 16 levels, prices and reach strictly rising", function()
+	test("invariants: pond has 20 levels, prices and reach strictly rising", function()
 		local pond = Economy.pond
-		assert(#pond == 16)
+		assert(#pond == 20)
 		for i = 2, #pond do
 			assert(pond[i].reach > pond[i - 1].reach, `pond reach not rising at {i}`)
 			if i > 2 then
@@ -17,24 +19,33 @@ return function(test)
 		assert(pond[2].price > pond[1].price)
 	end)
 
-	test("invariants: rods never lose luck, typical and best lure totals never drop, prices rise", function()
-		local rods = Economy.rods
-		for i, rod in rods do
-			assert(rod.real >= 1, `{rod.id}: real below 1`)
-			if i > 1 then
-				local set, before = LureConfig.sets[rod.id], LureConfig.sets[rods[i - 1].id]
-				assert(rod.real > rods[i - 1].real, `{rod.id}: real luck below previous rod`)
-				assert(
-					Lures.typical(TYPES, set) > Lures.typical(TYPES, before),
-					`{rod.id}: usual total below previous rod`
-				)
-				assert(Lures.best(TYPES, set) >= Lures.best(TYPES, before), `{rod.id}: best total below previous rod`)
-			end
-			if i > 2 then
-				assert(rod.price > rods[i - 1].price, `{rod.id}: price not rising`)
+	test(
+		"invariants: a newer rod never suits a region worse, typical and best lure totals never drop, prices rise",
+		function()
+			local rods = Economy.rods
+			for i, rod in rods do
+				if i > 1 then
+					local set, before = LureConfig.sets[rod.id], LureConfig.sets[rods[i - 1].id]
+					for region = 1, #Eggs do
+						local fit = Formulas.rodFit(rods, i, region, Economy.rodStep, Economy.rodFloor)
+						local old = Formulas.rodFit(rods, i - 1, region, Economy.rodStep, Economy.rodFloor)
+						assert(fit >= old, `{rod.id}: worse than the previous rod in region {region}`)
+					end
+					assert(
+						Lures.typical(TYPES, set) > Lures.typical(TYPES, before),
+						`{rod.id}: usual total below previous rod`
+					)
+					assert(
+						Lures.best(TYPES, set) >= Lures.best(TYPES, before),
+						`{rod.id}: best total below previous rod`
+					)
+				end
+				if i > 2 then
+					assert(rod.price > rods[i - 1].price, `{rod.id}: price not rising`)
+				end
 			end
 		end
-	end)
+	)
 
 	test("invariants: pen prices strictly rising", function()
 		local prices = Economy.upgrades.pens.prices

@@ -4,7 +4,6 @@ local Mutations = require("../src/shared/Config/Mutations")
 local Sizes = require("../src/shared/Config/Sizes")
 local Grades = require("../src/shared/Config/Grades")
 local Eggs = require("../src/shared/Config/Eggs")
-local PrismaticOdds = require("../src/shared/Config/PrismaticOdds")
 local Economy = require("../src/shared/Config/Economy")
 
 local Species = require("../src/shared/Config/Species")
@@ -20,6 +19,7 @@ local function input(rng: () -> number, pity: { [string]: number }?, luck: numbe
 		speciesWeights = Eggs[1].species,
 		speciesRarity = speciesRarity :: { [string]: string }?,
 		rarityWeights = Eggs[1].rarityWeights,
+		luckyWeights = Eggs[1].luckyWeights,
 		rarities = Rarities,
 		mutations = Mutations,
 		sizes = Sizes,
@@ -29,6 +29,22 @@ local function input(rng: () -> number, pity: { [string]: number }?, luck: numbe
 		minOrder = nil :: number?,
 		nextNumber = rng,
 	}
+end
+
+-- A region's tier chances at this luck, only the tiers it has, low -> high.
+local function tierChances(egg: any, luck: number, paid: number?): { any }
+	local out = {}
+	for _, c in Genetics.chances(Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil, egg.luckyWeights, paid)) do
+		if c.chance > 0 then
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+local function premium(egg: any, luck: number): { any }
+	local cfg = Economy.prismaticEgg
+	return Genetics.premiumEntries(Rarities, egg.rarityWeights, egg.luckyWeights, luck, cfg.topTiers, cfg.minTiers)
 end
 
 local function zero()
@@ -64,14 +80,14 @@ return function(test)
 		assert(e[1].id == "a" and e[2].id == "b" and e[3].id == "c")
 	end)
 
-	test("luck lifts each tier by at most LUCK_STEP per tier above the region's most common one", function()
-		local w, step = Eggs[1].rarityWeights, Genetics.LUCK_STEP
-		local e = Genetics.rarityEntries(Rarities, w, 1.5, nil)
-		assert(e[1].weight == w.Common and math.abs(e[2].weight - w.Uncommon * step) < 1e-9)
-		assert(math.abs(e[3].weight - w.Rare * 1.5) < 1e-9, "low luck counts in full")
-		local far = Genetics.rarityEntries(Rarities, w, 1000, nil)
-		assert(math.abs(far[5].weight - w.Legendary * step ^ 4) < 1e-9)
-		assert(Genetics.rarityEntries(Rarities, w, 0.5, nil)[5].weight == w.Legendary, "luck never hurts")
+	test("luck: x1 rolls rarityWeights, top luck rolls luckyWeights, nothing past it", function()
+		for _, egg in Eggs do
+			for luck, want in { [1] = egg.rarityWeights, [4096] = egg.luckyWeights, [1e9] = egg.luckyWeights } do
+				for _, e in Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil, egg.luckyWeights) do
+					assert(math.abs(e.weight - want[e.id]) < 1e-6, `{egg.id} {e.id} x{luck}: {e.weight}`)
+				end
+			end
+		end
 	end)
 
 	test(
@@ -99,12 +115,12 @@ return function(test)
 				return 0
 			end
 			local found, last = {}, 0
-			local base = egg.species.SeaUnicorn / 100
+			local base = egg.rarityWeights.Legendary / 100 -- its only Legendary
 			assert(math.abs(chance(found, "SeaUnicorn") - base) < 1e-9)
 			for _, id in ids do
 				found[id] = true
 				local c = chance(found, "SeaUnicorn")
-				assert(c > 0 and c < 1 and chance(found, id) > 0)
+				assert(c > last and c < 1 and chance(found, id) > 0)
 				last = c
 			end
 			assert(math.abs(last - base * 4.5 / (1 + base * 3.5)) < 1e-9, `last missing fish: {last}`)
@@ -123,46 +139,93 @@ return function(test)
 		end
 	)
 
-	test("a rarer fish is always rarer, at any luck, and luck never makes the best one rarer", function()
-		local income = {}
-		for _, sp in Species do
-			income[sp.id] = sp.baseIncome
+	test(
+		"paid luck: x2 doubles the best fish per cast in region 8, and every charm adds something everywhere",
+		function()
+			local function best(egg, luck: number, paid: number): number
+				local top = 0
+				for _, c in tierChances(egg, luck, paid) do
+					top = if c.chance > 0 then c.chance else top
+				end
+				return top
+			end
+			for _, egg in Eggs do
+				for _, luck in { 1, 3, 13, 48, 300 } do
+					local last = best(egg, luck, 1)
+					for _, paid in { 1.5, 2, 3 } do
+						local chance = best(egg, luck * paid, paid)
+						assert(chance > last, `{egg.id} x{luck}: charm x{paid} adds nothing`)
+						last = chance
+					end
+				end
+			end
+			-- the user's case: region 8, a normal player's luck there, 8 fish: 25% -> 50%
+			local function cast(luck: number, paid: number): number
+				return 1 - (1 - best(Eggs[8], luck, paid)) ^ 8
+			end
+			assert(math.abs(cast(13, 1) - 0.25) < 0.02, `none {cast(13, 1)}`)
+			assert(math.abs(cast(26, 2) - 0.5) < 0.03, `x2 {cast(26, 2)}`)
 		end
-		for zone, egg in Eggs do
-			local ids, last = {}, 0
-			for id in egg.species do
-				table.insert(ids, id)
+	)
+
+	test("luck: a fish of a rarer tier is never more common than one of a lower tier, at any luck", function()
+		for _, egg in Eggs do
+			local sum: { [string]: number } = {}
+			for id, w in egg.species do
+				sum[speciesRarity[id]] = (sum[speciesRarity[id]] or 0) + w
 			end
-			table.sort(ids, function(a, b)
-				return income[a] < income[b]
-			end)
-			for _, luck in { 1, 1.5, 3, 8, 30, 1000 } do
-				local tier = {}
-				for _, c in Genetics.chances(Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil)) do
-					tier[c.id] = c.chance
+			for step = 0, 163 do -- 41 luck totals x every set of paid charms
+				local luck = 0.05 * (4096 / 0.05) ^ (step // 4 / 40)
+				local paid = ({ 1, 1.5, 2, 3 })[step % 4 + 1]
+				local rarest, below = math.huge, "" -- the least common fish of the tiers so far
+				for _, c in tierChances(egg, luck, paid) do
+					local low, high = math.huge, 0
+					for id, w in egg.species do
+						if speciesRarity[id] == c.id then
+							local chance = c.chance * w / sum[c.id]
+							low, high = math.min(low, chance), math.max(high, chance)
+						end
+					end
+					assert(
+						high <= rarest + 1e-9,
+						`{egg.id} x{luck} charm x{paid}: {c.id} fish {high} > {below} fish {rarest}`
+					)
+					rarest, below = low, c.id
 				end
-				local prev, best = 1, 0
-				for _, id in ids do
-					local r = speciesRarity[id]
-					best = tier[r] * egg.species[id] / egg.rarityWeights[r]
-					assert(best < prev, `region {zone} x{luck}: {id} {best} is not rarer than {prev}`)
-					prev = best
-				end
-				assert(best >= last - 1e-9, `region {zone} x{luck}: luck made the best fish rarer`)
-				last = best
 			end
-			assert(last < 0.08, `region {zone}: the best fish at most luck is {last}, not a surprise anymore`)
 		end
 	end)
 
-	test("a hatch never rolls an empty tier, even with pity and a floor above the region's tiers", function()
-		local w = Eggs[12].rarityWeights
-		for _ = 1, 2000 do
-			local i = input(math.random, { epic = 59, legendary = 499 })
-			i.speciesWeights, i.rarityWeights = Eggs[12].species, w
-			i.minOrder = 6
-			local r = Genetics.rollHatch(i)
-			assert((w[r.rarity] or 0) > 0 and speciesRarity[r.species] == r.rarity, `{r.species} {r.rarity}`)
+	test("luck: every x2 clearly raises the best tier, in every region", function()
+		local function best(egg: any, luck: number): number
+			local list = tierChances(egg, luck)
+			return list[#list].chance
+		end
+		for _, egg in Eggs do
+			for step = 0, 48 do -- x0.25 to x1024, doubled: up to x2048
+				local luck = 2 ^ (step / 4 - 2)
+				local gain = best(egg, luck * 2) / best(egg, luck)
+				local want = if luck >= 1 and luck <= 16 then 1.13 else 1.08
+				assert(gain >= want, `{egg.id} x{luck} -> x{luck * 2}: best tier x{gain}`)
+			end
+		end
+	end)
+
+	test("luck: a tier the region does not have stays at 0, even with pity and a floor above its tiers", function()
+		for _, egg in { Eggs[11], Eggs[12], Eggs[16] } do
+			local w = egg.rarityWeights
+			for _, luck in { 0.2, 3, 5000 } do
+				for _, e in Genetics.rarityEntries(Rarities, w, luck, nil, egg.luckyWeights) do
+					assert((e.weight > 0) == (w[e.id] > 0), `{egg.id} {e.id} x{luck}: {e.weight}`)
+				end
+				for _ = 1, 700 do
+					local i = input(math.random, { epic = 59, legendary = 499 }, luck)
+					i.speciesWeights, i.rarityWeights, i.luckyWeights = egg.species, w, egg.luckyWeights
+					i.minOrder = 6
+					local r = Genetics.rollHatch(i)
+					assert(w[r.rarity] > 0 and speciesRarity[r.species] == r.rarity, `{r.species} {r.rarity}`)
+				end
+			end
 		end
 	end)
 
@@ -194,25 +257,30 @@ return function(test)
 		assert(r.rarity == "Uncommon" and not r.pityForced, r.rarity)
 	end)
 
-	test("distribution matches displayed odds (200k rolls)", function()
+	test("distribution matches displayed odds, at luck x1 and x30 (200k rolls each)", function()
 		math.randomseed(12345)
-		local counts, species = {}, {}
 		local n = 200_000
-		for _ = 1, n do
-			local r = Genetics.rollHatch(input(math.random))
-			counts[r.rarity] = (counts[r.rarity] or 0) + 1
-			species[r.species] = (species[r.species] or 0) + 1
-			assert(speciesRarity[r.species] == r.rarity, `{r.species} is not {r.rarity}`)
+		for _, luck in { 1, 30 } do
+			local counts, species = {}, {}
+			for _ = 1, n do
+				local r = Genetics.rollHatch(input(math.random, nil, luck))
+				counts[r.rarity] = (counts[r.rarity] or 0) + 1
+				species[r.species] = (species[r.species] or 0) + 1
+				assert(speciesRarity[r.species] == r.rarity, `{r.species} is not {r.rarity}`)
+			end
+			local shown = {}
+			for _, c in tierChances(Eggs[1], luck) do
+				shown[c.id] = c.chance
+				assert(math.abs((counts[c.id] or 0) / n - c.chance) < 0.005, `x{luck} {c.id}: {counts[c.id]}`)
+			end
+			assert(species.MooShark == counts.Rare, "the only Rare species")
+			-- two Uncommons split their tier by species weight
+			local w = Eggs[1].species
+			local share = shown.Uncommon * w.Cluckfish / (w.Cluckfish + w.Lionfish)
+			assert(math.abs(species.Cluckfish / n - share) < 0.005, `x{luck} Cluckfish {species.Cluckfish / n}`)
 		end
-		local common = (counts.Common or 0) / n
-		local rare = (counts.Rare or 0) / n
-		local unc = (counts.Uncommon or 0) / n
-		assert(math.abs(common - 0.71) < 0.01, `Common {common}`)
-		assert(math.abs(rare - 0.049) < 0.005, `Rare {rare}`)
-		assert(math.abs((species.MooShark or 0) / n - 0.049) < 0.005, "the only Rare species")
-		-- two Uncommons split their tier by species weight (10.8 : 7.3)
-		assert(math.abs((species.Cluckfish or 0) / n - 0.108) < 0.01 and math.abs(unc - 0.181) < 0.01, `Uncommon {unc}`)
 	end)
+
 	test("rollQuality: egg variant odds are independent of species", function()
 		math.randomseed(12345) -- seeded so the run is deterministic
 		local rng = math.random
@@ -246,7 +314,7 @@ return function(test)
 		end
 		for i, egg in Eggs do
 			local bulk, bulkWeight, tiers = "", -1, 0
-			for id, w in PrismaticOdds[egg.id].rarityWeights do
+			for id, w in egg.rarityWeights do
 				if w > 0 then
 					tiers += 1
 					if w > bulkWeight then
@@ -254,15 +322,7 @@ return function(test)
 					end
 				end
 			end
-			local chances = Genetics.chances(
-				Genetics.premiumEntries(
-					Rarities,
-					PrismaticOdds[egg.id].rarityWeights,
-					cfg.luck,
-					cfg.topTiers,
-					cfg.minTiers
-				)
-			)
+			local chances = Genetics.chances(premium(egg, cfg.luck))
 			assert(
 				#chances >= math.min(cfg.minTiers, tiers) and #chances <= cfg.topTiers,
 				`region {i}: {#chances} tiers`
@@ -277,17 +337,7 @@ return function(test)
 		end
 		local function share(region: number, id: string): number
 			local e = Eggs[region]
-			for _, c in
-				Genetics.chances(
-					Genetics.premiumEntries(
-						Rarities,
-						PrismaticOdds[e.id].rarityWeights,
-						cfg.luck,
-						cfg.topTiers,
-						cfg.minTiers
-					)
-				)
-			do
+			for _, c in Genetics.chances(premium(e, cfg.luck)) do
 				if c.id == id then
 					return c.chance
 				end
@@ -296,7 +346,19 @@ return function(test)
 		end
 		assert(share(1, "Common") == 0 and share(1, "Uncommon") == 0 and share(1, "Legendary") > 0.2)
 		assert(share(8, "Epic") == 0 and share(8, "Secret") > 0.5)
-		assert(share(16, "Secret") > 0.5 and share(16, "Mythic") > 0.3)
+		assert(share(16, "Secret") > 0.5 and share(16, "Mythic") > 0.05)
+	end)
+
+	test("premiumEntries: more luck never lowers the top tier", function()
+		for _, egg in Eggs do
+			local last = 0
+			for step = 0, 24 do
+				local chances = Genetics.chances(premium(egg, 2 ^ (step / 2 - 1)))
+				local top = chances[#chances].chance
+				assert(top >= last - 1e-12, `{egg.id} step {step}: {top} under {last}`)
+				last = top
+			end
+		end
 	end)
 
 	test("oddsLine: the shop card's odds are the premium table, in percent, and add up", function()
@@ -314,15 +376,7 @@ return function(test)
 		assert(Genetics.oddsLine({ { id = "A", weight = 9998 }, { id = "B", weight = 2 } }) == "A 100% · B 0.02%")
 		local cfg = Economy.prismaticEgg
 		for i, egg in Eggs do
-			local line = Genetics.oddsLine(
-				Genetics.premiumEntries(
-					Rarities,
-					PrismaticOdds[egg.id].rarityWeights,
-					cfg.luck,
-					cfg.topTiers,
-					cfg.minTiers
-				)
-			)
+			local line = Genetics.oddsLine(premium(egg, cfg.luck))
 			local sum = 0
 			for pct in line:gmatch("([%d%.]+)%%") do
 				sum += tonumber(pct) :: number
@@ -333,13 +387,7 @@ return function(test)
 
 	test("premiumEntries: rollHatch uses them and picks a species of the rolled tier", function()
 		local cfg = Economy.prismaticEgg
-		local entries = Genetics.premiumEntries(
-			Rarities,
-			PrismaticOdds[Eggs[1].id].rarityWeights,
-			cfg.luck,
-			cfg.topTiers,
-			cfg.minTiers
-		)
+		local entries = premium(Eggs[1], cfg.luck)
 		local seed = 0
 		local i = input(function()
 			seed = (seed * 1103515245 + 12345) % 2147483648

@@ -2,6 +2,21 @@
 
 Older entries are in the git history.
 
+## Possible 1.2 (2026-12-22, test branch, not live)
+- Combined with test 22 (luck score, new hooks, friend boost, gift card). The bigger luck totals made fish earn too much,
+  so fish income is lower: x0.88 in region 3 down to x0.15 in region 20, regions 1 and 2 unchanged. Simulated time to
+  region 20 with the matching rod: 5.05 h (5.3 h before the merge).
+- Shiny Polish works on every catch with the new luck totals.
+- Luck has no cap: more luck always brings more of a region's best fish. Rare fish are rarer at luck x1.
+- The luck charms (Robux) also multiply the chance of the best fish directly: about x2 per cast with the 2x charm.
+- Every rod is made for a region. An older rod is slower there (Reach and luck x0.75 per rod behind, never under x0.2).
+- Every catch pays Reach. Each Fishing Hook level gives +4% Reach, plants up to +300% luck and +40% Reach.
+- 5 daily and 5 weekly quests from bigger pools. Reach quests pay a share of the way to the next region. Regions 9-20 have new achievements for 2, 4 and 6 different animals.
+- Fixed: rejoining the same server while a save was failing could load the older save.
+- Fixed: a modified client could earn pond Reach between two catches.
+- Milestones, gifts, achievements and finished regions pay at least 1 to 2% of the way to the next region.
+- Prismatic Egg odds follow the new luck tables.
+
 ## Next update (not published yet)
 - Playtime gifts are easier to notice: the top bar button fills up pink toward the next gift, then turns green and wiggles. A card with CLAIM pops up when a gift is ready, and the next gift shows when a player opens the Roblox menu, the step before leaving (`GiftCard`).
 - The luck roll, the luck number after a hatch and its result line show our gem clover instead of the clover emoji (`LureTile.clover`).
@@ -10,9 +25,6 @@ Older entries are in the git history.
 - "1 in X" = how rare the fish is in its region times its lucky parts, each as "this good or better": about 1 in 3 for a plain common, 1 in 222 for the rarest one of region 16. It starts at 1 over the egg and grows with every bounce. Old LUCKIEST ANIMAL records are set again from the animals each player owns, and the board starts empty (`TopOdds_v3`, save schema 12).
 - Christmas Egg animals follow your best fish: their coins/s rise with it, also for animals hatched before, and never go down (`AnimalStats.refreshEggs`).
 - Analytics: funnels `Actions` (every player action, 10 areas, 1st / 2nd / 5th / 20th time) and `Menus` (opened, then did something). That is 10 funnels, the Roblox maximum.
-- Spawn chances redone: one smooth curve in every region, so a rarer fish is always rarer, at any luck (deep Secrets were 12% each and rose above the Mythics). The best fish is 2.5% in region 1 and 0.45% in region 16; missing fish still get up to x4.5 more common. The Prismatic Egg keeps its odds (`Config/PrismaticOdds`).
-- Fish income lowered by x0.8 per region after region 1 (Christmas fish too).
-- Economy sim (24 seeds, median): region 5 at 9 min, region 8 at 49 min, region 12 at 2 h 56, region 16 at 6 h 12; a third fewer upgrades in minutes 2-10, the first 2 minutes unchanged.
 - Every rod fishes with its own hook: 29 block models in the look of the rod (`Visual/Blocks/Hooks`). The hook follows the cursor (finger or stick) in every direction, swings and turns; the line follows it. The Fishing Hook upgrade colors its ring, glow and line; a Super Lucky Cast turns the hook gold.
 - +25% gold while a Roblox friend is in the same server (`FriendService`, `Economy.friends`); one friend is enough, more do not add up. It counts for the tank income while you play, not for offline income or rewards.
 - At the end of a hatch your luck total flies into the "1 in X" number and multiplies it to a luck score (🍀, `Progress.luckScore`). The result card keeps the real odds next to it.

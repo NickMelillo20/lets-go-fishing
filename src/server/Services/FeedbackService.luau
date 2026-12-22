@@ -84,24 +84,28 @@ local function send(player: Player, text: string)
 		fail(player, "You just sent feedback. Try again in a few minutes!")
 		return
 	end
+	local first = last == 0
+	data.feedbackAt = os.time() -- before the calls below wait, or leaving at once would skip the cooldown
+	local function failed()
+		data.feedbackAt = last
+		fail(player, "Could not send. Please try again!")
+	end
 	-- Roblox rule: text shown to another player is filtered first
 	local okFilter, filtered = pcall(function()
 		return TextService:FilterStringAsync(text, player.UserId):GetNonChatStringForBroadcastAsync()
 	end)
 	if not okFilter then
-		fail(player, "Could not send. Please try again!")
+		failed()
 		return
 	end
 	if not save({ at = os.time(), name = player.Name, userId = player.UserId, text = filtered }) then
-		fail(player, "Could not send. Please try again!")
+		failed()
 		return
 	end
 	data = DataService.get(player) -- the calls above yield
 	if data == nil then
 		return
 	end
-	local first = (data.feedbackAt or 0) == 0
-	data.feedbackAt = os.time()
 	if first then
 		data.superCasts = (data.superCasts or 0) + F.superCasts
 	end
@@ -210,7 +214,7 @@ local function buildStand()
 end
 
 function FeedbackService.start()
-	local ok, s = pcall(DataStoreService.GetDataStore, DataStoreService, "Feedback_v1")
+	local ok, s = pcall(DataStoreService.GetDataStore, DataStoreService, "BalanceTest_Feedback_v1")
 	if ok and RunService:IsStudio() then
 		ok = pcall(s.GetAsync, s, "ping") -- Studio without API access keeps messages in memory
 	end

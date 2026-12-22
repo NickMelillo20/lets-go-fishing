@@ -43,11 +43,16 @@ local function describe(id: string, data: any): (string, Color3, string, string,
 			nxt and Color3.fromHex(nxt.color)
 	end
 	local now, nxt = Aquarium.plants[level + 1], Aquarium.plants[level + 2]
+	local function gains(p: any): string
+		return if Ui.small() -- a phone card has ~17 letters per line
+			then `🍀+{pct(p.luck)}% 🎯+{pct(p.reach)}%`
+			else `+{pct(p.luck)}% luck, +{pct(p.reach)}% Reach`
+	end
 	return "plants",
 		Ui.colors.good,
 		`Plants: {now.name}`,
-		`+{pct(now.luck)}% luck`,
-		nxt and `{nxt.name} (+{pct(nxt.luck)}% luck)`,
+		gains(now),
+		nxt and (if Ui.small() then `{nxt.name} {gains(nxt)}` else `{nxt.name} ({gains(nxt)})`),
 		nil
 end
 

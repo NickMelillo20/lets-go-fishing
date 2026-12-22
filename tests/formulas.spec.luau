@@ -63,11 +63,47 @@ return function(test)
 		assert(Formulas.offlineEarnings(10, 0, 10_000, cfg) == 500)
 	end)
 
-	test("cast luck: zone depth x rod, clamped", function()
-		assert(Formulas.castLuck(0, 1, 1, 15) == 1)
-		assert(Formulas.castLuck(1, 1, 1, 15) == 2)
-		assert(Formulas.castLuck(5, 1, 3, 15) == 6) -- zoneFrac clamped to 1
-		assert(Formulas.castLuck(1, 1, 100, 15) == 15)
+	test("cast luck: zone depth x rod fit, no upper limit", function()
+		assert(Formulas.castLuck(0, 1, 1) == 1)
+		assert(Formulas.castLuck(1, 1, 1) == 2)
+		assert(Formulas.castLuck(5, 1, 0.75) == 1.5) -- zoneFrac clamped to 1
+		assert(Formulas.castLuck(1, 99, 1) == 100)
+	end)
+
+	test(
+		"rodFit: 1 for the newest rod of the region or a later one, x step per rod behind, never under the floor",
+		function()
+			local rods = { { region = 1 }, { region = 2 }, { region = 2 }, { region = 3 }, { region = 5 } }
+			local function fit(index: number, region: number): number
+				return Formulas.rodFit(rods, index, region, 0.5, 0.2)
+			end
+			assert(fit(1, 1) == 1 and fit(3, 2) == 1 and fit(4, 3) == 1 and fit(4, 4) == 1, "matching")
+			assert(fit(5, 1) == 1 and fit(4, 2) == 1, "better")
+			assert(fit(2, 2) == 0.5 and fit(1, 2) == 0.25 and fit(4, 5) == 0.5, "behind")
+			assert(fit(1, 3) == 0.2 and fit(1, 5) == 0.2, "floor")
+		end
+	)
+
+	test("regionGap, tierPlace and catchReach: distance x share x tier x Hook x rod", function()
+		local regions = { { minDepth = 0 }, { minDepth = 250 }, { minDepth = 1000 } }
+		assert(Formulas.regionGap(regions, 1) == 250 and Formulas.regionGap(regions, 2) == 750)
+		assert(Formulas.regionGap(regions, 3) == 1000, "last region: its own depth")
+
+		local tiers = { { id = "A" }, { id = "B" }, { id = "C" }, { id = "D" } }
+		local w = { A = 60, B = 0, C = 30, D = 10 }
+		assert(Formulas.tierPlace(tiers, w, "A") == 0)
+		assert(Formulas.tierPlace(tiers, w, "C") == 0.5, "a tier the region lacks is not a step")
+		assert(Formulas.tierPlace(tiers, w, "D") == 1)
+		assert(Formulas.tierPlace(tiers, w, "Christmas") == 1, "not in the region: like the best")
+		assert(Formulas.tierPlace(tiers, { A = 100 }, "A") == 1, "one tier")
+
+		local cfg = { share = 0.01, best = 5 }
+		local function near(a: number, b: number): boolean
+			return math.abs(a - b) < 1e-9
+		end
+		assert(near(Formulas.catchReach(cfg, 1000, 0, 1), 10))
+		assert(near(Formulas.catchReach(cfg, 1000, 1, 1), 50))
+		assert(near(Formulas.catchReach(cfg, 1000, 0.5, 0.5), 15))
 	end)
 
 	test("seededPick: quest picks stable for a day, differ across days", function()

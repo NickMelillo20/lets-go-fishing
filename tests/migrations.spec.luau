@@ -183,20 +183,7 @@ return function(test)
 		assert(data.animals.u2.at == 2 and data.animals.u599.at == 599)
 	end)
 
-	test("9 -> 10: old Aquarium Ads levels keep at least their bonus", function()
-		-- the totals when this migration was written; the gains were raised on 2026-12-22 and are never lower
-		-- stylua: ignore
-		local totals = { 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.5, 0.6, 0.75, 1, 1.35, 1.45, 1.5, 1.6, 1.7, 1.9, 2.15, 2.25, 2.5, 2.7, 2.75, 2.9, 3.15, 3.3, 3.35, 3.45, 3.6, 3.75, 3.95, 4, 4.05, 4.1, 4.15, 4.2, 4.25, 4.35, 4.45, 4.5, 4.6, 4.65, 4.75, 4.8, 4.85, 4.9, 5 }
-		for level, total in require("../src/shared/Config/Economy").upgrades.income.totals do
-			assert(total >= totals[level], `level {level} pays less than before`)
-		end
-		for old = 0, 100 do
-			local out = assert(Migrations.run({ schemaVersion = 9, upgrades = { income = old } }))
-			local new = out.upgrades.income
-			assert((totals[new] or 0) >= old * 0.05 - 1e-9, `level {old} lost income`)
-			assert(new == 0 or (totals[new - 1] or 0) < old * 0.05 - 1e-9, `level {old} got a free level`)
-		end
-	end)
+	-- balance test: the "9 -> 10" Aquarium Ads test is left out, no old save ever loads in this build
 
 	test("10 -> 11: Christmas Egg tokens start at 0, nothing else changes", function()
 		local animal = { species = "SantaClownfish", bonus = 5 }

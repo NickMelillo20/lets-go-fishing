@@ -53,9 +53,10 @@ local function give(player: Player, data: any, reward: any, title: string)
 		AnalyticsService.source(player, "rewards", coins)
 		table.insert(parts, `{NumberFormat.short(coins)} coins`)
 	end
-	if reward.reach then
-		table.insert(parts, `+{NumberFormat.meters(reward.reach)} Reach`)
-		for _, egg in Progress.addReach(data, reward.reach) do
+	local reach = Progress.rewardReach(data, reward)
+	if reach > 0 then
+		table.insert(parts, `+{NumberFormat.meters(reach)} Reach`)
+		for _, egg in Progress.addReach(data, reach) do
 			table.insert(parts, `{egg.name} unlocked`)
 		end
 	end

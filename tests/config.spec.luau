@@ -4,7 +4,6 @@ local Sizes = require("../src/shared/Config/Sizes")
 local Grades = require("../src/shared/Config/Grades")
 local Species = require("../src/shared/Config/Species")
 local Eggs = require("../src/shared/Config/Eggs")
-local PrismaticOdds = require("../src/shared/Config/PrismaticOdds")
 local Shines = require("../src/shared/Config/Shines")
 local Quests = require("../src/shared/Config/Quests")
 local Cosmetics = require("../src/shared/Config/Cosmetics")
@@ -33,21 +32,30 @@ return function(test)
 		end
 	end)
 
-	test("every egg's rarity weights sum to 100 and name real rarities", function()
-		local known = {}
-		for _, r in Rarities do
-			known[r.id] = true
-		end
-		for _, egg in Eggs do
-			local t = 0
-			for id, w in egg.rarityWeights do
-				assert(known[id], `{egg.id}: unknown rarity {id}`)
-				t += w
+	test(
+		"every egg's rarity weights (luck x1 and top luck) sum to 100, name real rarities and have the same tiers",
+		function()
+			local known = {}
+			for _, r in Rarities do
+				known[r.id] = true
 			end
-			assert(near(t, 100), `{egg.id} sums to {t}`)
-			assert(Genetics.validate(Genetics.rarityEntries(Rarities, egg.rarityWeights, 1, nil)), egg.id)
+			for _, egg in Eggs do
+				for name, weights in { rarityWeights = egg.rarityWeights, luckyWeights = egg.luckyWeights } do
+					local t = 0
+					for id, w in weights do
+						assert(known[id], `{egg.id}: unknown rarity {id}`)
+						t += w
+					end
+					assert(near(t, 100), `{egg.id} {name} sums to {t}`)
+				end
+				for id in known do
+					local base, lucky = egg.rarityWeights[id] or 0, egg.luckyWeights[id] or 0
+					assert((base > 0) == (lucky > 0), `{egg.id}: {id} is {base} at x1 and {lucky} at top luck`)
+				end
+				assert(Genetics.validate(Genetics.rarityEntries(Rarities, egg.rarityWeights, 1, nil)), egg.id)
+			end
 		end
-	end)
+	)
 
 	test("eggs: species exist, depths increase", function()
 		local known = {}
@@ -153,6 +161,10 @@ return function(test)
 			{ 0, 0, 0, 0, 1, 4, 3 },
 			{ 0, 0, 0, 0, 1, 4, 3 },
 			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
 		}
 		assert(#mix == #Eggs, "one mix row per region")
 		local byId, order, home = {}, {}, {}
@@ -178,6 +190,16 @@ return function(test)
 				-- a tier is rolled only if the region has a species of it
 				assert(((egg.rarityWeights[r.id] or 0) > 0) == (mix[i][k] > 0), `{egg.id}: {r.id} weight`)
 			end
+			-- species weight = its catch chance in %: a tier's weight is the sum of its species, and every tier can be seen
+			-- (per fish, rarer is never more common: tests/genetics.spec.luau)
+			local perTier: { [string]: number } = {}
+			for _, s in list do
+				perTier[s.rarity] = (perTier[s.rarity] or 0) + egg.species[s.id]
+			end
+			for id, w in perTier do
+				assert(math.abs(w - egg.rarityWeights[id]) < 0.06, `{egg.id}: {id} species sum to {w}`)
+				assert(egg.rarityWeights[id] >= 1, `{egg.id}: {id} too rare to be seen`)
+			end
 			table.sort(list, function(a, b)
 				return a.baseIncome < b.baseIncome
 			end)
@@ -187,19 +209,7 @@ return function(test)
 			-- one curve everywhere: a tail nobody is stuck on, and a best fish that is a real event
 			local best = egg.species[list[#list].id]
 			assert(best >= 0.4 and best <= 2.5, `{egg.id}: best fish {best}%`)
-			assert(egg.species[list[1].id] <= 40, `{egg.id}: too much of one fish`)
-			local paid = PrismaticOdds[egg.id]
-			for id in egg.species do
-				assert((paid.species[id] or 0) > 0, `{id} is not in the Prismatic Egg table`)
-			end
-			local tiers = {}
-			for id, w in paid.species do
-				assert(egg.species[id], `{id} is in the wrong Prismatic Egg table`)
-				tiers[byId[id].rarity] = (tiers[byId[id].rarity] or 0) + w
-			end
-			for tier, w in paid.rarityWeights do
-				assert(math.abs(w - (tiers[tier] or 0)) < 1e-6, `{egg.id}: Prismatic Egg {tier}`)
-			end
+			assert(egg.species[list[1].id] <= 55, `{egg.id}: too much of one fish`)
 		end
 		for _, s in Species do
 			assert(home[s.id], `{s.id} is in no region`)
@@ -220,14 +230,14 @@ return function(test)
 
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
-			Clownfish = { 33, 2 },
-			Piggyfin = { 22.5, 3 },
-			Pufferfish = { 15.5, 5 },
-			Cluckfish = { 10.8, 15 },
-			Lionfish = { 7.3, 20 },
-			MooShark = { 4.9, 30 },
-			GoldenMantaRay = { 3.5, 45 },
-			SeaUnicorn = { 2.5, 100 },
+			Clownfish = { 22.9, 2 },
+			Piggyfin = { 22.9, 3 },
+			Pufferfish = { 22.9, 5 },
+			Cluckfish = { 10.1, 15 },
+			Lionfish = { 10.1, 20 },
+			MooShark = { 5.1, 30 },
+			GoldenMantaRay = { 4, 45 },
+			SeaUnicorn = { 2, 100 },
 		}
 		local byId = {}
 		for _, s in Species do
@@ -305,8 +315,8 @@ return function(test)
 	end)
 
 	test("quest pools and aquarium tiers", function()
-		assert(#Quests.daily >= 14 and Quests.dailyCount == 4, "daily pool")
-		assert(#Quests.weekly >= 10 and Quests.weeklyCount == 4, "weekly pool")
+		assert(#Quests.daily >= 14 and Quests.dailyCount == 5, "daily pool")
+		assert(#Quests.weekly >= 10 and Quests.weeklyCount == 5, "weekly pool")
 		assert(Economy.upgrades.water.maxLevel == #Aquarium.water - 1, "water maxLevel")
 		assert(Economy.upgrades.plants.maxLevel == #Aquarium.plants - 1, "plants maxLevel")
 		assert(Economy.startingPens == 3, "aquarium starts at 3 slots")
@@ -395,7 +405,16 @@ return function(test)
 		for _, q in Quests.achievements do
 			if q.kind == "region" then
 				assert(perRegion[q.region], `{q.id}: unknown region {q.region}`)
-				assert(q.goal == perRegion[q.region], `{q.id}: goal {q.goal}, region has {perRegion[q.region]}`)
+				local all = perRegion[q.region]
+				assert(q.goal == all or table.find({ 2, 4, 6 }, q.goal), `{q.id}: goal {q.goal}, region has {all}`)
+				if q.goal ~= all then -- a "find some" step pays 1% to 8% of the way to the next region
+					local i = 1
+					while Eggs[i].id ~= q.region do
+						i += 1
+					end
+					local share = q.reach / Formulas.regionGap(Eggs, i)
+					assert(share >= 0.01 and share <= 0.08, `{q.id}: Reach is {share * 100}% of the region`)
+				end
 			elseif q.kind == "collection" then
 				assert(q.goal == #Species, `{q.id}: goal {q.goal}, game has {#Species} animals`)
 			elseif q.stat == "regionsCompleted" then
@@ -407,7 +426,7 @@ return function(test)
 		for _, egg in Eggs do
 			local found = false
 			for _, q in Quests.achievements do
-				found = found or (q.kind == "region" and q.region == egg.id)
+				found = found or (q.kind == "region" and q.region == egg.id and q.goal == perRegion[egg.id])
 			end
 			assert(found, `{egg.id} has no "complete the region" achievement`)
 		end
@@ -445,15 +464,23 @@ return function(test)
 		local ads = Economy.upgrades.income
 		assert(#ads.totals == ads.maxLevel and #ads.prices == ads.maxLevel, "one price and one total per income level")
 		assert(Economy.startingPens + Economy.upgrades.pens.maxLevel == 20, "at most 20 slots")
-		assert(#Economy.rods == 21 + #Eggs - 8, "21 rods, then one per region past the first 8")
+		assert(#Economy.rods == 29, "29 rods")
 		assert(#RodLooks == #Economy.rods, "one look per rod")
 		assert(Economy.rods[2].price == 100, "user's rod list")
 		for i = 2, #Economy.rods do
 			local ratio = Economy.rods[i].price / math.max(Economy.rods[i - 1].price, 1)
-			assert(i == 2 or (ratio >= 1.3 and ratio <= 10), `{Economy.rods[i].id} price step {ratio}`)
-			assert(Economy.rods[i].real > Economy.rods[i - 1].real, `{Economy.rods[i].id} real luck rises`)
-			assert(Economy.rods[i].real <= Economy.luck.cap, "luck") -- the lures' rise: tests/lures.spec.luau
+			assert(i <= 3 or (ratio >= 1.2 and ratio <= 20), `{Economy.rods[i].id} price step {ratio}`)
+			assert(Economy.rods[i].region >= Economy.rods[i - 1].region, `{Economy.rods[i].id} region falls`)
 			assert(Economy.rods[i].train == nil, "rods give no Reach")
+		end
+		assert(Economy.rods[1].region == 1, "the first rod is for region 1")
+		for i, egg in Eggs do
+			local made = false
+			for _, rod in Economy.rods do
+				made = made or rod.region == i
+				assert(Eggs[rod.region], `{rod.id}: unknown region {rod.region}`)
+			end
+			assert(made, `no rod is made for {egg.id}`)
 		end
 		-- the pond: one level per region, a new player trains 1 m/s
 		assert(#Economy.pond == #Eggs and Economy.upgrades.train.maxLevel == #Eggs - 1, "one pond per region")

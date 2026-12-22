@@ -20,7 +20,7 @@ IconArt.order = {
 
 -- The sheet and the left / top pixel of an icon, or nil when it has none (yet).
 function IconArt.find(id: string): (string?, number, number)
-	local index = table.find(IconArt.order, id)
+	local index = table.find(IconArt.order, if id == "rod" then "cast" else id) -- the old-rod luck piece has no own art
 	if not index then
 		return nil, 0, 0
 	end

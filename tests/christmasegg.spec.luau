@@ -1,76 +1,8 @@
--- The paid Christmas Egg on the real AnimalStats, Progress and HatchService, loaded in Lune with their Roblox parts
--- (script paths, services, Net, saves) replaced.
-local fs = require("@lune/fs")
-local luau = require("@lune/luau")
+-- The paid Christmas Egg on the real AnimalStats, Progress and HatchService (tests/game.luau).
 local Template = require("../src/server/Data/Template")
+local game = require("./game")
 
-local uids = 0
-local random = 0 -- what the server's Random.new() rolls
-local services = {
-	HttpService = {
-		GenerateGUID = function()
-			uids += 1
-			return `uid{uids}`
-		end,
-	},
-	Players = {},
-}
-
-local loaded: { [string]: any } = {}
-local function load(path: string): any
-	if loaded[path] == nil then
-		if path == "src/server/Net" or path == "src/server/Services/DataService" then
-			loaded[path] = {}
-		else
-			local function node(at: string): any
-				return setmetatable({ path = at }, {
-					__index = function(_, key)
-						return node(
-							if key == "Parent" then string.match(at, "^(.*)/[^/]+$") :: string else `{at}/{key}`
-						)
-					end,
-				})
-			end
-			loaded[path] = luau.load(luau.compile(fs.readFile(`{path}.luau`)), {
-				debugName = path,
-				environment = {
-					script = node(path),
-					require = function(target: any)
-						return load(target.path)
-					end,
-					game = {
-						GetService = function(_, name: string)
-							return if name == "ReplicatedStorage"
-								then { Shared = node("src/shared") }
-								else services[name]
-						end,
-					},
-					Random = {
-						new = function()
-							return {
-								NextNumber = function()
-									return random
-								end,
-							}
-						end,
-					},
-				} :: any,
-			})()
-		end
-	end
-	return loaded[path]
-end
-
-local function copy(t: any): any
-	if type(t) ~= "table" then
-		return t
-	end
-	local out = {}
-	for k, v in t do
-		out[k] = copy(v)
-	end
-	return out
-end
+local load, copy = game.load, game.copy
 
 return function(test)
 	local AnimalStats = load("src/shared/Game/AnimalStats")
@@ -99,7 +31,7 @@ return function(test)
 		for i = 1, n - 1 do
 			below += animals[i].chance
 		end
-		random = below / 100 + 0.001
+		game.random = below / 100 + 0.001
 		local c = HatchService.christmasCandidate(data)
 		return HatchService.commit(data, c, c.quality)
 	end
@@ -139,7 +71,7 @@ return function(test)
 		data.stats.bestOdds = 0
 		data.animals.rarest = fish("SeaUnicorn")
 		AnimalStats.restoreRecord(data)
-		assert(data.stats.bestOdds == 40 and data.stats.bestOddsSpecies == "SeaUnicorn", "2.5% of its region")
+		assert(data.stats.bestOdds == 50 and data.stats.bestOddsSpecies == "SeaUnicorn", "2% of its region")
 		data.stats.bestOdds = 500
 		AnimalStats.restoreRecord(data)
 		assert(data.stats.bestOdds == 500, "a record on the new scale stays")
@@ -150,13 +82,31 @@ return function(test)
 		data.animals.best = fish("SantaClownfish") -- 150 coins/s
 		local dragon, fox = hatch(data, 6).animal, hatch(data, 1).animal
 		data.animals.paid = fish("SantaClownfish", 5) -- a Prismatic Egg animal: not the base, not changed
-		data.animals.better = fish("CandyCaneEel") -- 650 coins/s
+		data.animals.better = fish("CandyCaneEel") -- 1,500 coins/s
 		AnimalStats.refreshEggs(data)
-		assert(AnimalStats.income(dragon) == 6500 and AnimalStats.income(fox) == 650)
+		assert(AnimalStats.income(dragon) == 15000 and AnimalStats.income(fox) == 1500)
 		assert(data.animals.paid.bonus == 5 and data.animals.better.bonus == nil)
 		data.animals.better = nil
 		AnimalStats.refreshEggs(data)
-		assert(AnimalStats.income(dragon) == 6500, "selling the best fish takes nothing away")
+		assert(AnimalStats.income(dragon) == 15000, "selling the best fish takes nothing away")
+	end)
+
+	test("Shiny Polish: every level counts on a catch with luck pieces", function()
+		local Genetics = load("src/shared/Util/Genetics")
+		local real, seen = Genetics.rollQuality, 0
+		Genetics.rollQuality = function(shines, mutations, sizes, grades, shineMult, ...)
+			seen = shineMult
+			return real(shines, mutations, sizes, grades, shineMult, ...)
+		end
+		local data = copy(Template)
+		data.upgrades.polish = 4
+		game.random = 0.5
+		local c = HatchService.candidate(data, "CoralCove", 1, 1)
+		c.pieces = {}
+		local ok, err = pcall(HatchService.commit, data, c)
+		Genetics.rollQuality = real
+		assert(ok, err)
+		assert(seen == AnimalStats.shinyPolish(4) and seen > 1, seen)
 	end)
 
 	test("christmas egg: income is exactly the percent shown, eggs never compound", function()
@@ -252,7 +202,7 @@ return function(test)
 
 	test("prismatic egg: Prismatic, x5, rolls the lures, no pity", function()
 		local data = copy(Template)
-		random = 0.5
+		game.random = 0.5
 		local c = HatchService.prismaticCandidate(data, 1)
 		local res = HatchService.commit(data, c, c.quality)
 		assert(res.animal.shine == "Prismatic" and res.quality.shine == "Prismatic" and res.animal.bonus == 5)

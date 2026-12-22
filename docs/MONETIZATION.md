@@ -48,6 +48,12 @@ Paid random item rules (done 2026-12-21):
 Boosts are timed multipliers, not random items. Time stacks. Shop order = `Shop.robux` order: limited offers, then the bundles (Starter Bundle `featured`).
 Created 2026-12-19; ids in `Config/Shop.luau` (a new item with `productId = 0` is free in Studio only). Later: cosmetic hook skins and aquarium decorations (milestones and achievements already unlock a few for free).
 
+## Paid luck and Reach (1.2 test branch, not live)
+- **Luck always works.** Charms, potions and Super Lucky Casts raise the chance of the best fish in every region, because luck has no cap. With both charms (x3), region 20 opens only about 10% sooner in the sim: paid luck gives better fish, not a big skip.
+- **2x Reach** also doubles the Reach of every catch, not only the pond.
+- **Reach Chests stack without limit.** 23 of them (4,117 R$) open region 20 in the first minute, also in the live game. The user accepts this (2026-12-22).
+- **Prismatic Egg odds changed.** Without other luck: region 1 Rare 2% / Epic 14% / Legendary 84%; region 8 Legendary 9% / Mythic 13% / Secret 78%; region 12 Mythic 25% / Secret 75%; regions 16-20 Mythic 14% / Secret 86%. SEE THE ODDS reads the same table the server rolls.
+
 ## Item art
 Every Robux item has its own picture (4 passes and the products; `bundle3` and `luckyBoost` still need their own art). Sources: `assets/robux/<id>.png` (512x512, made with ForgeGUI, then `assets/robux/process.py` in Blender; raw downloads in `assets/robux/raw/`, 64 px check copies in `assets/robux/check/`). The uploaded asset id goes in the item's `image` field in `Config/Shop.luau`; `ShopPanel` draws it (80 px, on a dark disc) instead of the emoji `icon`. The same files are the pass and product icons on the Creator Dashboard. Style, prompts and steps: `docs/ROBUX_ART.md`.
 

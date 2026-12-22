@@ -751,7 +751,8 @@ function AnalyticsService.start()
 	Net.on("Track", 5, function(kind, name)
 		return type(name) == "string"
 			and (
-				(kind == "panel" and Funnel.PANELS[name] == true) or (kind == "item" and Progress.shopItem[name] ~= nil)
+				(kind == "panel" and Funnel.PANELS[name] == true)
+				or (kind == "item" and Progress.shopItem[name] ~= nil)
 			)
 	end, onTrack)
 	-- only listens: ShopService grants

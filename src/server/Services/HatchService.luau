@@ -10,7 +10,6 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
-local PrismaticOdds = require(ReplicatedStorage.Shared.Config.PrismaticOdds)
 local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local Shines = require(ReplicatedStorage.Shared.Config.Shines)
 local Grades = require(ReplicatedStorage.Shared.Config.Grades)
@@ -116,20 +115,22 @@ function HatchService.candidate(
 	shineMult: number?,
 	usePity: boolean?,
 	floorOrder: number?,
-	entries: { Genetics.Entry }?
+	entries: { Genetics.Entry }?,
+	paidLuck: number? -- permanent luck charms (PassLuck), already in `luck` too
 ): any
 	local egg = AnimalStats.egg[eggId]
 	-- a Prismatic Egg rolls on the odds its shop card shows: no index boost there
 	local found = if entries then nil else AnimalStats.foundIn(data, egg)
-	local odds: any = if entries then PrismaticOdds[eggId] else egg
 	local r = Genetics.rollHatch({
-		speciesWeights = odds.species,
+		speciesWeights = egg.species,
 		speciesRarity = AnimalStats.speciesRarity,
-		rarityWeights = odds.rarityWeights,
+		rarityWeights = egg.rarityWeights,
+		luckyWeights = egg.luckyWeights,
 		rarities = Rarities,
 		mutations = Mutations,
 		sizes = Sizes,
 		luck = luck,
+		paidLuck = paidLuck,
 		pityRules = Economy.pity,
 		pity = if usePity then data.pity else {},
 		minOrder = math.max(floorOrder or 0, if usePity then AnimalStats.hatchMinOrder(data) or 0 else 0),
@@ -144,7 +145,6 @@ function HatchService.candidate(
 		luck = luck,
 		shineMult = shineMult or 1,
 		entries = entries, -- nil for a normal catch
-		species = if entries then odds.species else nil,
 	}
 end
 
@@ -214,7 +214,14 @@ end
 -- No yields: the caller's commit stays atomic.
 function HatchService.commit(data: any, c: any, quality: any?): any
 	local q = quality
-		or HatchService.rollQuality(data, if c.pieces then 1 else c.shineMult, c.super, c.prismatic, c.pieces)
+		or HatchService.rollQuality(
+			data,
+			-- the pieces already hold the cast grade; Shiny Polish is not one of them
+			if c.pieces then AnimalStats.shinyPolish(data.upgrades.polish) else c.shineMult,
+			c.super,
+			c.prismatic,
+			c.pieces
+		)
 	local animal = {
 		species = c.animal.species,
 		rarity = c.animal.rarity,
@@ -277,8 +284,11 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		local bonus = AnimalStats.regionBonus(data)
 		-- optional flat Reach for a region (Aquarium.regionBonus.completeReach / secretReach, m)
 		local rb = Aquarium.regionBonus :: any
-		local reach = (if before == "none" then rb.completeReach or 0 else 0)
-			+ (if after == "secret" then rb.secretReach or 0 else 0)
+		local reach = Progress.rewardReach(data, {
+			reach = (if before == "none" then rb.completeReach or 0 else 0)
+				+ (if after == "secret" then rb.secretReach or 0 else 0),
+			gap = rb.gap, -- so it still counts in deep regions
+		})
 		local unlocked = {}
 		for _, egg in Progress.addReach(data, reach) do
 			table.insert(unlocked, egg.name)

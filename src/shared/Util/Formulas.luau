@@ -65,8 +65,41 @@ end
 
 -- Luck for an egg: zoneFrac (0..1) = how far past the zone's start the hook went,
 -- times the rod's luck, clamped to [1, cap].
-function Formulas.castLuck(zoneFrac: number, depthLuck: number, rodLuck: number, cap: number): number
-	return math.clamp((1 + depthLuck * math.clamp(zoneFrac, 0, 1)) * rodLuck, 1, cap)
+function Formulas.castLuck(zoneFrac: number, depthLuck: number, rodFit: number): number
+	return (1 + depthLuck * math.clamp(zoneFrac, 0, 1)) * rodFit
+end
+
+-- How well a rod suits a region, floor..1: 1 with the newest rod made for it (or a later one), x step per rod behind.
+function Formulas.rodFit(rods: { any }, index: number, region: number, step: number, floor: number): number
+	local best = 1
+	for i, rod in rods do
+		if rod.region <= region then
+			best = i
+		end
+	end
+	return math.max(floor, step ^ math.max(0, best - index))
+end
+
+-- Reach (m) from the pond region i to the next one (the last region: its own depth).
+function Formulas.regionGap(eggs: { any }, i: number): number
+	return if eggs[i + 1] then eggs[i + 1].minDepth - eggs[i].minDepth else eggs[i].minDepth
+end
+
+-- Reach (m) one catch pays (Economy.catchReach). tier: 0 = the region's most common tier, 1 = its best.
+function Formulas.catchReach(cfg: any, gap: number, tier: number, fit: number): number
+	return gap * cfg.share * (1 + (cfg.best - 1) * tier) * fit
+end
+
+-- 0..1: where a rarity stands among the tiers of a region (0 = its lowest, 1 = its best or not in the region).
+function Formulas.tierPlace(rarities: { any }, weights: { [string]: number }, id: string): number
+	local n, at = 0, nil
+	for _, r in rarities do
+		if (weights[r.id] or 0) > 0 then
+			n += 1
+			at = if r.id == id then n else at
+		end
+	end
+	return if at and n > 1 then (at - 1) / (n - 1) else 1
 end
 
 -- Every shown amount is built from 5s and 10s (user call 2026-12-19): under 100 the nearest 5 (never 0), above

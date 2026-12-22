@@ -89,7 +89,7 @@ function GiftCard.start(button: GuiObject)
 			and ready
 			and shownFor ~= i
 			and not hidden
-			-- short screens: the dock buttons and the PLACE bar need the room (the same rule as AffordPopup)
+			-- short screens: the dock buttons and the PLACE bar need the room (the same rule as AffordPopup)
 			and not (Ui.small() and player:GetAttribute("OnDock") == true)
 		then
 			hideAt = os.clock() + READY_SECONDS

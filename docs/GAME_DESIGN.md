@@ -19,6 +19,15 @@ User asked to model the loop on the "range" collector genre (e.g. Snipe For Anim
 8. **Collect**: the Index, milestones, achievements, quests (4 daily and 4 weekly picked from larger pools, a 7-day daily reward week that resets on a missed day). Completing a region (every Normal non-Secret animal) gives +2% coins forever, +3% more once its Secret is found, plus flat Reach: 500 m for the region and 1,000 m for its Secret.
 9. **Flat Reach from play**: quests, achievements, milestones, playtime gifts and region completion add metres of Reach at once (`reach = <m>` on any reward), so playing, not only AFK, moves you deeper. About a third of the Reach to region 8 comes from rewards. Amounts: ECONOMY.md.
 
+### Changes (1.2 test branch, not live)
+- **Rods belong to regions.** The rod for your region gives full luck and Reach. Each rod you are behind costs 25%, down to 20% at worst. Nothing is locked.
+- **Every catch adds Reach**, more for a rarer fish and a better Hook. Playing at the dock now moves you deeper too, not only the pond.
+- **Plants** give Reach as well as much more luck.
+- **Luck has no cap.** More luck always means more of a region's best fish, and a rare fish stays rarer than a common one.
+- **5 daily and 5 weekly quests.** Reach quests grow with your region. Regions 9-20 have goals for 2, 4 and 6 different animals.
+
+Numbers: `docs/BALANCE_MIDDLE.md`.
+
 ## Regions
 | Region | Reach | Top tier (share of catches at luck x1) |
 |---|---|---|

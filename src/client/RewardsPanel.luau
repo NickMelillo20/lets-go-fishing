@@ -43,8 +43,9 @@ local function rewardText(data: any, r: any): string
 	if r.luck then
 		table.insert(parts, `🍀 +{r.luck * 100}% luck`)
 	end
-	if r.reach then
-		table.insert(parts, `🎯 +{NumberFormat.meters(r.reach)} Reach`)
+	local reach = Progress.rewardReach(data, r)
+	if reach > 0 then
+		table.insert(parts, `🎯 +{NumberFormat.meters(reach)} Reach`)
 	end
 	if r.boost then
 		table.insert(parts, Progress.describeGrants(r.boost))
@@ -214,7 +215,7 @@ local function render(force: boolean?)
 		end, { Size = UDim2.new(1, -10, 0, 52), LayoutOrder = nextOrder(), Parent = list })
 	end
 	local k, shownAhead = 1, 0
-	while shownAhead < 2 and k < 500 do
+	while shownAhead < 2 and AnimalStats.milestoneAt(k) <= AnimalStats.indexTotal() do
 		local at = AnimalStats.milestoneAt(k)
 		local claimed = data.milestones[tostring(k)] == true
 		if not claimed then
