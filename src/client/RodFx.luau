@@ -3,7 +3,7 @@
 -- sway, and the flourish when a rod is equipped or bought. The server only welds the bare rod (HeldRodService).
 -- A scan four times a second finds rods, so spawns, rod changes, streaming and leaving all take the same path.
 -- Quality: your own rod keeps every layer; another player's drops to half its particles past NEAR and turns off
--- past FAR. Weak devices halve all rates. Reduced motion keeps only the light and a faint tip.
+-- past FAR. Weak devices halve all rates and pieces and drop the small streaks and the ground ring. Reduced motion keeps only the light and a faint tip.
 -- HoldFish sets the attribute "Stowed" on your rod while you carry a fish: effects off, arm free.
 
 local Players = game:GetService("Players")
@@ -15,15 +15,18 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config.RodFx)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local RodBuilder = require(ReplicatedStorage.Shared.Visual.RodBuilder)
+local RodMotion = require(ReplicatedStorage.Shared.Util.RodMotion)
 local Ui = require(script.Parent.Ui)
 
 local NEAR, FAR = 45, 110 -- studs from the camera
 local SCAN = 0.25 -- seconds
 local STRIDE = 3.5 -- studs walked per footprint
-local FLOURISH = 0.9 -- seconds
-local BURST = 12 -- particles at the top of the flourish
+local FLOURISH = { 0.9, 1.1, 1.4 } -- seconds, by Config/RodFx `flourish`
+local BURST = 12 -- particles at the top of the flourish, times `flourish`
+local BOLT, BOLT_TIME = 4, 0.14 -- pieces in a lightning strike, seconds it shows
 
-type Layer = "tip" | "far" | "own" -- tip: always; far: also on distant rods; own: near rods only
+type Layer = "tip" | "far" | "own" | "ground" -- tip: always; far: also on distant rods; own: near rods only;
+-- ground: near rods on good devices only
 type Emitter = { e: ParticleEmitter, rate: number, layer: Layer }
 type Entry = {
 	player: Player,
@@ -44,6 +47,13 @@ type Entry = {
 	axis: { CFrame },
 	jolt: number, -- next lightning shape
 	orbs: { BasePart },
+	tails: { Trail }, -- one per orb, when they have streaks
+	links: { Beam }, -- links[i] joins orb i to the next
+	shown: number, -- orbs drawn now
+	bolt: { ends: { Attachment }, beams: { Beam } }?,
+	nextBolt: number,
+	boltOff: number, -- when the strike on screen ends, 0 = none
+	ring: ParticleEmitter?, -- the flourish's ring on the ground
 	step: ParticleEmitter?,
 	stepAt: Attachment?,
 	side: number,
@@ -68,28 +78,6 @@ end
 
 local function texture(name: string): string
 	return `rbxasset://textures/particles/{name}.dds`
-end
-
-local function puff(p: Config.Puff, parent: Instance): ParticleEmitter
-	local kind = (Config.KINDS :: any)[p.kind]
-	local e = Instance.new("ParticleEmitter")
-	e.Texture = texture(kind.texture)
-	e.Color = color(p.color, p.to)
-	e.LightEmission = kind.glow
-	e.Size = NumberSequence.new(kind.size[1], kind.size[2])
-	e.Transparency = NumberSequence.new(kind.fade, 1)
-	e.Lifetime = NumberRange.new(kind.life[1], kind.life[2])
-	e.Speed = NumberRange.new(kind.speed * 0.5, kind.speed)
-	e.Acceleration = Vector3.new(0, kind.rise, 0)
-	e.SpreadAngle = Vector2.new(180, 180)
-	e.Rotation = NumberRange.new(0, 360)
-	e.RotSpeed = NumberRange.new(-60, 60)
-	if parent:IsA("BasePart") then
-		e.Shape = Enum.ParticleEmitterShape.Box
-	end
-	e.Enabled = false
-	e.Parent = parent
-	return e
 end
 
 -- A particle that lies flat on the ground.
@@ -144,64 +132,55 @@ local function decorate(en: Entry, handle: BasePart, grip: Attachment)
 	end
 	local function add(p: Config.Puff?, parent: Instance, layer: Layer)
 		if p then
-			table.insert(en.emitters, { e = made(puff(p, parent)), rate = p.rate, layer = layer })
+			table.insert(en.emitters, { e = made(RodBuilder.puff(p, parent)), rate = p.rate, layer = layer })
 		end
 	end
 	add(fx.tip, tip, "tip")
 	add(fx.shaft, handle, "far")
 	add(fx.body, en.root, "own")
 	if fx.light then
-		local light = made(Instance.new("PointLight"))
-		light.Color = Color3.fromHex(if fx.tip then fx.tip.color else "#FFFFFF")
-		light.Brightness = fx.light
-		light.Range = 4 + fx.light * 2 -- small: a bigger light floods the rod and bleaches it
-		light.Shadows = false
+		local light = made(RodBuilder.light(fx, tip))
 		light.Enabled = false
-		light.Parent = tip
 		en.light = light
 	end
-	local function trail(a0: Attachment, a1: Attachment, life: number, colors: ColorSequence, parent: Instance)
+	local function trail(a0: Attachment, a1: Attachment, life: number, colors: ColorSequence, parent: Instance): Trail
 		local t = made(Instance.new("Trail"))
 		t.Attachment0, t.Attachment1 = a0, a1
 		t.Color = colors
-		t.LightEmission = 0.8
+		t.LightEmission = 0.3
 		t.Lifetime = life
 		t.Transparency = NumberSequence.new(0.25, 1)
 		t.WidthScale = NumberSequence.new(1, 0.1)
 		t.FaceCamera = true
 		t.Enabled = false
 		t.Parent = parent
-		table.insert(en.motion, t)
+		return t
+	end
+	local function line(a0: Attachment, a1: Attachment, colors: ColorSequence, width: number, parent: Instance): Beam
+		local b = made(Instance.new("Beam"))
+		b.Attachment0, b.Attachment1 = a0, a1
+		b.Color = colors
+		b.LightEmission = 0.3
+		b.Transparency = NumberSequence.new(0.2)
+		b.FaceCamera = true
+		b.Segments = 1
+		b.Width0, b.Width1 = width, width
+		b.Enabled = false
+		b.Parent = parent
+		return b
 	end
 	if fx.trail then
 		local a0 = attach(handle, tip.CFrame * CFrame.new(0, 0.3, 0))
 		local a1 = attach(handle, tip.CFrame * CFrame.new(0, -0.3, 0))
-		trail(a0, a1, fx.trail.life, color(fx.trail.color, fx.trail.to), handle)
+		table.insert(en.motion, trail(a0, a1, fx.trail.life, color(fx.trail.color, fx.trail.to), handle))
 	end
 	if fx.beam then
 		-- from above the hand to the tip; the ends turn round the shaft, so the two curves wind about it
-		local from = grip.Position:Lerp(tip.Position, 0.25)
-		en.axis = { CFrame.lookAt(from, tip.Position), CFrame.lookAt(tip.Position, tip.Position * 2 - from) }
+		en.axis = { RodBuilder.beamAxis(tip, grip) }
 		en.ends = { attach(handle, en.axis[1]), attach(handle, en.axis[2]) }
-		for i = 1, 2 do
-			local b = made(Instance.new("Beam"))
-			b.Attachment0, b.Attachment1 = en.ends[1], en.ends[2]
-			b.Color = color(fx.beam.color, fx.beam.to)
-			b.LightEmission = 0.8
-			b.Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0, 0.7),
-				NumberSequenceKeypoint.new(0.5, 0.15),
-				NumberSequenceKeypoint.new(1, 0.5),
-			})
-			b.FaceCamera = true
-			b.Segments = 14
-			b.Width0, b.Width1 = fx.beam.width, fx.beam.width
-			local curve = if i == 1 then fx.beam.size else -fx.beam.size
-			b.CurveSize0, b.CurveSize1 = curve, curve
-			b.Enabled = false
-			b.Parent = handle
-			table.insert(en.beams, b)
-			table.insert(en.motion, b)
+		en.beams = RodBuilder.beams(fx.beam, en.ends[1], en.ends[2], handle)
+		for _, b in en.beams do
+			table.insert(en.motion, made(b))
 		end
 	end
 	local orbit = fx.orbit
@@ -210,7 +189,7 @@ local function decorate(en: Entry, handle: BasePart, grip: Attachment)
 		folder.Name = "RodOrbit"
 		folder.Parent = Workspace
 		for _ = 1, orbit.count do
-			local p = Instance.new("Part")
+			local p: BasePart = Instance.new(if orbit.shape == "Wedge" then "WedgePart" else "Part") :: any
 			p.Size = Vector3.new(orbit.size[1], orbit.size[2], orbit.size[3])
 			p.Color = Color3.fromHex(orbit.color)
 			p.Material = if orbit.neon then Enum.Material.Neon else Enum.Material.SmoothPlastic
@@ -227,10 +206,35 @@ local function decorate(en: Entry, handle: BasePart, grip: Attachment)
 				local half = math.max(orbit.size[1], orbit.size[2]) * 0.4
 				local a0 = attach(p, CFrame.new(0, half, 0))
 				local a1 = attach(p, CFrame.new(0, -half, 0))
-				trail(a0, a1, 0.35, color(orbit.tail), p)
+				table.insert(en.tails, trail(a0, a1, 0.35, color(orbit.tail), p))
 			end
 			table.insert(en.orbs, p)
 		end
+		if orbit.link then
+			local ends = {}
+			for i, p in en.orbs do
+				ends[i] = attach(p, CFrame.new())
+			end
+			for i = 1, #ends do
+				en.links[i] = line(ends[i], ends[i % #ends + 1], color(orbit.link), 0.09, folder)
+			end
+		end
+	end
+	if fx.strike then
+		local ends, beams = {}, {}
+		for i = 1, BOLT + 1 do
+			ends[i] = attach(Workspace.Terrain, CFrame.new(en.root.Position))
+		end
+		for i = 1, BOLT do
+			beams[i] = line(ends[i], ends[i + 1], color(fx.strike.color, fx.strike.to), fx.strike.width, handle)
+		end
+		en.bolt = { ends = ends, beams = beams }
+	end
+	if (fx.flourish or 1) > 1 then
+		local hex = if fx.trail then fx.trail.color else "#FFFFFF"
+		local e = flat("explosion01_shockwave_main", hex, 0.7, 2, if fx.flourish == 3 then 16 else 9, 0.9)
+		e.Parent = attach(en.root, CFrame.new(0, footY(en) + 0.15, 0))
+		en.ring = e
 	end
 	if fx.steps then
 		local kind = (Config.STEPS :: any)[fx.steps.kind]
@@ -252,7 +256,7 @@ local function decorate(en: Entry, handle: BasePart, grip: Attachment)
 		local e = flat("forcefield_vortex_main", fx.ground.color, Config.GROUND_LIFE, size * 0.8, size, 0.8)
 		e.LockedToPart = true
 		e.Parent = attach(en.root, CFrame.new(0, footY(en) + 0.12, 0))
-		table.insert(en.emitters, { e = e, rate = Config.GROUND_RATE, layer = "own" })
+		table.insert(en.emitters, { e = e, rate = Config.GROUND_RATE, layer = "ground" })
 	end
 end
 
@@ -299,11 +303,12 @@ local function apply(en: Entry, force: boolean?)
 	local camera = Workspace.CurrentCamera
 	local dist = if camera then (camera.CFrame.Position - en.root.Position).Magnitude else 0
 	local calm = Ui.calm()
+	local lite = weak()
 	local scale = 1
 	if stowed(en) or firstPerson(en) or dist > FAR then
 		scale = 0
 	else
-		if calm or weak() then
+		if calm or lite then
 			scale = 0.5
 		end
 		if dist > NEAR then
@@ -312,13 +317,22 @@ local function apply(en: Entry, force: boolean?)
 	end
 	-- the camera of the dive is far away, so your own rod turns off there too
 	local full = scale > 0 and not calm and (own or dist <= NEAR)
-	if not force and scale == en.scale and full == en.full then
+	local shown = 0
+	if full and en.fx.orbit then -- weak devices: about half, always even so wings keep both sides
+		shown = if lite then math.min(math.ceil(#en.orbs / 4) * 2, #en.orbs) else #en.orbs
+	end
+	if not force and scale == en.scale and full == en.full and shown == en.shown then
 		return
 	end
-	en.scale, en.full = scale, full
+	en.scale, en.full, en.shown = scale, full, shown
 	for _, m in en.emitters do
 		m.e.Rate = m.rate * scale
-		m.e.Enabled = scale > 0 and (full or m.layer == "tip" or (m.layer == "far" and not calm))
+		m.e.Enabled = scale > 0
+			and (
+				if m.layer == "ground"
+					then full and not lite
+					else full or m.layer == "tip" or (m.layer == "far" and not calm)
+			)
 	end
 	if en.light then
 		en.light.Enabled = scale > 0 and (own or dist <= NEAR)
@@ -326,8 +340,21 @@ local function apply(en: Entry, force: boolean?)
 	for _, m in en.motion do
 		m.Enabled = full
 	end
-	for _, p in en.orbs do
-		p.Transparency = if full then 0 else 1
+	for i, p in en.orbs do
+		p.Transparency = if i <= shown then 0 else 1
+	end
+	for i, tail in en.tails do
+		tail.Enabled = i <= shown and not lite
+	end
+	for i, link in en.links do -- the last one closes a halo; a constellation stays open
+		link.Enabled = if i == #en.links
+			then shown == #en.orbs and en.fx.orbit ~= nil and en.fx.orbit.motion == "halo"
+			else i < shown
+	end
+	if en.bolt and not full then
+		for _, b in en.bolt.beams do
+			b.Enabled = false
+		end
 	end
 end
 
@@ -379,6 +406,12 @@ local function watch(player: Player)
 		axis = {},
 		jolt = 0,
 		orbs = {},
+		tails = {},
+		links = {},
+		shown = 0,
+		bolt = nil,
+		nextBolt = 0,
+		boltOff = 0,
 		side = 1,
 		walked = 0,
 		stepped = 0,
@@ -419,22 +452,63 @@ task.spawn(function()
 	end
 end)
 
--- One mark on whatever is under the foot; none in the air or in water.
-local function footprint(en: Entry)
-	local emitter, at = en.step, en.stepAt
-	if emitter == nil or at == nil then
-		return
-	end
-	en.side = -en.side
+-- The ground under a point beside the player; nil in the air or over water.
+local function groundUnder(en: Entry, from: Vector3): Vector3?
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { en.character }
 	params.RespectCanCollide = true -- not on invisible walk-through zones
-	local foot = en.root.CFrame * Vector3.new(en.side * 0.6, 0, 0)
-	local hit = Workspace:Raycast(foot, Vector3.new(0, footY(en) - 1, 0), params)
-	if hit and hit.Material ~= Enum.Material.Water then
-		at.WorldPosition = hit.Position + Vector3.new(0, 0.1, 0)
-		emitter:Emit(1)
+	local hit = Workspace:Raycast(from, Vector3.new(0, footY(en) - 1, 0), params)
+	return if hit and hit.Material ~= Enum.Material.Water then hit.Position + Vector3.new(0, 0.1, 0) else nil
+end
+
+local function mark(en: Entry, at: Vector3)
+	if en.step and en.stepAt then
+		en.stepAt.WorldPosition = at
+		en.step:Emit(1)
 	end
+end
+
+local function footprint(en: Entry)
+	if en.step then
+		en.side = -en.side
+		local at = groundUnder(en, en.root.CFrame * Vector3.new(en.side * 0.6, 0, 0))
+		if at then
+			mark(en, at)
+		end
+	end
+end
+
+-- Lightning from the rod tip to the ground next to the player, now and then.
+local function strike(en: Entry, t: number)
+	local bolt, info = en.bolt, en.fx.strike
+	if bolt == nil or info == nil then
+		return
+	end
+	if en.boltOff > 0 and t >= en.boltOff then
+		en.boltOff = 0
+		for _, b in bolt.beams do
+			b.Enabled = false
+		end
+	end
+	if t < en.nextBolt then
+		return
+	end
+	en.nextBolt = t + info.every * rng:NextNumber(0.7, 1.3)
+	local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(2.5, 4.5)
+	local to = groundUnder(en, en.root.Position + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r))
+	if to == nil then
+		return
+	end
+	local from = en.tip.WorldPosition
+	for i, at in bolt.ends do
+		local jag = if i == 1 or i == #bolt.ends then Vector3.zero else rng:NextUnitVector() * 0.9
+		at.WorldPosition = from:Lerp(to, (i - 1) / BOLT) + jag
+	end
+	for _, b in bolt.beams do
+		b.Enabled = true
+	end
+	en.boltOff = t + BOLT_TIME
+	mark(en, to)
 end
 
 local function walkSpeed(en: Entry, dt: number)
@@ -463,7 +537,7 @@ RunService.RenderStepped:Connect(function(dt)
 	local t = os.clock()
 	for _, en in entries do
 		walkSpeed(en, dt)
-		if not en.full then
+		if not en.full or en.rod.Parent == nil then -- a swapped rod waits for the next scan
 			continue
 		end
 		local beam = en.fx.beam
@@ -482,16 +556,25 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		local orbit = en.fx.orbit
 		if orbit then
-			local body = orbit.around == "body"
-			local center = if body then en.root.Position else en.tip.WorldPosition
-			for i, p in en.orbs do
-				local a = t * orbit.speed + (i - 1) / orbit.count * math.pi * 2
-				local lift = math.sin(t * 1.7 + i * 2) * (if body then 0.9 else 0.25)
-				local at = center + Vector3.new(math.cos(a) * orbit.radius, lift, math.sin(a) * orbit.radius)
+			local motion = RodMotion[orbit.motion or "circle"]
+			local center = if orbit.around == "tip"
+				then CFrame.new(en.tip.WorldPosition)
+				elseif motion.facing then en.root.CFrame
+				else CFrame.new(en.root.Position)
+			for i = 1, en.shown do
+				local x, y, z, rx, ry, rz, fade = motion.place(i, en.shown, t, orbit.radius, orbit.speed, en.walk)
+				local p = en.orbs[i]
+				p.Transparency = fade
+				if motion.loops then -- back at the start: no streak across the gap
+					if fade >= 0.8 and en.tails[i] then
+						en.tails[i]:Clear()
+					end
+				end
 				table.insert(parts, p)
-				table.insert(frames, CFrame.new(at) * CFrame.Angles(0.3, -a, t + i))
+				table.insert(frames, center * CFrame.new(x, y, z) * CFrame.Angles(rx, ry, rz))
 			end
 		end
+		strike(en, t)
 	end
 	if #parts > 0 then
 		Workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
@@ -502,6 +585,9 @@ RunService.RenderStepped:Connect(function(dt)
 				if m:IsA("Trail") then
 					m:Clear()
 				end
+			end
+			for _, tail in en.tails do
+				tail:Clear()
 			end
 		end
 	end
@@ -516,7 +602,8 @@ local function pose(en: Entry, t: number, calm: boolean)
 	local shoulder = 38 + idle * math.sin(t * 1.6) * 2 + walk * math.sin(en.phase) * 5
 	local wrist = idle * math.sin(t * 1.6 + 0.8) * 3 + walk * (10 + math.sin(en.phase * 2) * 4)
 	if en.flourish > 0 then
-		local f = (t - en.flourish) / FLOURISH
+		local power = en.fx.flourish or 1
+		local f = (t - en.flourish) / FLOURISH[power]
 		local done = f >= 1 or fishing
 		if not done then -- raise it high, spin it on its own axis, bring it down
 			local up = math.clamp(math.min(f, 1 - f) * 4, 0, 1)
@@ -525,14 +612,20 @@ local function pose(en: Entry, t: number, calm: boolean)
 			wrist -= up * 45
 		end
 		if en.weld then
-			local spin = if done then 0 else math.pi * 4 * f * f * (3 - 2 * f)
+			local spin = if done then 0 else math.pi * 2 * (1 + power) * f * f * (3 - 2 * f)
 			en.weld.C0 = RodBuilder.holdC0(RodBuilder.HOLD_ANGLE) * CFrame.Angles(0, 0, spin)
 		end
 		if done then
 			en.flourish = 0
-		elseif en.burst and f > 0.4 and en.emitters[1] then
+		elseif en.burst and f > 0.4 then
 			en.burst = false
-			en.emitters[1].e:Emit(BURST)
+			if en.emitters[1] then
+				en.emitters[1].e:Emit(math.ceil(BURST * power * en.scale))
+			end
+			if en.ring and en.full then
+				en.ring:Emit(1)
+			end
+			en.nextBolt = 0 -- a storm rod strikes at the top
 		end
 	end
 	local joints = en.joints

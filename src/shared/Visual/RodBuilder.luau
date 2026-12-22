@@ -4,11 +4,12 @@
 -- MeshParts Body and Glow placed in rod space (tip toward -Z, origin mid-rod) and Vector3
 -- attributes Tip and Grip. Without them the rod is drawn from parts, as before.
 -- The result: Model "FishingRod", PrimaryPart "Handle" with Attachments "Tip" and "Grip",
--- every other part welded to the Handle, nothing collides. Display rods get the effects in Config/RodLooks.
+-- every other part welded to the Handle, nothing collides. Display rods get the still layers of Config/RodFx.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local RodLooks = require(ReplicatedStorage.Shared.Config.RodLooks)
+local RodFx = require(ReplicatedStorage.Shared.Config.RodFx)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 
 -- RodModels are named by sculpt number (tools/blender/rod_meshes.py RODS order): 1..17 Twig..Trident, then
@@ -67,9 +68,6 @@ local BORROW: { [string]: number } = {
 
 local RodBuilder = {}
 
-local SPARKLE = "rbxasset://textures/particles/sparkles_main.dds"
-local SOFT = "rbxasset://textures/particles/smoke_main.dds"
-
 local function visualOnly(p: BasePart)
 	p.Anchored = false
 	p.CanCollide = false
@@ -101,66 +99,92 @@ local function fromParts(model: Model, level: number, look: RodLooks.RodLook): (
 	return handle, Vector3.new(0, 0, -3.5), Vector3.new(0, 0, 3)
 end
 
-local function addFx(handle: BasePart, tip: Attachment, look: RodLooks.RodLook)
-	local fx, color = look.fx, Color3.fromHex(look.glow)
-	if fx.light then
-		local light = Instance.new("PointLight")
-		light.Color = color
-		light.Brightness = fx.light
-		light.Range = 3 + fx.light -- small: a bigger light floods the rod and bleaches it
-		light.Shadows = false
-		light.Parent = tip
-	end
-	local function emitter(parent: Instance, rate: number, texture: string): ParticleEmitter
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = texture
-		e.Color = ColorSequence.new(color)
-		e.LightEmission = 1
-		e.Rate = math.min(rate, 8) -- every player carries one: keep phones fine
-		e.Parent = parent
-		return e
-	end
-	if fx.sparkles then
-		local e = emitter(tip, fx.sparkles, SPARKLE)
-		e.Size = NumberSequence.new(0.35, 0)
-		e.Lifetime = NumberRange.new(0.6, 1)
-		e.Speed = NumberRange.new(0.5, 1.5)
-		e.SpreadAngle = Vector2.new(180, 180)
-	end
-	if fx.bubbles then
-		local e = emitter(tip, fx.bubbles, SOFT)
-		e.Color = ColorSequence.new(Color3.new(1, 1, 1), color)
-		e.LightEmission = 0.4
-		e.Size = NumberSequence.new(0.12, 0.25)
-		e.Transparency = NumberSequence.new(0.2, 1)
-		e.Lifetime = NumberRange.new(0.8, 1.4)
-		e.Speed = NumberRange.new(0.3, 0.8)
-		e.Acceleration = Vector3.new(0, 3, 0)
-		e.SpreadAngle = Vector2.new(60, 60)
-	end
-	if fx.aura then -- soft glow along the whole rod
-		local e = emitter(handle, fx.aura, SOFT)
+local function colors(from: string, to: string?): ColorSequence
+	return ColorSequence.new(Color3.fromHex(from), Color3.fromHex(to or from))
+end
+
+-- One Config/RodFx particle layer. Starts disabled.
+function RodBuilder.puff(p: RodFx.Puff, parent: Instance): ParticleEmitter
+	local kind = (RodFx.KINDS :: any)[p.kind]
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = `rbxasset://textures/particles/{kind.texture}.dds`
+	e.Color = colors(p.color, p.to)
+	e.LightEmission = kind.glow
+	e.Size = NumberSequence.new(kind.size[1], kind.size[2])
+	e.Transparency = NumberSequence.new(kind.fade, 1)
+	e.Lifetime = NumberRange.new(kind.life[1], kind.life[2])
+	e.Speed = NumberRange.new(kind.speed * 0.5, kind.speed)
+	e.Acceleration = Vector3.new(0, kind.rise, 0)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-60, 60)
+	if parent:IsA("BasePart") then
 		e.Shape = Enum.ParticleEmitterShape.Box
-		e.LightEmission = 0.7
-		e.Size = NumberSequence.new(0.5, 1.1)
-		e.Transparency = NumberSequence.new(0.6, 1)
-		e.Lifetime = NumberRange.new(0.8, 1.2)
-		e.Speed = NumberRange.new(0.1, 0.3)
-		e.Rotation = NumberRange.new(0, 360)
-		e.RotSpeed = NumberRange.new(-60, 60)
 	end
-	if fx.trail then
+	e.Rate = p.rate
+	e.Enabled = false
+	e.Parent = parent
+	return e
+end
+
+-- The two light curves of a rod's `beam`, bulging to opposite sides. Start disabled.
+function RodBuilder.beams(beam: RodFx.Beam, a0: Attachment, a1: Attachment, parent: Instance): { Beam }
+	local made = {}
+	for _, side in { 1, -1 } do
+		local b = Instance.new("Beam")
+		b.Attachment0, b.Attachment1 = a0, a1
+		b.Color = colors(beam.color, beam.to)
+		b.LightEmission = 0.3 -- more washes the color out to white against a bright sky
+		b.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.7),
+			NumberSequenceKeypoint.new(0.5, 0.15),
+			NumberSequenceKeypoint.new(1, 0.5),
+		})
+		b.FaceCamera = true
+		b.Segments = 14
+		b.Width0, b.Width1 = beam.width, beam.width
+		b.CurveSize0, b.CurveSize1 = side * beam.size, side * beam.size
+		b.Enabled = false
+		b.Parent = parent
+		table.insert(made, b)
+	end
+	return made
+end
+
+-- Where the beam starts and ends on the rod, both looking along it.
+function RodBuilder.beamAxis(tip: Attachment, grip: Attachment): (CFrame, CFrame)
+	local from = grip.Position:Lerp(tip.Position, 0.25)
+	return CFrame.lookAt(from, tip.Position), CFrame.lookAt(tip.Position, tip.Position * 2 - from)
+end
+
+function RodBuilder.light(fx: RodFx.Fx, tip: Attachment): PointLight
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromHex(if fx.tip then fx.tip.color else "#FFFFFF")
+	light.Brightness = fx.light or 0
+	light.Range = 4 + (fx.light or 0) * 2 -- small: a bigger light floods the rod and bleaches it
+	light.Shadows = false
+	light.Parent = tip
+	return light
+end
+
+-- Rods on display (shop wall, shopkeepers): the still layers of the same Config/RodFx the held rod has.
+local function display(handle: BasePart, tip: Attachment, grip: Attachment, fx: RodFx.Fx)
+	if fx.tip then
+		RodBuilder.puff(fx.tip, tip).Enabled = true
+	end
+	if fx.shaft then
+		RodBuilder.puff(fx.shaft, handle).Enabled = true
+	end
+	if fx.light then
+		RodBuilder.light(fx, tip)
+	end
+	if fx.beam then
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-		a0.CFrame = tip.CFrame * CFrame.new(0, 0.2, 0)
-		a1.CFrame = tip.CFrame * CFrame.new(0, -0.2, 0)
+		a0.CFrame, a1.CFrame = RodBuilder.beamAxis(tip, grip)
 		a0.Parent, a1.Parent = handle, handle
-		local trail = Instance.new("Trail")
-		trail.Attachment0, trail.Attachment1 = a0, a1
-		trail.Color = ColorSequence.new(color, Color3.new(1, 1, 1))
-		trail.LightEmission = 1
-		trail.Lifetime = fx.trail
-		trail.Transparency = NumberSequence.new(0.3, 1)
-		trail.Parent = handle
+		for _, b in RodBuilder.beams(fx.beam, a0, a1, handle) do
+			b.Enabled = true
+		end
 	end
 end
 
@@ -214,7 +238,7 @@ function RodBuilder.build(level: number, bare: boolean?): Model
 	grip.CFrame = handle.CFrame:ToObjectSpace(CFrame.new(gripAt))
 	tip.Parent, grip.Parent = handle, handle
 	if not bare then
-		addFx(handle, tip, look)
+		display(handle, tip, grip, (rod and RodFx.rods[rod.id]) or {})
 	end
 	return model
 end
