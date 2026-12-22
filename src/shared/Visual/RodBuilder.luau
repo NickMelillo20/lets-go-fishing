@@ -157,6 +157,30 @@ function RodBuilder.beamAxis(tip: Attachment, grip: Attachment): (CFrame, CFrame
 	return CFrame.lookAt(from, tip.Position), CFrame.lookAt(tip.Position, tip.Position * 2 - from)
 end
 
+-- The soft shine around the rod: one camera-facing strip with a round spot stretched over it. Starts disabled.
+function RodBuilder.glow(glow: { color: string, width: number }, tip: Attachment, grip: Attachment): { Instance }
+	local along = tip.Position - grip.Position
+	local out = along.Unit -- far past both ends, where the spot fades out; more at the tip, the hand hides the grip
+	local a0, a1, b = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+	a0.Position, a1.Position = grip.Position - out * 1.2, tip.Position + out * 3.2
+	a0.Parent, a1.Parent = tip.Parent, tip.Parent
+	b.Name = "Shine"
+	b.Attachment0, b.Attachment1 = a0, a1
+	b.Texture = "rbxasset://textures/particles/explosion01_implosion_main.dds"
+	b.TextureMode = Enum.TextureMode.Stretch
+	b.TextureLength = 1
+	b.TextureSpeed = 0
+	b.Color = colors(glow.color)
+	b.Transparency = NumberSequence.new(0.15)
+	b.LightEmission = 0.5
+	b.FaceCamera = true
+	b.Segments = 1
+	b.Width0, b.Width1 = glow.width, glow.width
+	b.Enabled = false
+	b.Parent = tip.Parent
+	return { b, a0, a1 }
+end
+
 function RodBuilder.light(fx: RodFx.Fx, tip: Attachment): PointLight
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromHex(if fx.tip then fx.tip.color else "#FFFFFF")
@@ -169,6 +193,8 @@ end
 
 -- Rods on display (shop wall, shopkeepers): the still layers of the same Config/RodFx the held rod has.
 local function display(handle: BasePart, tip: Attachment, grip: Attachment, fx: RodFx.Fx)
+	local shine = RodBuilder.glow(fx.glow, tip, grip)[1] :: Beam
+	shine.Enabled = true
 	if fx.tip then
 		RodBuilder.puff(fx.tip, tip).Enabled = true
 	end
@@ -238,7 +264,7 @@ function RodBuilder.build(level: number, bare: boolean?): Model
 	grip.CFrame = handle.CFrame:ToObjectSpace(CFrame.new(gripAt))
 	tip.Parent, grip.Parent = handle, handle
 	if not bare then
-		display(handle, tip, grip, (rod and RodFx.rods[rod.id]) or {})
+		display(handle, tip, grip, RodFx.rods[rod.id])
 	end
 	return model
 end

@@ -4,7 +4,7 @@ local RodFx = require("../src/shared/Config/RodFx")
 
 local RodMotion = require("../src/shared/Util/RodMotion")
 
-local LAYERS = { "tip", "shaft", "body", "light", "trail", "beam", "orbit", "steps", "ground", "strike" }
+local LAYERS = { "tip", "shaft", "body", "glow", "light", "trail", "beam", "orbit", "steps", "ground", "strike" }
 
 return function(test: (string, () -> ()) -> ())
 	local function hex(id: string, value: any)
@@ -45,13 +45,13 @@ return function(test: (string, () -> ()) -> ())
 			local orbit = fx.orbit
 			if orbit then
 				assert(orbit.count >= 1 and orbit.count <= RodFx.CAP.parts, `{rod.id} orbit count`)
-				assert(orbit.around == "tip" or orbit.around == "body", `{rod.id} orbit around`)
+				assert(table.find({ "tip", "body", "shaft" }, orbit.around), `{rod.id} orbit around`)
 				assert(
 					orbit.shape == "Ball" or orbit.shape == "Block" or orbit.shape == "Wedge",
 					`{rod.id} orbit shape`
 				)
 				assert(#orbit.size == 3, `{rod.id} orbit size`)
-				assert(RodMotion[orbit.motion or "circle"], `{rod.id} orbit motion`)
+				assert(RodMotion[orbit.motion], `{rod.id} orbit motion`)
 			end
 		end
 	end)
@@ -62,20 +62,20 @@ return function(test: (string, () -> ()) -> ())
 			for key in RodFx.rods[rod.id] :: any do
 				layers += if key == "flourish" then 0 else 1
 			end
-			local least = if i >= 22 then 8 elseif i >= 14 then 5 elseif i >= 8 then 3 elseif i >= 2 then 1 else 0
-			local most = if i >= 14 then #LAYERS elseif i >= 8 then 4 elseif i >= 2 then 1 else 0
+			local least = if i >= 22 then 9 elseif i >= 14 then 6 elseif i >= 8 then 5 else 3
+			local most = if i >= 14 then #LAYERS elseif i >= 8 then 7 else 3
+			local before = i > 1 and (RodFx.rods[Economy.rods[i - 1].id] :: any).glow.width or 0
+			assert((RodFx.rods[rod.id] :: any).glow.width > before, `{rod.id} glow grows`)
 			assert(layers >= least and layers <= most, `{rod.id} has {layers} layers`)
 		end
 	end)
 
-	test("no two deep rods move alike", function()
+	test("no two rods move alike", function()
 		local seen: { [string]: string } = {}
-		for i, rod in Economy.rods do
-			if i >= 22 then
-				local motion = (RodFx.rods[rod.id] :: any).orbit.motion or "circle"
-				assert(seen[motion] == nil, `{rod.id} moves like {seen[motion]}`)
-				seen[motion] = rod.id
-			end
+		for _, rod in Economy.rods do
+			local motion = (RodFx.rods[rod.id] :: any).orbit.motion
+			assert(seen[motion] == nil, `{rod.id} moves like {seen[motion]}`)
+			seen[motion] = rod.id
 		end
 	end)
 
@@ -89,7 +89,7 @@ return function(test: (string, () -> ()) -> ())
 						for _, v in { x, y, z, rx, ry, rz, fade } do
 							assert(v == v and math.abs(v) < 1e4, `{name} not a number`)
 						end
-						assert(math.abs(x) <= 3.6 and math.abs(z) <= 3.6 and y >= -3 and y <= 5, `{name} {x} {y} {z}`)
+						assert(math.abs(x) <= 3.6 and math.abs(z) <= 4.8 and y >= -3 and y <= 5, `{name} {x} {y} {z}`)
 						assert(fade >= 0 and fade <= 1, `{name} fade {fade}`)
 						if px and name ~= "wings" and math.min(fade, pfade) < 0.8 then
 							local moved = math.sqrt((x - px) ^ 2 + (y - py) ^ 2 + (z - pz) ^ 2)

@@ -3,7 +3,7 @@
 -- sway, and the flourish when a rod is equipped or bought. The server only welds the bare rod (HeldRodService).
 -- A scan four times a second finds rods, so spawns, rod changes, streaming and leaving all take the same path.
 -- Quality: your own rod keeps every layer; another player's drops to half its particles past NEAR and turns off
--- past FAR. Weak devices halve all rates and pieces and drop the small streaks and the ground ring. Reduced motion keeps only the light and a faint tip.
+-- past FAR. Weak devices halve all rates and pieces and drop the small streaks and the ground ring. Reduced motion keeps only the glow, the light and a faint tip.
 -- HoldFish sets the attribute "Stowed" on your rod while you carry a fish: effects off, arm free.
 
 local Players = game:GetService("Players")
@@ -42,6 +42,9 @@ type Entry = {
 	emitters: { Emitter },
 	motion: { any }, -- trails and beams, switched together
 	light: PointLight?,
+	shine: Beam?,
+	handle: BasePart,
+	shaft: CFrame, -- in the handle: above the hand, looking at the tip
 	beams: { Beam },
 	ends: { Attachment }, -- the two beam ends, turned round the shaft
 	axis: { CFrame },
@@ -138,6 +141,12 @@ local function decorate(en: Entry, handle: BasePart, grip: Attachment)
 	add(fx.tip, tip, "tip")
 	add(fx.shaft, handle, "far")
 	add(fx.body, en.root, "own")
+	for i, part in RodBuilder.glow(fx.glow, tip, grip) do
+		made(part)
+		if i == 1 then
+			en.shine = part :: Beam
+		end
+	end
 	if fx.light then
 		local light = made(RodBuilder.light(fx, tip))
 		light.Enabled = false
@@ -334,6 +343,9 @@ local function apply(en: Entry, force: boolean?)
 					else full or m.layer == "tip" or (m.layer == "far" and not calm)
 			)
 	end
+	if en.shine then
+		en.shine.Enabled = scale > 0
+	end
 	if en.light then
 		en.light.Enabled = scale > 0 and (own or dist <= NEAR)
 	end
@@ -394,7 +406,9 @@ local function watch(player: Player)
 		humanoid = humanoid,
 		root = root,
 		rod = rod,
-		fx = (info and Config.rods[info.id]) or {},
+		fx = Config.rods[info.id],
+		handle = handle,
+		shaft = RodBuilder.beamAxis(tip, grip),
 		tip = tip,
 		weld = handle:FindFirstChild("RodWeld") :: Weld?,
 		joints = findJoints(character),
@@ -556,11 +570,13 @@ RunService.RenderStepped:Connect(function(dt)
 		end
 		local orbit = en.fx.orbit
 		if orbit then
-			local motion = RodMotion[orbit.motion or "circle"]
-			local center = if orbit.around == "tip"
-				then CFrame.new(en.tip.WorldPosition)
-				elseif motion.facing then en.root.CFrame
-				else CFrame.new(en.root.Position)
+			local motion = RodMotion[orbit.motion]
+			local center = if orbit.around == "shaft"
+				then en.handle.CFrame * en.shaft
+				else CFrame.new(if orbit.around == "tip" then en.tip.WorldPosition else en.root.Position)
+			if motion.facing then
+				center *= en.root.CFrame.Rotation
+			end
 			for i = 1, en.shown do
 				local x, y, z, rx, ry, rz, fade = motion.place(i, en.shown, t, orbit.radius, orbit.speed, en.walk)
 				local p = en.orbs[i]
