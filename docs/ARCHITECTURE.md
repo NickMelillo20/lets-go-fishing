@@ -15,6 +15,8 @@
 | FishingService | fishing sessions (FishStart starts the timing meter, FishCast stops it, clamped to the server clock, and opens one, FishDive tells the region, FishSwim sends each rolled fish, FishZone changes region, FishPick takes a fish by id or 0 to stop, FishResult answers), luck, AFK pond reach, the hourly free item (ClaimPickup, PickupEgg), cooldown |
 | HatchService | rolls and saves animals: rarity, species, mutation, size, variant, pity, "1 in X" odds, uids, index entry, announcements, flat Reach for a completed region (`Aquarium.regionBonus.completeReach`) and its Secret (`secretReach`). |
 | EconomyService | rods (`BuyRod`, `EquipRod`, save `rodEquipped`, schema 5), reel, income, pond levels (`BuyUpgrade 'train'`, `Economy.pond`) and tank-slot upgrades |
+| FeedbackService | feedback stand (`SendFeedback`, `FeedbackList`), DataStore `Feedback_v1`: one list per UTC day, text filtered by Roblox; first message pays a Super Lucky Cast; reading only for the game's owner |
+| ChristmasWorld | Christmas decorations, only while `Config/Christmas` is active |
 | LeaderboardService | top 10 by lifetime gold: OrderedDataStore `TopGold_v2`, refreshed every 60 s, published as JSON in `ReplicatedStorage.LeaderboardTop` (StringValue; rank, userId, name, gold, species, variant, income); the client draws the board and the #1 podium; pure logic in `Util/Board.luau` |
 | ShopService | coin potions, Robux boosts via ProcessReceipt (once per PurchaseId), luck game passes (checked each join, player attributes), Studio test grants |
 | QuestService | daily and weekly quests, login streak, achievements, collection milestones, titles and hook skin (Equip); every reward table may carry flat `reach = <m>`, granted through `Progress.addReach` |

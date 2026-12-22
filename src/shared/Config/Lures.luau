@@ -6,13 +6,12 @@
 -- A face: the total is multiplied by `mult`; weights of a lure add up to 100, so each is its chance in %.
 
 export type Face = { mult: number, weight: number }
-export type Lure = { id: string, name: string, color: string, faces: { Face } }
+export type Lure = { id: string, name: string, faces: { Face } }
 
 local types: { Lure } = { -- weakest first
 	{
 		id = "Jig",
 		name = "Jig",
-		color = "#AEB8C8",
 		faces = {
 			{ mult = 1, weight = 40 },
 			{ mult = 2, weight = 35 },
@@ -23,7 +22,6 @@ local types: { Lure } = { -- weakest first
 	{
 		id = "Spoon",
 		name = "Spoon",
-		color = "#FFC93D",
 		faces = {
 			{ mult = 1, weight = 15 },
 			{ mult = 2, weight = 35 },
@@ -35,7 +33,6 @@ local types: { Lure } = { -- weakest first
 	{
 		id = "Spinner",
 		name = "Spinner",
-		color = "#3ED34A",
 		faces = {
 			{ mult = 1, weight = 5 },
 			{ mult = 2, weight = 30 },
@@ -47,7 +44,6 @@ local types: { Lure } = { -- weakest first
 	{
 		id = "Crankbait",
 		name = "Crankbait",
-		color = "#2F9BFF",
 		faces = {
 			{ mult = 2, weight = 30 },
 			{ mult = 3, weight = 30 },
@@ -59,7 +55,6 @@ local types: { Lure } = { -- weakest first
 	{
 		id = "Popper",
 		name = "Popper",
-		color = "#FF5A4D",
 		faces = {
 			{ mult = 2, weight = 20 },
 			{ mult = 3, weight = 30 },
@@ -71,7 +66,6 @@ local types: { Lure } = { -- weakest first
 	{
 		id = "Squid",
 		name = "Squid",
-		color = "#B05CFF",
 		faces = {
 			{ mult = 2, weight = 12 },
 			{ mult = 3, weight = 26 },
@@ -85,7 +79,6 @@ local types: { Lure } = { -- weakest first
 	{
 		id = "RainbowLure",
 		name = "Rainbow Lure",
-		color = "#FF5CF0",
 		faces = {
 			{ mult = 1, weight = 30 },
 			{ mult = 2, weight = 40 },
@@ -97,7 +90,6 @@ local types: { Lure } = { -- weakest first
 	{
 		id = "VoidLure",
 		name = "Void Lure",
-		color = "#7B2FFF",
 		faces = {
 			{ mult = 1, weight = 10 },
 			{ mult = 2, weight = 30 },
@@ -109,7 +101,6 @@ local types: { Lure } = { -- weakest first
 	{
 		id = "GlitchLure",
 		name = "Glitch Lure",
-		color = "#00FFEE",
 		faces = {
 			{ mult = 1, weight = 5 },
 			{ mult = 2, weight = 20 },

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
+local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
@@ -245,7 +246,10 @@ local function onPlace(player: Player, uid: string, x: number, z: number, replac
 			notify(player, "bad", "Aquarium full! Upgrade capacity, swap a fish, or keep it in your inventory.")
 			return
 		end
-		if AnimalStats.income(data.animals[uid]) <= AnimalStats.income(data.animals[replaceUid :: string]) then
+		if
+			data.animals[uid].species ~= Christmas.tree -- the tree is placed for its Prismatic luck
+			and AnimalStats.income(data.animals[uid]) <= AnimalStats.income(data.animals[replaceUid :: string])
+		then
 			notify(player, "info", "It earns less than every fish in your aquarium, so it stays in your bag.")
 			return
 		end
@@ -304,7 +308,8 @@ end
 local function bagFish(data: any, skip: string?): { any }
 	local out = {}
 	for uid, a in data.animals do
-		if uid ~= skip and not table.find(data.pens, uid) then
+		-- a Christmas Tree earns little on purpose: a full bag never sells it
+		if uid ~= skip and a.species ~= Christmas.tree and not table.find(data.pens, uid) then
 			table.insert(out, { uid = uid, income = AnimalStats.income(a), order = AnimalStats.rarity[a.rarity].order })
 		end
 	end
@@ -320,6 +325,7 @@ function AquariumService.fitBag(player: Player, data: any, uid: string, newEntry
 	end
 	local catch =
 		{ uid = uid, income = AnimalStats.income(a), order = AnimalStats.rarity[a.rarity].order, newEntry = newEntry }
+	catch.newEntry = newEntry or a.species == Christmas.tree
 	local uids = Formulas.bagOverflow(bagFish(data, uid), catch, Economy.bag.max)
 	if #uids == 0 then
 		return 0, 0, false

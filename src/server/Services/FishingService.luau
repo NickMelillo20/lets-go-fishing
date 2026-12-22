@@ -130,13 +130,25 @@ local function sendFish(player: Player, data: any, session: Session, now: number
 	-- own roll at commit, unseen until the reveal
 	-- new-player boost: until they have caught an Epic+, many swimmers after the first dive are Epic+ (real roll among Epic+ species)
 	local floorOrder = Starter.forcedOrder(data.stats.hatches, data.stats.epicHatches, math.random())
-	local c = HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder)
+	-- Christmas event: not on a guaranteed (pity) fish, and not before the first catch
+	local event = if session.pity or data.stats.hatches == 0
+		then nil
+		else HatchService.eventCandidate(data, egg.id, luck, shineMult)
+	local c = event or HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder)
 	c.super = super
-	c.pieces =
-		Progress.luckPieces(data, AnimalStats.fishingDepth(data, egg.id), os.time(), passLuck, eventLuck(os.time()), {
-			{ id = "cast", mult = session.grade.mult },
-			{ id = "super", mult = if super then Economy.superCast.luck else 1 },
-		})
+	if not event then -- luck does not change the event chances: no luck roll before that hatch
+		c.pieces = Progress.luckPieces(
+			data,
+			AnimalStats.fishingDepth(data, egg.id),
+			os.time(),
+			passLuck,
+			eventLuck(os.time()),
+			{
+				{ id = "cast", mult = session.grade.mult },
+				{ id = "super", mult = if super then Economy.superCast.luck else 1 },
+			}
+		)
+	end
 	session.pity = false
 	local id = session.nextId
 	session.nextId += 1
@@ -341,7 +353,12 @@ local function onPick(player: Player, id: number)
 		player:SetAttribute("SuperArmed", false)
 	end
 	data.stats.casts += 1
+	AquariumService.accrue(player) -- income up to now at the old rate: the catch may raise it (Christmas reward)
 	local result = HatchService.commit(data, target)
+	if result.christmasDone then
+		AquariumService.refresh(player) -- 2x gold counts from this second
+		DataService.saveNow(player)
+	end
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
 	DataService.markDirty(player)
 

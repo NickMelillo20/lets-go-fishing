@@ -117,6 +117,10 @@ local function grantItem(player: Player, data: any, item: any, receiptKey: strin
 	Progress.grant(data, item.grants, now)
 	local opened = Progress.addReach(data, reach)
 	if item.perk then -- permanent perk bought as a (discounted) developer product
+		if receiptKey and data.receipts[`perk:{item.perk}`] then
+			-- the client never offers an owned perk; if it still happens, support needs the id for a refund
+			warn(`[Shop] {player.UserId} paid again for {item.id}, already owned: {receiptKey}`)
+		end
 		data.receipts[`perk:{item.perk}`] = now
 	end
 	if receiptKey then

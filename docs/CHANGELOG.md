@@ -2,6 +2,11 @@
 
 Older entries are in the git history.
 
+## Unreleased (2026-12-22)
+- Christmas event until 2026-12-26 12:00 UTC: snowy map with lights, candy canes, snowmen and a big tree; 32 event fish (2 per region) with their own rarity, a fishable Christmas Tree (2x Prismatic chance in your tank), 2x luck and 2x gold forever for all 32.
+- Feedback stand by the spawn: the first message pays 1 Super Lucky Cast. The owner of the game reads all messages with READ in the same panel (DataStore `Feedback_v1`, one key per UTC day).
+- All 128 animals remade as block models (`Visual/Blocks`). They are larger in the tank and in your hands, Huge and Gigantic most.
+
 ## 1.1.0 (2026-12-22, not published yet)
 - Egg hatch: a luck roll first (one bobber per real luck source, their exact product), then bigger rank-ups, a held tremble and a typed result. "1 in X" is now the odds of that exact fish at x1 luck (species, tag, variant, mutation, size), so numbers are higher and records compare fairly. Old LUCKIEST ANIMAL records are kept.
 - Playtest fixes (2026-12-22): a bouncing yellow ball over every stand where you can afford an upgrade; Quests and Rewards wiggle, glow and say CLAIM!; the tank's water color shows from every side (Glass walls hid it); selling a fish pays 60 s of its income (was 1.5 s).

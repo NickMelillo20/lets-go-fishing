@@ -1,5 +1,5 @@
 --!strict
--- Bends the bones of an animal model so it swims: tail waves, wing flaps, arm curls, jellyfish pulses.
+-- Makes an animal model swim: bends its bones, or moves the boxes of a block animal (Visual/Blocks) the same way.
 -- tools/blender/rig.py builds the bones and holds the same motion for previews: keep both the same.
 -- Bone.Transform is local to each client, so only call this from the client.
 
@@ -16,7 +16,16 @@ type Joint = {
 	rest: number,
 	lag: number,
 }
-export type Rig = { joints: { Joint }, rate: number }
+-- Block animals have no bones: every box is moved a little instead (t = 0 at the middle of the body, 1 at the tail tip)
+type Block = { part: BasePart, rest: CFrame, t: number, side: number, hinge: Vector3 }
+export type Rig = {
+	joints: { Joint },
+	rate: number,
+	blocks: { Block }?,
+	root: BasePart?,
+	length: number?, -- studs from the middle to the tail tip
+	updown: boolean?, -- whales and birds beat up and down
+}
 
 local SIDE, UPDOWN = Vector3.yAxis, Vector3.xAxis
 
@@ -84,6 +93,59 @@ local RATE: { [string]: number } = {
 	tentacled = 2.4,
 }
 
+-- Boxes behind the middle and the side fins of a block animal; nil when nothing would move (the Christmas Tree).
+local function attachBlocks(model: Model, root: BasePart, plan: string): Rig?
+	if plan == "tree" then
+		return nil
+	end
+	local parts: { { part: BasePart, rest: CFrame } } = {}
+	local tail, wide = 0, 0
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") and d ~= root then
+			local rest = root.CFrame:ToObjectSpace(d.CFrame)
+			tail, wide = math.max(tail, rest.Position.Z), math.max(wide, math.abs(rest.Position.X))
+			table.insert(parts, { part = d, rest = rest })
+		end
+	end
+	local inner: { [number]: Vector3 } = {} -- per side: the fin box closest to the body is where the fin turns
+	for _, p in parts do
+		local at = p.rest.Position
+		local side = math.sign(at.X)
+		if p.part.Name == "Fin" and math.abs(at.X) > 0.35 * wide then
+			local best = inner[side]
+			if best == nil or math.abs(at.X) < math.abs(best.X) then
+				inner[side] = at
+			end
+		end
+	end
+	local blocks: { Block } = {}
+	for _, p in parts do
+		local at = p.rest.Position
+		local isFin = p.part.Name == "Fin" and math.abs(at.X) > 0.35 * wide
+		local t = if tail > 0 then math.max(at.Z / tail, 0) else 0
+		if isFin or t > 0.05 then
+			local side = if isFin then math.sign(at.X) else 0
+			table.insert(blocks, {
+				part = p.part,
+				rest = p.rest,
+				t = t,
+				side = side,
+				hinge = if isFin then inner[side] * Vector3.new(0.8, 1, 1) else Vector3.zero,
+			})
+		end
+	end
+	return if #blocks > 0
+		then {
+			joints = {},
+			rate = RATE[plan] or 5,
+			blocks = blocks,
+			root = root,
+			length = tail,
+			updown = WAVE[plan] ~= nil and WAVE[plan].axis == UPDOWN,
+		}
+		else nil
+end
+
 -- Finds the bones of a model and works out how each one moves. Returns nil for a model without bones.
 function Swim.attach(model: Model, plan: string): Rig?
 	local root = model.PrimaryPart
@@ -145,7 +207,7 @@ function Swim.attach(model: Model, plan: string): Rig?
 		end
 		table.insert(joints, j)
 	end
-	return if #joints > 0 then { joints = joints, rate = RATE[plan] or 5 } else nil
+	return if #joints > 0 then { joints = joints, rate = RATE[plan] or 5 } else attachBlocks(model, root, plan)
 end
 
 -- Poses the model at `phase` radians of its swim beat. power scales the size of the bends.
@@ -154,6 +216,31 @@ function Swim.pose(rig: Rig, phase: number, power: number)
 		local wave = math.sin(phase - j.lag)
 		local turn = CFrame.fromAxisAngle(j.axis, math.rad(j.rest + j.deg * wave * power))
 		j.bone.Transform = j.inv * (turn + j.shift * (0.5 + 0.5 * wave)) * j.rot
+	end
+	local root, length = rig.root, rig.length
+	if root == nil or length == nil then
+		return
+	end
+	local at = root.CFrame
+	for _, b in rig.blocks or {} do
+		local cf = b.rest
+		if b.side ~= 0 then -- side fins and wings flap around their inner end
+			local flap = CFrame.Angles(0, 0, b.side * math.rad(12) * math.sin(phase) * power)
+			cf = CFrame.new(b.hinge) * flap * CFrame.new(-b.hinge) * cf
+		end
+		if b.t > 0 then -- a wave runs to the tail: each box shifts and turns along it
+			local wave = phase - 2 * b.t
+			local reach = 0.16 * length * power
+			local shift = reach * b.t ^ 2 * math.sin(wave)
+			local slope = 0.16 * power * (2 * b.t * math.sin(wave) - 2 * b.t ^ 2 * math.cos(wave))
+			local z = b.rest.Position.Z
+			local turn = if rig.updown
+				then CFrame.Angles(-math.atan(slope), 0, 0)
+				else CFrame.Angles(0, math.atan(slope), 0)
+			local move = if rig.updown then Vector3.new(0, shift, z) else Vector3.new(shift, 0, z)
+			cf = CFrame.new(move) * turn * CFrame.new(0, 0, -z) * cf
+		end
+		b.part.CFrame = at * cf
 	end
 end
 

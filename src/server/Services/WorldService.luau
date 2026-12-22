@@ -8,11 +8,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
+local ChristmasRules = require(ReplicatedStorage.Shared.Util.Christmas)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Fisherman = require(ReplicatedStorage.Shared.Visual.Fisherman)
 local RodBuilder = require(ReplicatedStorage.Shared.Visual.RodBuilder)
 
+local SNOWY = ChristmasRules.active(Christmas, os.time()) -- snow for the whole life of this server
 local PLOT_COUNT = 4 -- set the place's Max Players to 4 to match
 local PLOT_SPACING = 34
 local PLOT_Z = 42 -- tanks start 20 studs south of spawn
@@ -225,13 +228,15 @@ end
 -- Ground only under the playable area and its ring of hills, with a rectangular hole for the lake.
 local function buildGround()
 	local models = ReplicatedStorage:FindFirstChild("WorldModels")
-	if models and models:FindFirstChild("Ground_Row") and models:FindFirstChild("Ground_Lake") then
+	if not SNOWY and models and models:FindFirstChild("Ground_Row") and models:FindFirstChild("Ground_Lake") then
 		buildMeshGround()
 		return
 	end
-	-- smooth terrain grass (top at y = 0); the lake basin is carved out of it below
+	-- smooth terrain grass (snow at Christmas), top at y = 0; the lake basin is carved out of it below
+	local ground = if SNOWY then Enum.Material.Snow else Enum.Material.Grass
 	local terrain = Workspace.Terrain
 	terrain:SetMaterialColor(Enum.Material.Grass, GRASS)
+	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex("#DCE8F5"))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#F1D39A"))
 	pcall(function()
 		(terrain :: any).Decoration = true -- animated grass blades (not settable everywhere)
@@ -245,7 +250,7 @@ local function buildGround()
 		}
 	do
 		local halfX, z0, z1 = area[1], area[2], area[3]
-		terrain:FillBlock(CFrame.new(0, -6, (z0 + z1) / 2), Vector3.new(halfX * 2, 8, z1 - z0), Enum.Material.Grass)
+		terrain:FillBlock(CFrame.new(0, -6, (z0 + z1) / 2), Vector3.new(halfX * 2, 8, z1 - z0), ground)
 	end
 	-- rolling hills hide everything past the border (terrain, so no parts)
 	local ring, n = outline(HILL_OUT), 0
@@ -255,7 +260,7 @@ local function buildGround()
 		for k = 0, steps - 1 do
 			n += 1
 			local height = 10 + (n * 7) % 5
-			terrain:FillBall(a:Lerp(b, k / steps) + Vector3.new(0, height - 20, 0), 20, Enum.Material.Grass)
+			terrain:FillBall(a:Lerp(b, k / steps) + Vector3.new(0, height - 20, 0), 20, ground)
 		end
 	end
 	local lakeCenterZ = (LAKE_NEAR + LAKE_FAR) / 2
@@ -1749,6 +1754,9 @@ local function dress(scope: Instance, anchor: string, at: CFrame)
 		if mesh.Name == "Town_ZoneSign" then
 			continue -- the leaderboards' template (buildLeaderboards), not a sign by the Upgrades stall any more
 		end
+		if SNOWY and string.match(mesh.Name, "^Ground_") then
+			continue -- the green lawn mesh; buildGround made snow terrain instead
+		end
 		local copy = mesh:Clone()
 		copy.CFrame = at * mesh.CFrame
 		if string.match(mesh.Name, "^Ground_") or mesh.Name == "Town_Paths" or mesh.Name == "Town_Road" then
@@ -1771,6 +1779,9 @@ local function dress(scope: Instance, anchor: string, at: CFrame)
 		end
 	end
 end
+
+-- builders for stands made by other services (FeedbackService, ChristmasWorld)
+WorldService.part, WorldService.billboard, WorldService.walkZone = part, billboard, walkZone
 
 function WorldService.start()
 	buildMap()

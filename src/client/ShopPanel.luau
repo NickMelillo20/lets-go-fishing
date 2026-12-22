@@ -310,15 +310,15 @@ local function oddsPopup(item: any, owner: Instance)
 	Track("item", item.id)
 	if item.perk then
 		local line = oddsCard(`{item.icon} {item.name:upper()} ODDS`, owner)
-		line("In each hatch this lure lands on one of these:", Ui.colors.accent)
+		line("On every catch this lure lands on one of these:", Ui.colors.accent)
 		for _, c in Lures.chances(LureConfig.types, item.perk) do
 			line(`x{c.mult}:  {Genetics.percent(c.chance)}%`, nil, 17)
 		end
 		line(
-			"One more lure in every hatch, on every rod, forever. Its number multiplies the total of your rod's lures; x1 changes nothing."
+			"One more lure on every catch, on every rod, forever. Its number multiplies the total of your rod's lures; x1 changes nothing."
 		)
 		line(
-			"A higher total makes better tags, Shiny, Prismatic, mutations and sizes more likely. Twice the total is not twice the chance, and it does not change which fish you hook. Prismatic Eggs do not use lures.",
+			"On the same rod, a higher lure total makes better tags, Shiny, Prismatic, mutations and sizes more likely. Twice the total is not twice the chance, and it does not change which fish you hook. Prismatic Eggs do not use lures.",
 			Ui.colors.muted
 		)
 		return

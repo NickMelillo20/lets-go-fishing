@@ -26,6 +26,7 @@ local LOOKS: { [string]: { name: string, color: string } } = {
 	depth = { name = "DEPTH", color = "#2F7BFF" },
 	rewards = { name = "REWARDS", color = "#FF7A3D" },
 	plants = { name = "PLANTS", color = "#3ED34A" },
+	christmas = { name = "CHRISTMAS", color = "#8CF3FF" },
 	charms = { name = "CHARMS", color = "#FF5CB8" },
 	boost = { name = "BOOST", color = "#A259FF" },
 	waters = { name = "WATERS", color = "#2EE6E6" },

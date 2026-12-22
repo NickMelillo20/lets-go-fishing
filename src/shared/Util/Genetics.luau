@@ -339,6 +339,7 @@ end
 
 -- The egg's quality roll, independent of the hooked species: variant (rarest first, 1 in oneIn/shineMult),
 -- size, mutation and tag (Config/Grades). luck: the lure roll (Util/Lures.quality), nil = the plain tables.
+-- prismaticMult: extra chance for the Prismatic kinds (Christmas Tree).
 function Genetics.rollQuality(
 	shines: { any },
 	mutations: { any },
@@ -346,7 +347,8 @@ function Genetics.rollQuality(
 	grades: { any },
 	shineMult: number,
 	rng: () -> number,
-	luck: number?
+	luck: number?,
+	prismaticMult: number?
 ): { shine: string, size: string, mutation: string, grade: string }
 	if luck then
 		shineMult *= luck
@@ -356,7 +358,8 @@ function Genetics.rollQuality(
 	end
 	local shine = "None"
 	for _, s in shines do
-		if s.oneIn <= 1 or rng() < shineMult / s.oneIn then
+		local mult = shineMult * (if s.indexAs == "Prismatic" then prismaticMult or 1 else 1)
+		if s.oneIn <= 1 or rng() < mult / s.oneIn then
 			shine = s.id
 			break
 		end

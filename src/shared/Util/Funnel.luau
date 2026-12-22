@@ -116,6 +116,8 @@ Funnel.TRACKS = {
 
 -- Panels the client may report as opened (their ScreenGui names).
 Funnel.PANELS = {
+	ChristmasPanel = true,
+	FeedbackPanel = true,
 	AquariumPanel = true,
 	FishPanel = true,
 	IndexPanel = true,

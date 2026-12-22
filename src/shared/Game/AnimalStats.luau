@@ -13,6 +13,7 @@ local Eggs = require(Shared.Config.Eggs)
 local Economy = require(Shared.Config.Economy)
 local Quests = require(Shared.Config.Quests)
 local Aquarium = require(Shared.Config.Aquarium)
+local Christmas = require(Shared.Config.Christmas)
 local Formulas = require(Shared.Util.Formulas)
 local Milestones = (Economy :: any).milestones -- { every, luckEach, rewards = { [k] = {coins?, title?, decoration?} } }
 
@@ -46,6 +47,36 @@ for _, egg in Eggs do
 	for id in egg.species do
 		AnimalStats.speciesRegion[id] = egg
 	end
+end
+-- Christmas event (Config/Christmas): its animals work like any other, but its rarity is in no region's table and
+-- its species are not part of a region, the index total or the milestones.
+AnimalStats.rarity[Christmas.rarity.id] = Christmas.rarity
+for _, sp in Christmas.species do
+	AnimalStats.species[sp.id] = sp :: any
+	AnimalStats.speciesRarity[sp.id] = sp.rarity
+	if sp.egg then -- the tree swims by anywhere: no region
+		AnimalStats.speciesRegion[sp.id] = AnimalStats.egg[sp.egg]
+	end
+end
+
+function AnimalStats.isEvent(species: string): boolean
+	return AnimalStats.speciesRarity[species] == Christmas.rarity.id
+end
+
+-- The permanent reward for all Christmas fish: "luck" or "coins" multiplier, 1 without it.
+function AnimalStats.christmasMult(data: any, id: string): number
+	return if data.christmas and data.christmas.rewarded then (Christmas.reward :: any)[id] else 1
+end
+
+-- Prismatic chance multiplier: a Christmas Tree standing in the tank (several do not stack).
+function AnimalStats.prismaticMult(data: any): number
+	for _, uid in data.pens do
+		local a = data.animals[uid]
+		if a and a.species == Christmas.tree then
+			return Christmas.treePrismatic
+		end
+	end
+	return 1
 end
 
 -- Base share (0..1) of a rarity in a region at 1x luck. Deep regions are mostly Legendary, so "is this catch
@@ -148,7 +179,7 @@ function AnimalStats.recordDiscovery(data: any, a: any): boolean
 		return false
 	end
 	data.discovered[key] = true
-	data.stats.discoveries += 1
+	data.stats.discoveries += if AnimalStats.isEvent(a.species) then 0 else 1
 	return true
 end
 
@@ -165,7 +196,11 @@ function AnimalStats.indexIncome(data: any, species: string, variant: string): n
 end
 
 function AnimalStats.discoveries(data: any): number
-	return AnimalStats.count(data.discovered)
+	local n = 0
+	for key in data.discovered do
+		n += if AnimalStats.isEvent(string.match(key, "^[^:]+") or "") then 0 else 1
+	end
+	return n
 end
 
 -- Unique discoveries possible: every species in every variant.
@@ -292,6 +327,7 @@ end
 function AnimalStats.coinMult(data: any): number
 	return Formulas.incomeMultiplier(data.upgrades.income, Economy.upgrades.income.totals)
 		* (1 + AnimalStats.water(data).coins + AnimalStats.regionBonus(data))
+		* AnimalStats.christmasMult(data, "coins")
 end
 
 function AnimalStats.plantLuck(data: any): number
@@ -306,9 +342,17 @@ function AnimalStats.regionsCompleted(data: any): number
 	return n
 end
 
--- Best animals by income (ties: older first), capped to aquarium slots.
+-- Best animals by income (ties: older first), capped to aquarium slots. One Christmas Tree always gets a slot: it is
+-- worth its Prismatic luck, not its coins.
 function AnimalStats.bestPens(data: any): { string }
-	return table.move(AnimalStats.bestFirst(data), 1, AnimalStats.penCap(data), 1, {})
+	local best = AnimalStats.bestFirst(data)
+	for i, uid in best do
+		if data.animals[uid].species == Christmas.tree then
+			table.insert(best, 1, table.remove(best, i) :: string)
+			break
+		end
+	end
+	return table.move(best, 1, AnimalStats.penCap(data), 1, {})
 end
 
 -- Uids of owned animals that are not in the tank, best income first (the hotbar and "place best").

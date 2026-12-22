@@ -11,6 +11,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = script.Parent.Parent
 local Shines = require(Shared.Config.Shines)
 local Species = require(Shared.Config.Species)
+local Christmas = require(Shared.Config.Christmas)
+local BlockModels = require(script.Parent.BlockModels)
 
 type Style = { color: Color3?, tint: number?, material: Enum.Material?, reflectance: number?, transparency: number? }
 
@@ -34,6 +36,9 @@ end
 
 local speciesById: { [string]: any } = {}
 for _, s in Species do
+	speciesById[s.id] = s
+end
+for _, s in Christmas.species do
 	speciesById[s.id] = s
 end
 
@@ -456,7 +461,9 @@ local AnimalBuilder = { HUES = HUES }
 function AnimalBuilder.build(speciesId: string, sizeScale: number?, mutation: string?): Model
 	local sp = speciesById[speciesId]
 	local look = sp.look
-	local s = (sizeScale or 1) * (look.scale or 1)
+	local boxes = BlockModels.boxes(speciesId)
+	-- block models are already 5-8 studs long: look.scale (made for the old sculpts) only adds a little
+	local s = (sizeScale or 1) * (if boxes then math.min(look.scale or 1, 1.3) else look.scale or 1)
 	local model = Instance.new("Model")
 	model.Name = speciesId
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- clients get the bones together with the model
@@ -532,6 +539,49 @@ function AnimalBuilder.build(speciesId: string, sizeScale: number?, mutation: st
 		light.Range = 10 * s
 		light.Brightness = 0.4 -- more turns the animal and the sand around it white
 		light.Parent = root
+	end
+
+	if boxes then -- block animals (Visual/Blocks): plain boxes, drawn in code
+		for _, b in boxes do
+			local p = Instance.new("Part")
+			p.Name = b.name
+			p.Size = Vector3.new(b.w, b.h, b.l) * s
+			p.CFrame = CFrame.new(b.x * s, b.y * s, b.z * s) * CFrame.Angles(rad(b.rx), rad(b.ry), rad(b.rz))
+			p.Color = Color3.fromHex(b.color)
+			p.Material = if b.name == "Glow" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			p.CastShadow = false -- dozens of small boxes per animal
+			finish(p)
+			if b.name ~= "Glow" and p.Material == Enum.Material.Neon then
+				p.Material = Enum.Material.SmoothPlastic -- a mutation's Neon would flatten the boxes into one blob
+			end
+		end
+		if speciesId == Christmas.tree then
+			local sparkle = Instance.new("ParticleEmitter")
+			sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			sparkle.Rate = 12
+			sparkle.Lifetime = NumberRange.new(1.5, 2.5)
+			sparkle.Speed = NumberRange.new(0.5, 1.5)
+			sparkle.SpreadAngle = Vector2.new(180, 180)
+			sparkle.LightEmission = 1
+			sparkle.Size =
+				NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 * s), NumberSequenceKeypoint.new(1, 0) })
+			sparkle.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#FF5C5C")),
+				ColorSequenceKeypoint.new(0.5, Color3.fromHex("#FFE45C")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#5CFFB0")),
+			})
+			local at = Instance.new("Attachment")
+			at.Position = Vector3.new(0, 2.5 * s, 0)
+			at.Parent = root
+			sparkle.Parent = at
+			local snow = sparkle:Clone() -- soft snow around it
+			snow.Color = ColorSequence.new(WHITE)
+			snow.Rate = 8
+			snow.Speed = NumberRange.new(2, 3.5)
+			snow.Acceleration = Vector3.new(0, -3, 0)
+			snow.Parent = at
+		end
+		return model
 	end
 
 	local models = ReplicatedStorage:FindFirstChild("AnimalModels")
