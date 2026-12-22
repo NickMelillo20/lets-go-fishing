@@ -548,8 +548,8 @@ task.spawn(function() -- the sale clock runs out on its own
 	end
 end)
 
--- Touch: the thumbstick owns the bottom-left, so the menu hugs the top-left, the stats sit above the thumbstick
--- (bottom at 63% of the screen) beside the menu, and the goal text narrows to fit between the menu and the counter.
+-- Touch: the menu hugs the top-left; the stats sit in the bottom-left corner on every device
+-- and the goal text narrows to fit between the menu and the counter.
 -- Short keyboard windows (Ui.small) also hug the top-left so the menu clears the stats. Else: menu mid-left.
 local function layout(_: string?)
 	local touch = Ui.input == "Touch"
@@ -559,15 +559,12 @@ local function layout(_: string?)
 	menu.Size = if grid
 		then UDim2.fromOffset(2 * TILE + GAP, 2 * TILE + GAP)
 		else UDim2.fromOffset(TILE, 4 * TILE + 3 * GAP)
-	local menuRight = 10 + ((if grid then 2 * TILE + GAP else TILE) + 12) * Ui.scaleFactor()
 	menu.AnchorPoint = if top then Vector2.new(0, 0) else Vector2.new(0, 0.5)
 	menu.Position = if top then UDim2.fromOffset(10, 8) else UDim2.new(0, 14, 0.45, 0)
 	plus.Visible = not touch
-	-- short keyboard windows: the stats sit right of the menu too, so they never slide under its last tile
-	stats.Position = if touch
-		then UDim2.new(0, menuRight, 0.63, 0)
-		elseif top then UDim2.new(0, menuRight, 1, -10)
-		else UDim2.new(0, 14, 1, -10)
+	-- the stats sit in the bottom-left corner on every device (user call 2026-12-21); on touch they do not take
+	-- input, so the thumbstick under them still works
+	stats.Position = UDim2.new(0, 14, 1, -10)
 	stats.Size = UDim2.fromOffset(440, 3 * (if touch then 64 else ROW))
 	-- touch: the jump button owns the bottom-right corner (70 px, 90 px up on phones; 120 px, 210 px up on bigger
 	-- screens), so the 2x Reach card sits just above it. Portrait phones (375 wide): the card's left edge reaches the
