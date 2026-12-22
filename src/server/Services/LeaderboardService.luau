@@ -68,8 +68,8 @@ local MAX = 9e18 -- OrderedDataStore holds int64
 
 type Spec = { field: string, store: string, value: string, sv: StringValue?, ds: OrderedDataStore? }
 local boards: { Spec } = {
-	{ field = "gold", store = "TopGold_v2", value = "LeaderboardTop" },
-	{ field = "odds", store = "TopOdds_v2", value = "LeaderboardLuckiest" },
+	{ field = "gold", store = "BalanceTest_TopGold_v2", value = "LeaderboardTop" },
+	{ field = "odds", store = "BalanceTest_TopOdds_v2", value = "LeaderboardLuckiest" },
 }
 for _, b in boards do
 	local sv = Instance.new("StringValue")
@@ -83,7 +83,7 @@ end
 
 local infoStore: DataStore?
 do
-	local ok, i = pcall(DataStoreService.GetDataStore, DataStoreService, "TopGoldInfo_v2")
+	local ok, i = pcall(DataStoreService.GetDataStore, DataStoreService, "BalanceTest_TopGoldInfo_v2")
 	infoStore = if ok then i else nil
 end
 

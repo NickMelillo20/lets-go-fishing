@@ -5,9 +5,9 @@ local Lures = require("../src/shared/Util/Lures")
 local TYPES = LureConfig.types
 
 return function(test)
-	test("invariants: pond has 16 levels, prices and reach strictly rising", function()
+	test("invariants: pond has 20 levels, prices and reach strictly rising", function()
 		local pond = Economy.pond
-		assert(#pond == 16)
+		assert(#pond == 20)
 		for i = 2, #pond do
 			assert(pond[i].reach > pond[i - 1].reach, `pond reach not rising at {i}`)
 			if i > 2 then

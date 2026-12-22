@@ -209,7 +209,7 @@ local function buildStand()
 end
 
 function FeedbackService.start()
-	local ok, s = pcall(DataStoreService.GetDataStore, DataStoreService, "Feedback_v1")
+	local ok, s = pcall(DataStoreService.GetDataStore, DataStoreService, "BalanceTest_Feedback_v1")
 	if ok and RunService:IsStudio() then
 		ok = pcall(s.GetAsync, s, "ping") -- Studio without API access keeps messages in memory
 	end

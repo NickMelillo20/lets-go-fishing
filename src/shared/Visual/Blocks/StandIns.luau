@@ -1,0 +1,38 @@
+--!strict
+-- Balance test only: regions 17-20 have no models of their own yet, so each fish borrows one, tinted to its region.
+local StandIns: { [string]: { from: string, tint: string } } = {
+	CrystalCometKoi = { from = "CometKoi", tint = "#7CF5FF" },
+	CrystalNebulaJelly = { from = "NebulaJelly", tint = "#7CF5FF" },
+	CrystalLunarOwl = { from = "LunarOwl", tint = "#7CF5FF" },
+	CrystalIceWyvern = { from = "IceWyvern", tint = "#7CF5FF" },
+	CrystalStarPegasus = { from = "StarPegasus", tint = "#7CF5FF" },
+	CrystalGalaxyWhale = { from = "GalaxyWhale", tint = "#7CF5FF" },
+	CrystalYmir = { from = "Ymir", tint = "#7CF5FF" },
+	CrystalRyujin = { from = "Ryujin", tint = "#7CF5FF" },
+	ClockworkMinotaurShark = { from = "MinotaurShark", tint = "#FFB347" },
+	ClockworkSkeletonShark = { from = "SkeletonShark", tint = "#FFB347" },
+	ClockworkCyclopsFish = { from = "CyclopsFish", tint = "#FFB347" },
+	ClockworkLindworm = { from = "Lindworm", tint = "#FFB347" },
+	ClockworkScylla = { from = "Scylla", tint = "#FFB347" },
+	ClockworkTheForgottenOne = { from = "TheForgottenOne", tint = "#FFB347" },
+	ClockworkElderSeaDragon = { from = "ElderSeaDragon", tint = "#FFB347" },
+	ClockworkBahamut = { from = "Bahamut", tint = "#FFB347" },
+	AngelThunderGoat = { from = "ThunderGoat", tint = "#FFF2A8" },
+	AngelRuneRaven = { from = "RuneRaven", tint = "#FFF2A8" },
+	AngelValkyrie = { from = "Valkyrie", tint = "#FFF2A8" },
+	AngelQilin = { from = "Qilin", tint = "#FFF2A8" },
+	AngelTritonKing = { from = "TritonKing", tint = "#FFF2A8" },
+	AngelFenrir = { from = "Fenrir", tint = "#FFF2A8" },
+	AngelStormRoc = { from = "StormRoc", tint = "#FFF2A8" },
+	AngelJormungandr = { from = "Jormungandr", tint = "#FFF2A8" },
+	DoomFireDrake = { from = "FireDrake", tint = "#FF3B5C" },
+	DoomCerberus = { from = "Cerberus", tint = "#FF3B5C" },
+	DoomHydra = { from = "Hydra", tint = "#FF3B5C" },
+	DoomBoneDragon = { from = "BoneDragon", tint = "#FF3B5C" },
+	DoomNecroKraken = { from = "NecroKraken", tint = "#FF3B5C" },
+	DoomReaperOfTheDeep = { from = "ReaperOfTheDeep", tint = "#FF3B5C" },
+	DoomElderKraken = { from = "ElderKraken", tint = "#FF3B5C" },
+	DoomTheDreamer = { from = "TheDreamer", tint = "#FF3B5C" },
+}
+
+return StandIns
