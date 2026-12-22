@@ -355,6 +355,7 @@ function EconModel.new(opts)
 				mutations = Mutations,
 				sizes = Sizes,
 				luck = luck,
+				paidLuck = o.passLuck,
 				pityRules = Economy.pity,
 				pity = if i == 1 then s.pity else {},
 				minOrder = if s.hatches == 0 and i == 1 then 2 else nil,

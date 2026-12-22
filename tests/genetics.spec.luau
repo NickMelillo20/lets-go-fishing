@@ -32,9 +32,9 @@ local function input(rng: () -> number, pity: { [string]: number }?, luck: numbe
 end
 
 -- A region's tier chances at this luck, only the tiers it has, low -> high.
-local function tierChances(egg: any, luck: number): { any }
+local function tierChances(egg: any, luck: number, paid: number?): { any }
 	local out = {}
-	for _, c in Genetics.chances(Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil, egg.luckyWeights)) do
+	for _, c in Genetics.chances(Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil, egg.luckyWeights, paid)) do
 		if c.chance > 0 then
 			table.insert(out, c)
 		end
@@ -139,16 +139,46 @@ return function(test)
 		end
 	)
 
+	test(
+		"paid luck: x2 doubles the best fish per cast in region 8, and every charm adds something everywhere",
+		function()
+			local function best(egg, luck: number, paid: number): number
+				local top = 0
+				for _, c in tierChances(egg, luck, paid) do
+					top = if c.chance > 0 then c.chance else top
+				end
+				return top
+			end
+			for _, egg in Eggs do
+				for _, luck in { 1, 3, 13, 48, 300 } do
+					local last = best(egg, luck, 1)
+					for _, paid in { 1.5, 2, 3 } do
+						local chance = best(egg, luck * paid, paid)
+						assert(chance > last, `{egg.id} x{luck}: charm x{paid} adds nothing`)
+						last = chance
+					end
+				end
+			end
+			-- the user's case: region 8, a normal player's luck there, 8 fish: 25% -> 50%
+			local function cast(luck: number, paid: number): number
+				return 1 - (1 - best(Eggs[8], luck, paid)) ^ 8
+			end
+			assert(math.abs(cast(13, 1) - 0.25) < 0.02, `none {cast(13, 1)}`)
+			assert(math.abs(cast(26, 2) - 0.5) < 0.03, `x2 {cast(26, 2)}`)
+		end
+	)
+
 	test("luck: a fish of a rarer tier is never more common than one of a lower tier, at any luck", function()
 		for _, egg in Eggs do
 			local sum: { [string]: number } = {}
 			for id, w in egg.species do
 				sum[speciesRarity[id]] = (sum[speciesRarity[id]] or 0) + w
 			end
-			for step = 0, 40 do
-				local luck = 0.05 * (4096 / 0.05) ^ (step / 40)
+			for step = 0, 163 do -- 41 luck totals x every set of paid charms
+				local luck = 0.05 * (4096 / 0.05) ^ (step // 4 / 40)
+				local paid = ({ 1, 1.5, 2, 3 })[step % 4 + 1]
 				local rarest, below = math.huge, "" -- the least common fish of the tiers so far
-				for _, c in tierChances(egg, luck) do
+				for _, c in tierChances(egg, luck, paid) do
 					local low, high = math.huge, 0
 					for id, w in egg.species do
 						if speciesRarity[id] == c.id then
@@ -156,7 +186,10 @@ return function(test)
 							low, high = math.min(low, chance), math.max(high, chance)
 						end
 					end
-					assert(high <= rarest + 1e-9, `{egg.id} x{luck}: {c.id} fish {high} > {below} fish {rarest}`)
+					assert(
+						high <= rarest + 1e-9,
+						`{egg.id} x{luck} charm x{paid}: {c.id} fish {high} > {below} fish {rarest}`
+					)
 					rarest, below = low, c.id
 				end
 			end

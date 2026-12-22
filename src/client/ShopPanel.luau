@@ -391,7 +391,7 @@ end
 
 local function describe(item: any): string
 	return if item.luckMult
-		then `x{item.luckMult} Luck, forever`
+		then `x{item.luckMult} Luck, forever\nBest fish far more often`
 		else item.desc or Progress.describeGrants(item.grants, "\n")
 end
 

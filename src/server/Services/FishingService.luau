@@ -134,7 +134,7 @@ local function sendFish(player: Player, data: any, session: Session, now: number
 	local event = if session.pity or data.stats.hatches == 0
 		then nil
 		else HatchService.eventCandidate(data, egg.id, luck, shineMult)
-	local c = event or HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder)
+	local c = event or HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder, nil, passLuck)
 	c.super = super
 	if not event then -- luck does not change the event chances: no luck roll before that hatch
 		c.pieces = Progress.luckPieces(
@@ -554,7 +554,7 @@ local function onClaimPickup(player: Player)
 		if lifted then
 			q.shine = "Shiny"
 		end
-		local c = HatchService.candidate(data, egg.id, luck)
+		local c = HatchService.candidate(data, egg.id, luck, nil, nil, nil, nil, passLuck)
 		c.pieces = Progress.luckPieces(data, data.reach, now, passLuck, eventLuck(now), {})
 		local result = HatchService.commit(data, c, q)
 		if lifted then

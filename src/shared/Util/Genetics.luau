@@ -20,6 +20,7 @@ export type HatchInput = {
 	pity: { [string]: number },
 	minOrder: number?, -- extra floor on top of pity (e.g. first hatch guaranteed Uncommon+)
 	luckyWeights: { [string]: number }?, -- the odds at top luck; nil = luck does nothing
+	paidLuck: number?, -- permanent luck charms, see rarityEntries
 	rarityEntries: { Entry }?, -- ready-made tier odds (premiumEntries); given = luck, pity and minOrder are not applied
 	found: { [string]: any }?, -- species already in the index: the others get more common (indexBoost)
 	perFound: number?, -- Economy.fishing.indexBoost
@@ -136,6 +137,8 @@ end
 -- odds from one to the other without ever reaching the end, so at every luck x2 luck brings the best tier clearly more
 -- often, and a rare fish stays rarer than a common one. No limit on luck: LUCK_DOUBLINGS = 12 is x4096, more than
 -- everything in the game stacked together.
+-- `paid` = the permanent luck charms (x1.5, x2 or x3): on top of their share of `luck`, the best tier is that many times
+-- more common (user 2026-12-22: 25% a cast should become 50%), always under `lucky`.
 Genetics.LUCK_DOUBLINGS = 12
 Genetics.LUCK_CURVE = 0.75 -- under 1: the first doublings do the most
 
@@ -144,7 +147,8 @@ function Genetics.rarityEntries(
 	weights: { [string]: number },
 	luck: number,
 	minOrder: number?,
-	lucky: { [string]: number }?
+	lucky: { [string]: number }?,
+	paid: number?
 ): { Entry }
 	local x = math.log(math.max(luck, 1e-6), 2) / Genetics.LUCK_DOUBLINGS
 	local u = if lucky then math.min(math.sign(x) * math.abs(x) ^ Genetics.LUCK_CURVE, 1) else 0
@@ -156,6 +160,26 @@ function Genetics.rarityEntries(
 				w = w ^ (1 - u) * (lucky :: any)[r.id] ^ u
 			end
 			table.insert(out, { id = r.id, weight = w })
+		end
+	end
+	if lucky and paid and paid > 1 then
+		-- how far each tier is on its way to the top-luck odds, against the region's most common tier: 0 to 1
+		local common: Entry?, best: Entry?
+		for _, e in out do -- `rarities` is common first
+			if e.weight > 0 then
+				common, best = common or e, e
+			end
+		end
+		if common and best then
+			local base = common.weight / lucky[common.id]
+			local at = best.weight / (lucky[best.id] * base)
+			-- x paid; near the top a share of what is left instead, so every charm still adds something
+			local to = math.min(at * paid, 1 - (1 - at) / paid)
+			for _, e in out do -- the tiers below rise along, so the order holds
+				if e.weight > 0 then
+					e.weight = math.max(e.weight, to * lucky[e.id] * base)
+				end
+			end
 		end
 	end
 	return out
@@ -311,7 +335,14 @@ function Genetics.rollHatch(input: HatchInput): HatchResult
 		minOrder = math.min(input.minOrder, top)
 	end
 	local entries = input.rarityEntries
-		or Genetics.rarityEntries(input.rarities, input.rarityWeights, luck, minOrder, input.luckyWeights)
+		or Genetics.rarityEntries(
+			input.rarities,
+			input.rarityWeights,
+			luck,
+			minOrder,
+			input.luckyWeights,
+			input.paidLuck
+		)
 	local pool = input.speciesWeights
 	if input.found and input.speciesRarity then
 		entries, pool = Genetics.indexBoost(pool, input.speciesRarity, entries, input.found, input.perFound or 0)

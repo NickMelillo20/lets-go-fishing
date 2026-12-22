@@ -57,6 +57,21 @@ Chance of the best tier per fish (before the Index boost):
 
 Where a region has several rods, the last one is the full match.
 
+### Paid luck charms
+
+User, 2026-12-22: the 2x charm should turn 25% into 50%. On top of their share of the luck total, the charms multiply the
+odds of the region's best tier (`paid` in `Genetics.rarityEntries`), always under `luckyWeights`. Chance per cast that the
+best tier swims by (8 fish, normal luck of a free player there):
+
+| Region | No charm | x1.5 | x2 | Both (x3) |
+|---|---|---|---|---|
+| 1 | 22% | 34% | 43% | 55% |
+| 4 | 51% | 69% | 78% | 86% |
+| 8 | 25% | 38% | 49% | 59% |
+| 12 | 54% | 71% | 82% | 86% |
+| 16 | 83% | 94% | 98% | 99% |
+| 20 | 87% | 96% | 98% | 99% |
+
 ### Plants
 
 Reach counts at the pond and on every catch.
@@ -101,7 +116,7 @@ region 20 and has the last rod at 6.39 h.
 
 Watch:
 - Players who never stop reach region 20 sooner than before (5.03 h, was 7.49 h). The simulated casual player takes 9.8 to 10.6 h (goal: about 10 h), the fastest one 4.2 to 4.9 h.
-- Paid luck gives better fish, not much speed: x3 luck opens region 20 about 2% sooner.
+- Paid luck gives better fish, not much speed: both charms open region 20 about 10% sooner (7 seeds).
 - Opening region 17 or 19 puts a player two rods or more behind for a moment, so pond Reach drops until the next rod.
 
 ## Player tests (2026-12-22)

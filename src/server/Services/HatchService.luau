@@ -108,7 +108,8 @@ function HatchService.candidate(
 	shineMult: number?,
 	usePity: boolean?,
 	floorOrder: number?,
-	entries: { Genetics.Entry }?
+	entries: { Genetics.Entry }?,
+	paidLuck: number? -- permanent luck charms (PassLuck), already in `luck` too
 ): any
 	local egg = AnimalStats.egg[eggId]
 	-- a Prismatic Egg rolls on the odds its shop card shows: no index boost there
@@ -122,6 +123,7 @@ function HatchService.candidate(
 		mutations = Mutations,
 		sizes = Sizes,
 		luck = luck,
+		paidLuck = paidLuck,
 		pityRules = Economy.pity,
 		pity = if usePity then data.pity else {},
 		minOrder = math.max(floorOrder or 0, if usePity then AnimalStats.hatchMinOrder(data) or 0 else 0),
