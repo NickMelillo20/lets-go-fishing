@@ -81,15 +81,16 @@ function AnimalStats.christmasMult(data: any, id: string): number
 	return if data.christmas and data.christmas.rewarded then (Christmas.reward :: any)[id] else 1
 end
 
--- Prismatic chance multiplier: a Christmas Tree standing in the tank (several do not stack).
+-- Prismatic chance multiplier: Shiny Polish x a Christmas Tree standing in the tank (several trees do not stack).
 function AnimalStats.prismaticMult(data: any): number
+	local polish = AnimalStats.prismaticPolish(data.upgrades.polish)
 	for _, uid in data.pens do
 		local a = data.animals[uid]
 		if a and a.species == Christmas.tree then
-			return Christmas.treePrismatic
+			return polish * Christmas.treePrismatic
 		end
 	end
-	return 1
+	return polish
 end
 
 -- Base share (0..1) of a rarity in a region at 1x luck. Deep regions are mostly Legendary, so "is this catch
@@ -370,12 +371,27 @@ function AnimalStats.plants(data: any): any
 	return Aquarium.plants[data.upgrades.plants + 1]
 end
 
--- "none" | "complete" (every Normal non-Secret species found) | "secret" (complete + its Secret in any variant).
+-- The tier that is a bonus for finishing a region: its best one, if that is Secret or Divine. nil = every animal is needed.
+function AnimalStats.bonusTier(eggId: string): string?
+	local best = 0
+	for id in AnimalStats.egg[eggId].species do
+		best = math.max(best, AnimalStats.rarity[AnimalStats.speciesRarity[id]].order)
+	end
+	return if AnimalStats.isTop(Rarities[best].id) then Rarities[best].id else nil
+end
+
+-- Secret and everything rarer: hidden until caught, always the big reveal.
+function AnimalStats.isTop(rarity: string): boolean
+	return rarity == "Secret" or rarity == "Divine"
+end
+
+-- "none" | "complete" (every Normal species under the bonus tier found) | "secret" (complete + one of the bonus tier in
+-- any variant).
 function AnimalStats.regionStatus(data: any, eggId: string): string
 	local egg = AnimalStats.egg[eggId]
-	local secretFound = false
+	local secretFound, bonus = false, AnimalStats.bonusTier(eggId)
 	for id in egg.species do
-		if AnimalStats.speciesRarity[id] == "Secret" then
+		if AnimalStats.speciesRarity[id] == bonus then
 			for _, sh in Shines do
 				secretFound = secretFound or data.discovered[AnimalStats.discoveryKey(id, sh.id)] == true
 			end
@@ -607,6 +623,11 @@ end
 -- Shiny Polish upgrade: x Shiny and Prismatic chance at this level
 function AnimalStats.shinyPolish(level: number): number
 	return 1 + Economy.upgrades.polish.perLevel * level
+end
+
+-- ... and the extra multiplier it gives the Prismatic kinds on top of that
+function AnimalStats.prismaticPolish(level: number): number
+	return 1 + Economy.upgrades.polish.prismatic * level
 end
 
 return AnimalStats

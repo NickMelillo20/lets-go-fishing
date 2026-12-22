@@ -42,6 +42,7 @@ local IMAGES: { [string]: string } = {
 	["capacity"] = "rbxassetid://124321863119897",
 	["dice"] = "rbxassetid://119534348337788",
 	["plants"] = "rbxassetid://97989127622067",
+	["polish"] = "rbxassetid://121552820566765",
 	["robux"] = "rbxassetid://100639851437584",
 	["water"] = "rbxassetid://90519171329366",
 	["aquarium"] = "rbxassetid://137483059292862",

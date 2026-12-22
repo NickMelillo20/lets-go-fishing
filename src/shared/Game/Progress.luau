@@ -174,7 +174,7 @@ end
 -- It reads nothing the player cannot see yet: they picked the fish, its tag and variant are still hidden.
 function Progress.luckSeconds(animal: any, pieces: { LuckPiece }?, lures: { Lures.Rolled }?): (number, any)
 	local r = Economy.reveal.luck
-	local rare = animal.rarity == "Secret"
+	local rare = AnimalStats.isTop(animal.rarity)
 		or AnimalStats.isEvent(animal.species)
 		or (
 			AnimalStats.rarity[animal.rarity].order >= 3

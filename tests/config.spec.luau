@@ -5,6 +5,8 @@ local Grades = require("../src/shared/Config/Grades")
 local Species = require("../src/shared/Config/Species")
 local Eggs = require("../src/shared/Config/Eggs")
 local Shines = require("../src/shared/Config/Shines")
+local LureConfig = require("../src/shared/Config/Lures")
+local Lures = require("../src/shared/Util/Lures")
 local Quests = require("../src/shared/Config/Quests")
 local Cosmetics = require("../src/shared/Config/Cosmetics")
 local Economy = require("../src/shared/Config/Economy")
@@ -142,29 +144,29 @@ return function(test)
 	end)
 
 	test("regions: the user's rarity mix, rarer = higher income, every species in exactly one region", function()
-		-- counts of Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret per region
-		-- the user's chart (2026-12-21): no Mythic before region 5, no Secret before region 8, no Legendary in 16
+		-- counts of Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret, Divine per region
+		-- the user's chart (2026-12-21): no Mythic before region 5, no Secret before region 8, no Legendary in 16; 2026-12-22: Divine from region 17, no Mythic in 20
 		local mix = {
-			{ 3, 2, 1, 1, 1, 0, 0 },
-			{ 2, 2, 2, 1, 1, 0, 0 },
-			{ 1, 2, 2, 2, 1, 0, 0 },
-			{ 0, 1, 2, 3, 2, 0, 0 },
-			{ 0, 1, 1, 3, 2, 1, 0 },
-			{ 0, 0, 1, 3, 3, 1, 0 },
-			{ 0, 0, 1, 2, 4, 1, 0 },
-			{ 0, 0, 0, 2, 4, 1, 1 },
-			{ 0, 0, 0, 1, 4, 2, 1 },
-			{ 0, 0, 0, 1, 3, 3, 1 },
-			{ 0, 0, 0, 1, 2, 3, 2 },
-			{ 0, 0, 0, 0, 2, 4, 2 },
-			{ 0, 0, 0, 0, 2, 4, 2 },
-			{ 0, 0, 0, 0, 1, 4, 3 },
-			{ 0, 0, 0, 0, 1, 4, 3 },
-			{ 0, 0, 0, 0, 0, 4, 4 },
-			{ 0, 0, 0, 0, 0, 4, 4 },
-			{ 0, 0, 0, 0, 0, 4, 4 },
-			{ 0, 0, 0, 0, 0, 4, 4 },
-			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 3, 2, 1, 1, 1, 0, 0, 0 },
+			{ 2, 2, 2, 1, 1, 0, 0, 0 },
+			{ 1, 2, 2, 2, 1, 0, 0, 0 },
+			{ 0, 1, 2, 3, 2, 0, 0, 0 },
+			{ 0, 1, 1, 3, 2, 1, 0, 0 },
+			{ 0, 0, 1, 3, 3, 1, 0, 0 },
+			{ 0, 0, 1, 2, 4, 1, 0, 0 },
+			{ 0, 0, 0, 2, 4, 1, 1, 0 },
+			{ 0, 0, 0, 1, 4, 2, 1, 0 },
+			{ 0, 0, 0, 1, 3, 3, 1, 0 },
+			{ 0, 0, 0, 1, 2, 3, 2, 0 },
+			{ 0, 0, 0, 0, 2, 4, 2, 0 },
+			{ 0, 0, 0, 0, 2, 4, 2, 0 },
+			{ 0, 0, 0, 0, 1, 4, 3, 0 },
+			{ 0, 0, 0, 0, 1, 4, 3, 0 },
+			{ 0, 0, 0, 0, 0, 4, 4, 0 },
+			{ 0, 0, 0, 0, 0, 3, 4, 1 },
+			{ 0, 0, 0, 0, 0, 2, 4, 2 },
+			{ 0, 0, 0, 0, 0, 1, 5, 2 },
+			{ 0, 0, 0, 0, 0, 0, 5, 3 },
 		}
 		assert(#mix == #Eggs, "one mix row per region")
 		local byId, order, home = {}, {}, {}
@@ -451,6 +453,28 @@ return function(test)
 		for i = 2, #Eggs do
 			assert(goals[i - 1] == Eggs[i].minDepth, `{Eggs[i].id}: goal {goals[i - 1]}`)
 		end
+	end)
+
+	test("Shiny Polish: 50 levels, at the last one Shiny is 1 in 5-8 fish and Prismatic 1 in 10-12", function()
+		local u = Economy.upgrades.polish
+		assert(u.maxLevel == 50 and #u.prices == 50 and u.prices[1] == 5e8 and u.prices[50] == 1e21, "500M to 1Sx")
+		local shiny, prismatic = 1 + u.perLevel * 50, 1 + u.prismatic * 50
+		-- region 20, its rod, usual luck (x20: the middle cast of the pacing sim), over every lure roll
+		local seen = { Shiny = 0, Prismatic = 0 }
+		for total, p in Lures.totals(LureConfig.types, LureConfig.sets.Void) do
+			local missed, luck = 1, total * 20
+			local quality, sure = Lures.quality(luck, LureConfig.quality), Lures.sure(LureConfig.sure, luck)
+			for _, s in Shines do -- as Genetics.rollQuality: rarest first
+				if s.oneIn > 1 then
+					local mult = quality * shiny * (if s.indexAs == "Prismatic" then prismatic else 1)
+					local chance = if sure and sure.shine == s.id then 1 else math.min(1, mult / s.oneIn)
+					seen[s.indexAs] += p * missed * chance
+					missed *= 1 - chance
+				end
+			end
+		end
+		assert(seen.Shiny >= 1 / 8 and seen.Shiny <= 1 / 5, `Shiny 1 in {1 / seen.Shiny}`)
+		assert(seen.Prismatic >= 1 / 12 and seen.Prismatic <= 1 / 10, `Prismatic 1 in {1 / seen.Prismatic}`)
 	end)
 
 	test("prices: rods in order, nice numbers", function()

@@ -403,7 +403,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 			{ species = msg.species, size = "Normal", mutation = "None" },
 			{ Size = UDim2.fromScale(1, 1), ZIndex = 2 }
 		)
-		Ui.label(if msg.tier == "Secret" then "???" else AnimalStats.speciesName(msg.species), {
+		Ui.label(if AnimalStats.isTop(msg.tier) then "???" else AnimalStats.speciesName(msg.species), {
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.fromScale(0.5, 0.82),
 			Size = UDim2.fromScale(1.3, 0.15),
@@ -641,7 +641,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 			return
 		end
 		-- impact: white flash on the fish and the view punches in, frozen for a blink (longer for rarer tiers)
-		local name = if f.tier == "Secret" then "???" else AnimalStats.speciesName(f.species)
+		local name = if AnimalStats.isTop(f.tier) then "???" else AnimalStats.speciesName(f.species)
 		local at = f.holder.Position
 		for _, child in f.holder:GetChildren() do
 			if child:IsA("TextLabel") then

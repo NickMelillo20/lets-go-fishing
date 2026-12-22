@@ -93,4 +93,4 @@ Pacing v6 (2026-12-21): waits between affordable buys, sim worst of seeds 1-3: m
 Region times: one sim run (seed 1) with the user's price sheet of 2026-12-21. Prices: ECONOMY.md.
 
 ## Out of scope
-Trading, rebirth, traits, weather, bosses. The one timed event is Lucky Waters: x2 cast luck for 2 min every 10 min, server-wide (`Economy.events.lucky`).
+Trading, rebirth, traits, weather, bosses. The one timed event is Lucky Waters: x2 cast luck for 5 min every 20 min, server-wide (`Economy.events.lucky`).

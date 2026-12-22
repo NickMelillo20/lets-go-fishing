@@ -2,7 +2,14 @@
 
 Older entries are in the git history.
 
-## Possible 1.2 (2026-12-22, test branch, not live)
+## 1.2 (2026-12-22)
+- Lucky Waters (2x luck) lasts 5 min every 20 min, was 2 min every 10 min.
+- Saves upgrade by themselves (schema 13): Aquarium Ads never pay less than before, awards already earned stay.
+- New rarity above Secret: Divine, in regions 17 to 20 only. Mythic / Secret / Divine of the 8 fish: 3 / 4 / 1, 2 / 4 / 2,
+  1 / 5 / 2, 0 / 5 / 3. Fish, incomes and prices are the same; the strongest fish of each region got the new rarity.
+  In those regions the Divine is the region's bonus fish, so finishing the region needs its Secrets too.
+- Shiny Polish has its own icon and is a late game gold sink: 50 levels, 500M to 1Sx. At the last level, with usual luck,
+  about 1 in 6 fish is Shiny and 1 in 10 Prismatic. Common Prismatic catches stop being announced.
 - Combined with test 22 (luck score, new hooks, friend boost, gift card). The bigger luck totals made fish earn too much,
   so fish income is lower: x0.88 in region 3 down to x0.15 in region 20, regions 1 and 2 unchanged. Simulated time to
   region 20 with the matching rod: 5.05 h (5.3 h before the merge).

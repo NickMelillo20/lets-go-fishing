@@ -41,7 +41,7 @@ Chance of the best tier per fish (before the Index boost):
 | 1 Coral Cove (Legendary) | 2.0% | 2.7% | 4.0% | 6.3% |
 | 8 The Forgotten Deep (Secret) | 1.4% | 2.0% | 3.3% | 5.6% |
 | 12 Boneyard Abyss (Secret) | 3.0% | 4.3% | 7.1% | 12.2% |
-| 16-20 (Secret) | 6.1% | 9.0% | 15.3% | 26.6% |
+| 16 (Secret; 17-20 now mix in Divine, see `Config/Eggs`) | 6.1% | 9.0% | 15.3% | 26.6% |
 
 ### Region of every rod
 
@@ -154,5 +154,12 @@ Decided or fixed since:
 
 Open, needs a decision: nothing to buy after the last upgrades until rebirths.
 
-Before a 1.2 release over live saves: remove the five `BalanceTest_` store names, apply a reviewed version of
+Done for the 1.2 release: the real store names are back and saves upgrade in step 12 -> 13. Old note: apply a reviewed version of
 `docs/playtests-1.2/migration_11_12.diff` (draft), and shut old servers down when publishing.
+
+### Shiny Polish, the late game gold sink
+
+User, 2026-12-22: 50 levels to sink gold into; at the end Shiny in 1 of 5 to 8 fish and Prismatic in 1 of 10 to 12, because
+rebirths (later) will pay gems for them. Prices 500M (about region 8) to 1Sx, about 6Sx in total. Each level adds 1% Shiny
+and Prismatic chance, and the Prismatic kinds another 14% on top: x1.5 and x12 at level 50. The design branch had x6 and x48;
+with the luck totals of test 22 that gave 1 in 3 for both.

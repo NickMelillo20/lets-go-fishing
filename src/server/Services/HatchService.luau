@@ -43,6 +43,7 @@ local function oddsClimb(c: any, animal: any): { number }
 	}, animal)
 end
 
+local PRISMATIC_NEWS = 0.004 -- a Prismatic kind announces while Shiny Polish leaves it at most 1 in 250 (before luck)
 local ANNOUNCE_SHARE = 0.05 -- a fish announces only if it is at most 1 in 20 of its region's catches
 
 local HatchService = {}
@@ -257,7 +258,7 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		data.stats.epicHatches += if order >= 4 then 1 else 0
 		data.stats.legendaryHatches += if order >= 5 then 1 else 0
 		data.stats.mythicHatches += if order >= 6 then 1 else 0
-		if animal.rarity == "Secret" then
+		if AnimalStats.isTop(animal.rarity) then -- "Secret or better" quests
 			data.stats.secretFinds += 1
 		end
 		if animal.shine ~= "None" then
@@ -339,7 +340,7 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 				Net.fire(player, "Notify", {
 					kind = "milestone",
 					text = if award.status == "secret"
-						then `🌌 {name} Secret found! +{pct}% coins forever{extra}`
+						then `🌌 {name} {AnimalStats.bonusTier(award.egg)} found! +{pct}% coins forever{extra}`
 						else `🌊 {name} complete! +{pct}% coins forever{extra}`,
 				})
 			end
@@ -356,13 +357,19 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 			local rareHere = if res.christmasEgg
 				then 1 / res.oneIn <= ANNOUNCE_SHARE
 				else home == nil or home.species[res.animal.species] / 100 <= ANNOUNCE_SHARE
-			if (rarity.announce ~= "none" and rareHere) or shine.indexAs == "Prismatic" then
+			-- with a lot of Shiny Polish every tenth fish is Prismatic: only the kinds that are still rare are news
+			local level = if data then data.upgrades.polish else 0
+			local polished = AnimalStats.shinyPolish(level) * AnimalStats.prismaticPolish(level)
+			local prismaticNews = shine.indexAs == "Prismatic" and polished / shine.oneIn <= PRISMATIC_NEWS
+			if (rarity.announce ~= "none" and rareHere) or prismaticNews then
 				-- shortcut: "global" announces only to this server; cross-server needs MessagingService (post-MVP)
 				local news = {
 					kind = "announce",
 					color = shine.color or rarity.color,
-					text = if res.animal.rarity == "Secret"
-						then `🌌 SECRET! {player.DisplayName} caught the {AnimalStats.fullName(res.animal)}!`
+					text = if AnimalStats.isTop(res.animal.rarity)
+						then `🌌 {res.animal.rarity:upper()}! {player.DisplayName} caught the {AnimalStats.fullName(
+							res.animal
+						)}!`
 						elseif
 							res.christmasEgg
 						then `{player.DisplayName} hatched a {AnimalStats.name(res.animal)} from a Christmas Egg!`

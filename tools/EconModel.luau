@@ -129,12 +129,16 @@ function EconModel.new(opts)
 	}
 	m.s = s
 
-	-- region index -> { left = non-Secret species not yet found, secrets = set of Secret ids (0 to 3), done = bool }
+	-- region index -> { left = species under the bonus tier not yet found, secrets = set of its best tier (Secret or Divine), done = bool }
 	m.regions = {}
 	for i, egg in Eggs do
 		local r = { left = {}, secrets = {}, done = false, secretFound = false }
+		local bonusTier = nil -- AnimalStats.bonusTier
+		for _, tier in { "Secret", "Divine" } do
+			bonusTier = if (egg.rarityWeights[tier] or 0) > 0 then tier else bonusTier
+		end
 		for id in egg.species do
-			if speciesById[id].rarity == "Secret" then
+			if speciesById[id].rarity == bonusTier then
 				r.secrets[id] = true
 			else
 				r.left[id] = true
@@ -390,7 +394,7 @@ function EconModel.new(opts)
 			1 + Economy.upgrades.polish.perLevel * s.levels.polish,
 			math.random,
 			Lures.quality(total, LureConfig.quality),
-			1,
+			1 + Economy.upgrades.polish.prismatic * s.levels.polish,
 			Lures.sure(LureConfig.sure, total)
 		)
 		if m.shinyFinds == 0 and q.shine == "None" and s.hatches + 1 >= Economy.firstShiny.sure then

@@ -37,7 +37,7 @@ local Christmas = {
 	startsAt = 1797897600, -- 2026-12-22 00:00 UTC
 	endsAt = 1798286400, -- 2026-12-26 12:00 UTC: December 25 is over everywhere on Earth
 	-- Its own tier: never in a region's rarityWeights, so region odds, luck and pity do not change.
-	rarity = { id = RARITY, order = 8, incomeMult = 1, color = "#8CF3FF", announce = "global" },
+	rarity = { id = RARITY, order = 9, incomeMult = 1, color = "#8CF3FF", announce = "global" },
 	fishChance = 0.025, -- each fish that swims by, any region; flat (luck does not change it)
 	missingWeight = 4, -- of a region's two, the one you do not have yet is this much more likely
 	treeChance = 0.004, -- the Christmas Tree instead, any region

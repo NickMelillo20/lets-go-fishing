@@ -18,7 +18,7 @@ Launch goals are hypotheses, not benchmarks: D1 >= 20%, D7 >= 6%, D30 >= 2%, med
 | Titles, aquarium decorations, hook skin | D30 | Show-off rewards for finishing regions |
 | Friend aquarium visits, showcase | D7, D30 | Social flex (not built) |
 | Leaderboards (Top Money, Luckiest Animal) | D30 | Long-term status. Two top-10 boards by the pond, #1 on a podium (Most Animals removed 2026-12-21); index % is not built |
-| Lucky Waters (x2 cast luck, 2 min every 10 min) | Session length | A reason to cast now and to stay for the next one |
+| Lucky Waters (x2 cast luck, 5 min every 20 min) | Session length | A reason to cast now and to stay for the next one |
 | New animals and events after launch (16 regions, 128 animals at launch) | D30 | New things to collect |
 
 ## Rules

@@ -21,6 +21,7 @@ local Rarities: { Rarity } = {
 	{ id = "Legendary", order = 5, incomeMult = 1, color = "#FFB020", announce = "server" },
 	{ id = "Mythic", order = 6, incomeMult = 1, color = "#FF3D6E", announce = "global" },
 	{ id = "Secret", order = 7, incomeMult = 1, color = "#E6E6FA", announce = "global" },
+	{ id = "Divine", order = 8, incomeMult = 1, color = "#00F5D4", announce = "global" }, -- regions 17-20 only (user 2026-12-22)
 }
 
 return Rarities

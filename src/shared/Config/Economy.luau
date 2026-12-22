@@ -1,6 +1,21 @@
 --!strict
 -- Every tunable economy constant. Formulas live in Util/Formulas.luau; docs/ECONOMY.md explains each.
 
+-- Shiny Polish prices, 50 levels: three per x10 while there are regions to open (500M to 5Qi), then big ones for the end of
+-- the game (10Qi to 1Sx, about 6Sx in total).
+local polishPrices = { 5e8 }
+for power = 9, 18 do
+	for _, n in { 1, 2.5, 5 } do
+		table.insert(polishPrices, n * 10 ^ power)
+	end
+end
+for power = 19, 20 do
+	for n = 1, 9 do
+		table.insert(polishPrices, n * 10 ^ power)
+	end
+end
+table.insert(polishPrices, 1e21)
+
 return {
 	startingPens = 3, -- aquarium slots before any capacity upgrade
 
@@ -217,33 +232,12 @@ return {
 				17.7,
 			},
 		},
-		-- Shiny Polish: Shiny and Prismatic chance x(1 + perLevel x level) on every fished egg (not the paid ones)
-		polish = {
-			maxLevel = 20,
-			perLevel = 0.05,
-			prices = {
-				1500,
-				30000,
-				100000,
-				400000,
-				6000000,
-				75000000,
-				1000000000,
-				15000000000,
-				250000000000,
-				1500000000000,
-				6000000000000,
-				60000000000000,
-				400000000000000,
-				4e+15,
-				5e+16,
-				2e+17,
-				1e+18,
-				7.5e+18,
-				6e+19,
-				2e+20,
-			},
-		},
+		-- Shiny Polish: more Shiny and Prismatic fish on every catch (not the paid eggs). The late game gold sink (user
+		-- 2026-12-22), from about region 8 until long after the last rod. Goal at the last level with usual luck: Shiny 1 in 5
+		-- to 8 fish, Prismatic 1 in 10 to 12; rebirths will pay gems for them. Per level: both kinds + perLevel, the Prismatic
+		-- kinds another + prismatic on top (AnimalStats.shinyPolish / prismaticPolish): x1.5 and x12 at level 50. Mostly
+		-- Prismatic: the usual luck of region 20 (about x20 before the lures) already makes 1 in 6 fish Shiny.
+		polish = { maxLevel = 50, perLevel = 0.01, prismatic = 0.14, prices = polishPrices },
 		-- aquarium upgrades (Config/Aquarium tiers): maxLevel = #tiers - 1
 		-- prices alternate so a new look comes about every 10 minutes, the first at 5-10 (user call 2026-12-18)
 		water = { maxLevel = 7, prices = { 2500, 150000, 7500000, 20000000000, 10000000000000, 5e+15, 3e+20 } },
@@ -482,7 +476,7 @@ return {
 
 	-- server-wide timed events from os.time, same on every server (Formulas.eventWindow)
 	events = {
-		lucky = { period = 600, duration = 120, luck = 2 }, -- Lucky Waters: 2 min of x2 cast luck every 10 min
+		lucky = { period = 1200, duration = 300, luck = 2 }, -- Lucky Waters: 5 min of x2 cast luck every 20 min (user 2026-12-22)
 	},
 
 	-- Playtime gifts: claimable once play time today (UTC day, counted while in game) reaches `at` seconds.

@@ -217,7 +217,7 @@ local achievements = {
 	{ id = "shiny10", text = "Catch 10 Shiny or Prismatic", stat = "shinyFinds", goal = 10, luck = 0.05 },
 	{
 		id = "secret1",
-		text = "Catch a Secret animal",
+		text = "Catch a Secret or better",
 		stat = "secretFinds",
 		goal = 1,
 		reach = 500,
@@ -332,7 +332,7 @@ local achievements = {
 		luck = 0.05,
 		title = "MythSeeker",
 	},
-	{ id = "secret3", text = "Catch 3 Secret animals", stat = "secretFinds", goal = 3, luck = 0.05 },
+	{ id = "secret3", text = "Catch 3 Secret or better", stat = "secretFinds", goal = 3, luck = 0.05 },
 	{
 		id = "shiny50",
 		text = "Catch 50 Shiny or Prismatic",

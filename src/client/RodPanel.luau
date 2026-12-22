@@ -42,7 +42,7 @@ local lastLevel: number? = nil
 local animConn: RBXScriptConnection? = nil
 local animators: { (number) -> () } = {}
 
--- Tier walks the whole rarity ladder over the rod list (Common ... Secret), whatever its length.
+-- Tier walks the whole rarity ladder over the rod list (Common ... Divine), whatever its length.
 local function tierOf(i: number): Rarities.Rarity
 	return Rarities[math.clamp(math.ceil(i * #Rarities / #Economy.rods), 1, #Rarities)]
 end
@@ -480,7 +480,7 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 
 	text(c, rod.name, UDim2.fromScale(0.05, 0.025), UDim2.fromScale(0.9, 0.1))
 	local word = text(c, tier.id, UDim2.fromScale(0.15, 0.12), UDim2.fromScale(0.7, 0.055))
-	if tier.id == "Secret" then -- top tier: rainbow word, like the genre's top rarity
+	if tier.order >= 7 then -- top tiers: rainbow word, like the genre's top rarity
 		Ui.make("UIGradient", {
 			Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Color3.fromHex("#FF5E5E")),

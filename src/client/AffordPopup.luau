@@ -41,7 +41,7 @@ local WATCH = {
 	{ id = "reel", name = "Fishing Hook", icon = "upgrade", place = "UPGRADES", stall = "Upgrades" },
 	{ id = "train", name = "Pond Training", icon = "upgrade", place = "UPGRADES", stall = "Upgrades" },
 	{ id = "income", name = "Aquarium Ads", icon = "upgrade", place = "UPGRADES", stall = "Upgrades" },
-	{ id = "polish", name = "Shiny Polish", icon = "upgrade", place = "UPGRADES", stall = "Upgrades" },
+	{ id = "polish", name = "Shiny Polish", icon = "polish", place = "UPGRADES", stall = "Upgrades" },
 	{ id = "pens", name = "Tank Slot", icon = "aquarium", place = "EXPAND stand", stall = nil },
 }
 
@@ -109,8 +109,8 @@ local function blocked(): boolean
 		or Workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable -- dive, hatch
 		or Ui.openScreen() ~= nil
 		or player:GetAttribute("GiftCard") == true -- the playtime gift card has the top of the screen
-		-- short screens: the dock buttons (CAST, SUPER, HATCH EGG) and the PLACE bar fill the center, and a card over
-		-- them would take their taps. It waits in `pending` until the player leaves the dock / puts the fish down.
+		-- short screens: the dock buttons (CAST, SUPER, HATCH EGG) and the PLACE bar fill the center, and a card over
+		-- them would take their taps. It waits in `pending` until the player leaves the dock / puts the fish down.
 		or (Ui.small() and (player:GetAttribute("OnDock") == true or HoldFish.uid() ~= nil))
 end
 

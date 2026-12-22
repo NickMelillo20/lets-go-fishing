@@ -183,7 +183,51 @@ return function(test)
 		assert(data.animals.u2.at == 2 and data.animals.u599.at == 599)
 	end)
 
-	-- balance test: the "9 -> 10" Aquarium Ads test is left out, no old save ever loads in this build
+	test("9 -> now: old Aquarium Ads levels keep at least their bonus", function()
+		local totals = require("../src/shared/Config/Economy").upgrades.income.totals
+		for old = 0, 100 do
+			local new = assert(Migrations.run({ schemaVersion = 9, upgrades = { income = old } })).upgrades.income
+			assert((totals[new] or 0) >= old * 0.05 - 1e-9, `level {old} lost income`)
+		end
+	end)
+
+	test("12 -> 13: no live save loses income, an upgrade or an award", function()
+		-- stylua: ignore
+		local live = { 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.45, 0.55, 0.7, 0.85, 1, 1.2, 1.45, 1.55, 1.7, 1.85, 2.15, 2.35, 2.5, 2.65, 2.85, 3.2, 3.3, 3.45, 3.6, 3.7, 3.8, 3.9, 4, 4.1, 4.2, 4.25, 4.3, 4.35, 4.4, 4.45, 4.5, 4.55, 4.6, 4.65, 4.7, 4.75, 4.8, 4.85, 4.9, 4.95, 5 }
+		local economy = require("../src/shared/Config/Economy")
+		local totals = economy.upgrades.income.totals
+		for from = 11, 12 do
+			for level = 0, #live do
+				local out =
+					assert(Migrations.run({ schemaVersion = from, upgrades = { rod = 28, income = level, pens = 17 } }))
+				local new = out.upgrades.income
+				assert(new >= level and (totals[new] or 0) >= (live[level] or 0), `Ads level {level} lost income`)
+				assert(out.upgrades.rod == 28 and out.upgrades.pens == 17 and out.upgrades.polish == 0)
+			end
+		end
+		local known: any, found, n = {}, {}, 0
+		for _, s in require("../src/shared/Config/Species") do
+			known[s.id] = s
+			if n < 128 and s.rarity ~= "Christmas" then
+				n += 1
+				found[s.id .. ":None"] = true
+			end
+		end
+		local function save(extra): any
+			local d: any =
+				{ schemaVersion = 11, coins = 5, reach = 6e7, animals = { a = { species = "Clownfish", at = 1 } } }
+			for k, v in extra or {} do
+				d[k] = v
+			end
+			return d
+		end
+		local plain = assert(Migrations.run(save(), known))
+		assert(plain.reach == 6e7 and plain.coins == 5 and plain.animals.a.species == "Clownfish")
+		assert(plain.achievements.all == nil)
+		assert(assert(Migrations.run(save({ achievements = { depth50000000 = true } }), known)).reach == 6.5e7)
+		local all = assert(Migrations.run(save({ discovered = found }), known))
+		assert(all.achievements.all and all.titles.Completionist)
+	end)
 
 	test("10 -> 11: Christmas Egg tokens start at 0, nothing else changes", function()
 		local animal = { species = "SantaClownfish", bonus = 5 }

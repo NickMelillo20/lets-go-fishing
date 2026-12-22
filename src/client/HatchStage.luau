@@ -52,6 +52,7 @@ local REVEAL_SOUND = {
 	"reveal_legendary",
 	"reveal_mythic",
 	"reveal_secret",
+	"reveal_secret", -- Divine
 }
 
 -- Christmas Egg: snow and gold instead of the usual colors

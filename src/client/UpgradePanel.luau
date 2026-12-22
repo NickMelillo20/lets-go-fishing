@@ -30,11 +30,14 @@ local function nowNext(id: string, level: number): string
 			else `Income  +{pct(totals[level] or 0)}% (best)`
 	end
 	if id == "polish" then
-		local function x(n: number): string -- 1.7000000000000002 -> 1.7
-			return `x{math.round(AnimalStats.shinyPolish(n) * 100) / 100}`
+		local shiny, prismatic = AnimalStats.shinyPolish, AnimalStats.prismaticPolish
+		local function x(n: number): string -- 1.7000000000000002 -> 1.7, one decimal from 10 up
+			return `x{if n < 10 then math.round(n * 100) / 100 else math.round(n * 10) / 10}`
 		end
-		local now = `Shiny chance  {x(level)}`
-		return if level < U.polish.maxLevel then `{now}  ->  {x(level + 1)}` else `{now} (best)`
+		local now = `Shiny {x(shiny(level))}, Prismatic {x(shiny(level) * prismatic(level))}`
+		return if level < U.polish.maxLevel
+			then `{now}  ->  {x(shiny(level + 1))}, {x(shiny(level + 1) * prismatic(level + 1))}`
+			else `{now} (best)`
 	end
 	return `Level {level}`
 end
@@ -67,7 +70,7 @@ local ROWS = {
 	{
 		id = "polish",
 		name = "Shiny Polish",
-		icon = "sparkle",
+		icon = "polish",
 		color = Color3.fromHex("#FF5CB8"),
 		desc = "More Shiny and Prismatic fish from every egg",
 		short = "More Shiny and Prismatic fish",

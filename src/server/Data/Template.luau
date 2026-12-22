@@ -3,7 +3,7 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 12, -- = Migrations.CURRENT, so a new save skips every migration
+	schemaVersion = 13, -- = Migrations.CURRENT, so a new save skips every migration
 
 	coins = 0,
 

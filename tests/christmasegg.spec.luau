@@ -91,6 +91,20 @@ return function(test)
 		assert(AnimalStats.income(dragon) == 15000, "selling the best fish takes nothing away")
 	end)
 
+	test("regions: finishing one never needs its bonus tier, and region 20 is not finished for free", function()
+		local data = copy(Template)
+		assert(AnimalStats.bonusTier("CoralCove") == nil and AnimalStats.bonusTier("DreamingVoid") == "Secret")
+		assert(AnimalStats.bonusTier("WorldsEnd") == "Divine" and AnimalStats.regionStatus(data, "WorldsEnd") == "none")
+		for id in AnimalStats.egg.WorldsEnd.species do
+			if AnimalStats.speciesRarity[id] == "Secret" then
+				data.discovered[AnimalStats.discoveryKey(id, "None")] = true
+			end
+		end
+		assert(AnimalStats.regionStatus(data, "WorldsEnd") == "complete")
+		data.discovered[AnimalStats.discoveryKey("TheEnd", "None")] = true
+		assert(AnimalStats.regionStatus(data, "WorldsEnd") == "secret")
+	end)
+
 	test("Shiny Polish: every level counts on a catch with luck pieces", function()
 		local Genetics = load("src/shared/Util/Genetics")
 		local real, seen = Genetics.rollQuality, 0

@@ -98,7 +98,7 @@ local function face(color: Color3): Instance
 end
 
 local function animalView(parent: Instance, s: any, has: boolean, v: string, props: { [string]: any })
-	if s.rarity == "Secret" and not has then
+	if AnimalStats.isTop(s.rarity) and not has then
 		props.TextColor3 = Ui.colors.ink
 		props.Parent = parent
 		label("?", props)
