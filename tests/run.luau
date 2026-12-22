@@ -33,6 +33,7 @@ require("./lurebuilder.spec")(test)
 require("./invariants.spec")(test)
 require("./lures.spec")(test)
 require("./christmas.spec")(test)
+require("./christmasegg.spec")(test)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

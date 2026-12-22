@@ -11,11 +11,15 @@ local function few(count: number): number
 	return if math.min(view.X, view.Y) < 500 then math.ceil(count / 2) else count
 end
 
-local function confetti(screen: ScreenGui, color: Color3)
+-- palette: the other colors, instead of every color of the rainbow.
+local function confetti(screen: ScreenGui, color: Color3, palette: { Color3 }?)
 	local rng = Random.new()
 	for _ = 1, few(50) do
 		local piece = Ui.make("Frame", {
-			BackgroundColor3 = if rng:NextNumber() < 0.5 then color else Color3.fromHSV(rng:NextNumber(), 0.7, 1),
+			BackgroundColor3 = if rng:NextNumber() < 0.5
+				then color
+				elseif palette then palette[rng:NextInteger(1, #palette)]
+				else Color3.fromHSV(rng:NextNumber(), 0.7, 1),
 			BorderSizePixel = 0,
 			Size = UDim2.fromOffset(rng:NextInteger(8, 14), rng:NextInteger(12, 20)),
 			Position = UDim2.new(rng:NextNumber(), 0, -0.05, 0),
@@ -161,7 +165,8 @@ end
 -- Shake a frame around its resting position for `seconds`.
 -- Stickers (stars, sparkles) that burst out of a point, tumble and fall.
 local STICKERS = { "⭐", "✨", "💥", "🌟" }
-local function stickers(parent: Instance, position: UDim2, count: number, reach: number)
+local function stickers(parent: Instance, position: UDim2, count: number, reach: number, set: { string }?)
+	local faces = set or STICKERS
 	count = few(count)
 	local rng = Random.new()
 	for i = 1, count do
@@ -173,7 +178,7 @@ local function stickers(parent: Instance, position: UDim2, count: number, reach:
 			Position = position,
 			Size = UDim2.fromOffset(size * 0.4, size * 0.4),
 			BackgroundTransparency = 1,
-			Text = STICKERS[rng:NextInteger(1, #STICKERS)],
+			Text = faces[rng:NextInteger(1, #faces)],
 			TextScaled = true,
 			Rotation = rng:NextNumber(-40, 40),
 			ZIndex = 7,

@@ -101,7 +101,8 @@ local function action(row: Frame): { [string]: any }
 	}
 end
 
--- SELL <price>. A fish that is not excess (best copy, or good enough for the tank) needs a second tap within 3 s.
+-- SELL <price>. A fish that is not excess (best copy, good enough for the tank, or a keepsake: Progress never calls the
+-- tree or a Christmas Egg animal excess) needs a second tap within 3 s.
 local function sellButton(row: Frame, uid: string, a: any, excess: boolean)
 	local text = `SELL {NumberFormat.short(Progress.sellPrice(a))}`
 	local color = if excess then Ui.colors.good else Ui.colors.orange
@@ -125,14 +126,20 @@ local function sellButton(row: Frame, uid: string, a: any, excess: boolean)
 end
 
 -- Bottom-right button: SELL n EXTRA while there is excess; else SELL <worst bag fish> (lowest income, not in
--- the tank); else grey. Returns the uid a tap sells (nil = excess or nothing).
+-- the tank, never a keepsake: those only from their own row); else grey. Returns the uid a tap sells (nil = excess or nothing).
 local function showSellAll(b: TextButton, data: any): string?
 	local excess, total = Progress.excessUids(data), 0
 	for _, uid in excess do
 		total += Progress.sellPrice(data.animals[uid])
 	end
 	local bag = AnimalStats.bag(data) -- best first
-	local worst = bag[#bag]
+	local worst: string? = nil
+	for i = #bag, 1, -1 do
+		if not AnimalStats.keepsake(data.animals[bag[i]].species) then
+			worst = bag[i]
+			break
+		end
+	end
 	if #excess > 0 then
 		b.Text, b.BackgroundColor3 = `SELL {#excess} EXTRA  {NumberFormat.short(total)}`, Ui.colors.orange
 	elseif worst then
@@ -140,7 +147,7 @@ local function showSellAll(b: TextButton, data: any): string?
 		b.Text = `SELL {AnimalStats.name(a)} +{NumberFormat.short(Progress.sellPrice(a))}`
 		b.BackgroundColor3 = Ui.colors.orange
 	else
-		b.Text, b.BackgroundColor3 = "BAG EMPTY", Ui.colors.panelLight
+		b.Text, b.BackgroundColor3 = if #bag == 0 then "BAG EMPTY" else "NOTHING EXTRA", Ui.colors.panelLight
 	end
 	b:SetAttribute("BaseColor", b.BackgroundColor3)
 	return if #excess > 0 then nil else worst

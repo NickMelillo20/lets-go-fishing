@@ -39,6 +39,7 @@ local AnimalStats = {
 	speciesRarity = {} :: { [string]: string }, -- species id -> Config/Species rarity
 	speciesRegion = {} :: { [string]: any }, -- species id -> its region (Config/Eggs entry)
 	achievement = byId(Quests.achievements),
+	christmasEgg = {} :: { [string]: boolean }, -- species ids of the paid Christmas Egg
 }
 for _, sp in Species do
 	AnimalStats.speciesRarity[sp.id] = sp.rarity
@@ -57,6 +58,16 @@ for _, sp in Christmas.species do
 	if sp.egg then -- the tree swims by anywhere: no region
 		AnimalStats.speciesRegion[sp.id] = AnimalStats.egg[sp.egg]
 	end
+end
+
+for _, e in Christmas.egg.animals do
+	AnimalStats.christmasEgg[e.species] = true
+end
+
+-- Never sold by the game or by SELL ALL, only one by one by the player: the Christmas Tree (its worth is the Prismatic
+-- luck, not its coins) and Christmas Egg animals (paid for).
+function AnimalStats.keepsake(species: string): boolean
+	return species == Christmas.tree or AnimalStats.christmasEgg[species] == true
 end
 
 function AnimalStats.isEvent(species: string): boolean
@@ -95,7 +106,18 @@ function AnimalStats.income(a: any): number
 		AnimalStats.rarity[a.rarity].incomeMult,
 		AnimalStats.mutation[a.mutation].incomeMult,
 		AnimalStats.size[a.size].incomeMult * AnimalStats.grade[a.grade or "Good"].incomeMult
-	) * AnimalStats.shine[a.shine or "None"].incomeMult * (a.bonus or 1) // 1 -- bonus: Prismatic Egg (Economy.prismaticEgg.bonus)
+	) * AnimalStats.shine[a.shine or "None"].incomeMult * (a.bonus or 1) // 1 -- bonus: Prismatic Egg (Economy.prismaticEgg.bonus) or Christmas Egg (its whole income)
+end
+
+-- Coins/s of the best animal owned (tank or bag) that did not come from a paid egg (no `bonus`), 0 without one.
+function AnimalStats.bestPlainIncome(data: any): number
+	local best = 0
+	for _, a in data.animals do
+		if a.bonus == nil then
+			best = math.max(best, AnimalStats.income(a))
+		end
+	end
+	return best
 end
 
 -- Variant rank: 0 = Normal .. #Shines - 1.
@@ -150,7 +172,8 @@ end
 function AnimalStats.rarest(data: any): string?
 	local best, bestOrder, bestOdds = nil, 0, 0
 	for uid, a in data.animals do
-		local order = AnimalStats.rarity[a.rarity].order
+		-- a bought Christmas Egg animal shows only when nothing else is owned
+		local order = if AnimalStats.christmasEgg[a.species] then 0 else AnimalStats.rarity[a.rarity].order
 		local odds = AnimalStats.shine[a.shine or "None"].oneIn
 			/ AnimalStats.grade[a.grade or "Good"].weight
 			/ AnimalStats.mutation[a.mutation].weight

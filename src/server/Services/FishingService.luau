@@ -309,7 +309,7 @@ end
 
 -- Economy.bag: never stops a catch; over the limit the worst bag fish or the catch itself is sold (AquariumService.fitBag).
 -- result.autoSold tells the client its catch is gone; the SoldFish card waits until the reveal has played.
--- keep: the catch itself is never the one sold (Prismatic Egg: paid for).
+-- keep: the catch itself is never the one sold (a paid egg).
 local function soldOverBag(player: Player, data: any, result: any, revealAt: number, keep: boolean?)
 	local count, coins, catchSold =
 		AquariumService.fitBag(player, data, result.uid, keep == true or result.newDiscovery == true)
@@ -379,7 +379,40 @@ end
 -- client asks for each one (after ShopService fires PrismaticEggs), at most one per Economy.prismaticEgg.gap s.
 -- Every call is answered: a refusal is FishResult { refused = true, reason, left }, so the client never has to
 -- read one out of a timeout (and never asks twice for one egg).
-local function onHatchPrismatic(player: Player)
+-- The Christmas Egg (Config/Christmas.egg) is hatched the same way, with its own animals and no luck.
+type PaidEgg = {
+	save: string, -- the save key that counts them
+	flag: string, -- marks the result and the FishResult
+	source: string, -- analytics
+	flagRefusal: boolean?, -- a refusal carries the flag too
+	candidate: (player: Player, data: any) -> any,
+}
+local PRISMATIC: PaidEgg = {
+	save = "prismaticEggs",
+	flag = "prismaticEgg",
+	source = "prismatic_egg",
+	candidate = function(player, data)
+		local passLuck = player:GetAttribute("PassLuck") or 1
+		local now = os.time()
+		local c = HatchService.prismaticCandidate(data, Progress.luckBonus(data, now, passLuck, eventLuck(now)))
+		local depth = AnimalStats.fishingDepth(data, c.egg.id)
+		c.pieces = Progress.luckPieces(data, depth, now, passLuck, eventLuck(now), {
+			{ id = "egg", mult = Economy.prismaticEgg.luck },
+		})
+		return c
+	end,
+}
+local CHRISTMAS: PaidEgg = {
+	save = "christmasEggs",
+	flag = "christmasEgg",
+	source = "christmas_egg",
+	flagRefusal = true,
+	candidate = function(_, data)
+		return HatchService.christmasCandidate(data)
+	end,
+}
+
+local function hatchPaidEgg(player: Player, kind: PaidEgg)
 	local data = DataService.get(player)
 	if data == nil then
 		return -- no save loaded: nothing to hatch or report
@@ -387,41 +420,39 @@ local function onHatchPrismatic(player: Player)
 	local reason = if sessions[player]
 		then "session"
 		elseif os.clock() < (busyUntil[player] or 0) then "busy"
-		elseif (data.prismaticEggs or 0) < 1 then "noEggs"
+		elseif (data[kind.save] or 0) < 1 then "noEggs"
 		elseif not standingOnDock(player) then "notOnDock"
 		else nil
 	if reason then
-		Net.fire(player, "FishResult", { refused = true, reason = reason, left = data.prismaticEggs or 0 })
+		local refusal: any = { refused = true, reason = reason, left = data[kind.save] or 0 }
+		if kind.flagRefusal then
+			refusal[kind.flag] = true
+		end
+		Net.fire(player, "FishResult", refusal)
 		return
 	end
 	meterStart[player] = nil -- a cast meter that was running is void: its FishCast opens no dive over the hatch
-	local passLuck = player:GetAttribute("PassLuck") or 1
 	-- no yield from here to the end: the egg is spent and the animal saved together
-	local c = HatchService.prismaticCandidate(data, Progress.luckBonus(data, os.time(), passLuck, eventLuck(os.time())))
-	local egg = c.egg
-	c.pieces =
-		Progress.luckPieces(data, AnimalStats.fishingDepth(data, egg.id), os.time(), passLuck, eventLuck(os.time()), {
-			{ id = "egg", mult = Economy.prismaticEgg.luck },
-		})
-	local result = HatchService.commit(data, c)
-	data.prismaticEggs -= 1 -- after the commit: an error in it leaves the paid egg in the save
-	result.prismaticEgg = true
+	local c = kind.candidate(player, data)
+	local result = HatchService.commit(data, c, c.quality)
+	data[kind.save] -= 1 -- after the commit: an error in it leaves the paid egg in the save
+	result[kind.flag] = true
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
 	DataService.markDirty(player)
 
 	local revealAt = Progress.revealSeconds(result)
 	soldOverBag(player, data, result, revealAt, true) -- bag full: the worst bag fish goes, never this one
-	AnalyticsService.caught(player, "prismatic_egg", egg.id, result)
+	AnalyticsService.caught(player, kind.source, c.egg.id, result)
 	busyUntil[player] = os.clock() + Economy.prismaticEgg.gap
 	Net.fire(
 		player,
 		"FishResult",
-		{ egg = egg.id, luck = c.luck, result = result, prismaticEgg = true, left = data.prismaticEggs }
+		{ egg = c.egg.id, luck = c.luck, result = result, [kind.flag] = true, left = data[kind.save] }
 	)
 	HatchService.finish(player, { result }, revealAt)
 	-- the egg and its animal are in the same save, so a crash between two hatches loses neither; one write at
 	-- the end of the row is enough (ten in a row would queue on the DataStore key)
-	if data.prismaticEggs == 0 then
+	if data[kind.save] == 0 then
 		DataService.saveNow(player)
 	end
 end
@@ -628,7 +659,14 @@ function FishingService.start()
 	end)
 	Net.on("HatchPrismaticEgg", 2, function(...)
 		return select("#", ...) == 0
-	end, onHatchPrismatic)
+	end, function(player)
+		hatchPaidEgg(player, PRISMATIC)
+	end)
+	Net.on("HatchChristmasEgg", 2, function(...)
+		return select("#", ...) == 0
+	end, function(player)
+		hatchPaidEgg(player, CHRISTMAS)
+	end)
 end
 
 return FishingService

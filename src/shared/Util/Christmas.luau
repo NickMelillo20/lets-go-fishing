@@ -55,4 +55,21 @@ function Christmas.progress(cfg: any, found: { [string]: any }): (number, number
 	return have, total
 end
 
+-- Christmas Egg (cfg.egg). Coins/s of an animal worth `percent` of `best`, the player's best fish without a bonus.
+function Christmas.eggIncome(egg: any, best: number, percent: number): number
+	return math.max(best, egg.floor) * percent // 100
+end
+
+-- One of `entries` ({ chance }, adding up to 100), at exactly the chances shown. rng = 0 <= n < 1.
+function Christmas.rollEgg(entries: { any }, rng: () -> number): any
+	local at = rng() * 100
+	for _, e in entries do
+		at -= e.chance
+		if at < 0 then
+			return e
+		end
+	end
+	return entries[1]
+end
+
 return Christmas

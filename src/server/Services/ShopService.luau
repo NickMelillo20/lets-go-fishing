@@ -71,7 +71,7 @@ local function checkPasses(player: Player)
 	end
 end
 
--- Paid random items (Shop item.paidRandom: the Prismatic Egg). Player attribute PaidRandomRestricted: false = may
+-- Paid random items (Shop item.paidRandom). Player attribute PaidRandomRestricted: false = may
 -- be offered; true = the player's region restricts them, or Roblox gave no answer (not offered then: never sold
 -- unchecked). Unset = still asking. The shop hides the item unless it is false. Asked once per join.
 local function checkPolicy(player: Player)
@@ -143,12 +143,15 @@ local function grantItem(player: Player, data: any, item: any, receiptKey: strin
 		end
 		return
 	end
-	local state = if item.grants.prismaticEggs then "ready to hatch!" else "active!"
+	local state = if item.grants.prismaticEggs or item.grants.christmasEggs then "ready to hatch!" else "active!"
 	Net.fire(player, "Notify", { kind = "good", text = `{item.icon} {Progress.describeGrants(item.grants)} {state}` })
 	if item.grants.prismaticEggs then
 		-- the client goes to the dock and hatches them in a row (CastGame); each hatch is still a checked
 		-- HatchPrismaticEgg, and the count is already in the save, so a missed event loses nothing
 		Net.fire(player, "PrismaticEggs", { count = data.prismaticEggs })
+	end
+	if item.grants.christmasEggs then
+		Net.fire(player, "ChristmasEggs", { count = data.christmasEggs })
 	end
 end
 
@@ -164,6 +167,9 @@ local function onBuy(player: Player, id: string)
 			setPass(player, item) -- Studio test grant, this session only
 			Net.fire(player, "Notify", { kind = "good", text = `{item.icon} {item.name}: {passText(item)}` })
 		end
+		return
+	end
+	if not Progress.onSale(item, os.time()) then -- the event is over (a paid receipt is still granted)
 		return
 	end
 	-- a paid random item is never handed out where it may not be sold. (A paid receipt is always granted:

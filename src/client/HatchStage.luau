@@ -30,6 +30,7 @@ local Sfx = require(script.Parent.Sfx)
 local Cover = require(script.Parent.Cover)
 local Toasts = require(script.Parent.Toasts)
 local EggModel = require(script.Parent.EggModel)
+local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
 local Fx = require(script.Parent.RevealFx)
 local LuckRoll = require(script.Parent.LuckRoll)
 
@@ -51,6 +52,22 @@ local REVEAL_SOUND = {
 	"reveal_mythic",
 	"reveal_secret",
 }
+
+-- Christmas Egg: snow and gold instead of the usual colors
+local XMAS_GOLD = Color3.fromHex("#FFD23F")
+local XMAS_BITS = { WHITE, XMAS_GOLD, Color3.fromHex("#E8313A"), Color3.fromHex("#1E9E4A") }
+local XMAS_SNOW = { WHITE, Color3.fromHex("#DDF4FF"), XMAS_GOLD }
+local XMAS_STICKERS = { "❄️", "⭐", "✨", "🎄" }
+
+-- Chance of a Christmas Egg animal in %, and its place from the most common (1) to the rarest (6).
+local function christmasChance(species: string): (number, number)
+	for i, e in Christmas.egg.animals do
+		if e.species == species then
+			return e.chance, i
+		end
+	end
+	return 100, 1
+end
 
 local function oneInText(n: number): string
 	return `1 in {NumberFormat.odds(n)}`
@@ -168,6 +185,15 @@ local function perform(result: any, undo: { () -> () })
 	local shineColor = if shine.color then Color3.fromHex(shine.color) else rarityColor
 	local gradeRank = AnimalStats.gradeRank(animal.grade)
 	local calm = Ui.calm()
+	-- A Christmas Egg: its exact chance in % (its odds round badly to "1 in X"), and a finish as big as its animal is
+	-- rare. The seconds stay those of any other catch (Progress.revealSeconds).
+	local xmas = result.christmasEgg == true
+	local chance, power = 0, rarity.order -- power: how loud the finish is
+	if xmas then
+		chance, power = christmasChance(animal.species)
+		power += 1
+	end
+	local stickerSet = if xmas then XMAS_STICKERS else nil
 	-- the stages, in order; `odds` = the number each one counts up to
 	type Stage = {
 		name: string,
@@ -183,8 +209,8 @@ local function perform(result: any, undo: { () -> () })
 	for i = 1, gradeRank do
 		local g = AnimalStats.grades[i]
 		table.insert(steps, {
-			name = g.id:upper(),
-			color = Color3.fromHex(g.color),
+			name = if xmas then "MERRY CHRISTMAS" else g.id:upper(), -- its animals all have the plain tag
+			color = if xmas then XMAS_GOLD else Color3.fromHex(g.color),
 			recolor = true,
 			grow = 0.09,
 			seconds = if i == gradeRank then CFG.climb else CFG.charge, -- the real tag gets its moment
@@ -224,8 +250,8 @@ local function perform(result: any, undo: { () -> () })
 	end
 	-- the number over the egg: the server's own list, the odds at x1 luck (HatchService oddsClimb). It starts on the odds of the species, every
 	-- stage multiplies in the part it shows, and the tremble before the burst adds the plain parts: finalOdds.
-	local finalOdds: number? = result.oneIn -- nil for a gift: no odds to show
-	local climb: { number } = result.climb or {}
+	local finalOdds: number? = if xmas then 100 / chance else result.oneIn -- nil for a gift: no odds to show
+	local climb: { number } = if xmas then {} else result.climb or {}
 	local startOdds = climb[1] or 1
 	for i, step in steps do
 		step.odds = climb[i + 1] or 1
@@ -556,7 +582,13 @@ local function perform(result: any, undo: { () -> () })
 	local odds = Ui.label("", { Size = UDim2.fromScale(1, 1), Parent = tag })
 	local oddsScale = Ui.make("UIScale", { Parent = odds })
 	local function count(n: number, color: Color3)
-		odds.Text = if finalOdds then `[{oneInText(n)}]` else ""
+		if xmas then -- runs down from 100% to its exact chance, in the tremble before the burst
+			odds.Text = if n > 1
+				then `[{(string.format(if n > 10 then "%.1f" else "%.0f", 100 / n):gsub("%.0$", ""))}%]`
+				else ""
+		else
+			odds.Text = if finalOdds then `[{oneInText(n)}]` else ""
+		end
 		odds.TextColor3 = color
 	end
 
@@ -586,8 +618,12 @@ local function perform(result: any, undo: { () -> () })
 	-- 1. the egg drops in and slams into the ground
 	local eggColor = Color3.fromHex("#FFF1D6") -- plain, not the region color: that could be the color of a tag
 	if not skipped then
-		-- a bought Prismatic Egg is the galaxy egg (EggModel keeps its surface through setColor / setQuality)
-		local lure = EggModel.new(eggColor, { galaxy = result.prismaticEgg == true, species = animal.species })
+		-- the player picked this fish, so its own egg gives nothing away; a bought egg is a surprise and keeps its own look
+		local lure = EggModel.new(eggColor, {
+			galaxy = result.prismaticEgg == true,
+			christmas = xmas,
+			species = if xmas or result.prismaticEgg then nil else animal.species,
+		})
 		eggTall = lure.tall
 		frameEgg(1, 0)
 		local shell = lure.model
@@ -648,6 +684,10 @@ local function perform(result: any, undo: { () -> () })
 		twinkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
 		twinkle.LightEmission = 1
 		twinkle.Parent = lure.core
+
+		if xmas then
+			twinkle.Color = ColorSequence.new(WHITE, XMAS_GOLD)
+		end
 
 		if not skipped and not calm then
 			throw(folder, ground, { WHITE, eggColor:Lerp(WHITE, 0.7), Color3.fromHex("#DDF4FF") }, 22, 2.1, 36)
@@ -765,7 +805,7 @@ local function perform(result: any, undo: { () -> () })
 							whiten()
 							oddsScale.Scale = 1.9
 							Fx.tween(oddsScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
-							Fx.stickers(screen, middle(), 4 + strength, 230 + strength * 25)
+							Fx.stickers(screen, middle(), 4 + strength, 230 + strength * 25, stickerSet)
 							local bits = 6 + strength * 3
 							throw(
 								folder,
@@ -871,7 +911,7 @@ local function perform(result: any, undo: { () -> () })
 
 		-- only now the shell blows apart: white-out, the top half flies off, the rest shatters
 		if not skipped then
-			local shards = { lure.color, lure.color, lure.color:Lerp(WHITE, 0.5) }
+			local shards = if xmas then XMAS_BITS else { lure.color, lure.color, lure.color:Lerp(WHITE, 0.5) }
 			throw(folder, ground + Vector3.new(0, 1.5, 0), shards, if calm then 8 else 40, 1.1, 34)
 			punch(WHITE)
 			Sfx.play("egg_burst", 1)
@@ -880,7 +920,11 @@ local function perform(result: any, undo: { () -> () })
 			if not calm then
 				Fx.shockwave(screen, middle(), lure.color, 1000)
 				Fx.shockwave(screen, middle(), WHITE, 1500)
-				Fx.stickers(screen, middle(), 10 + rarity.order * 2, 420)
+				Fx.stickers(screen, middle(), 10 + power * 2, 420, stickerSet)
+				if xmas then -- a puff of snow and gold over the shards
+					throw(folder, ground + Vector3.new(0, 2, 0), XMAS_SNOW, 24, 0.45, 44)
+					Fx.sparks(screen, middle(), XMAS_GOLD, 12 + power * 4, 420)
+				end
 				for _, p in lure.top do
 					if p ~= lure.top[1] then
 						local weld = Instance.new("WeldConstraint")
@@ -920,7 +964,7 @@ local function perform(result: any, undo: { () -> () })
 		local e = 1 - (1 - k) ^ 3
 		setFish(
 			fit * (if calm then 1 else 0.35 + 0.65 * e + 0.35 * math.sin(e * math.pi)),
-			FISH_YAW + (if calm then 0 else e * math.pi * (if rarity.order >= 4 then 4 else 2)),
+			FISH_YAW + (if calm then 0 else e * math.pi * (if power >= 4 then 4 else 2)),
 			if calm then 0 else 2.4 * math.sin(k * math.pi)
 		)
 	end)
@@ -940,7 +984,7 @@ local function perform(result: any, undo: { () -> () })
 		full ..= `<font color="{hex(color)}">{word}</font>`
 	end
 	for _, step in steps do
-		if step.extra or step == steps[gradeRank] then
+		if step.extra or (step == steps[gradeRank] and not xmas) then
 			add(step.name .. " ", step.color)
 		end
 	end
@@ -982,7 +1026,7 @@ local function perform(result: any, undo: { () -> () })
 	local data = State.data
 	-- autoSold: the bag was full, the server already sold it. No KEEP / SELL, and nothing to carry home
 	local choosing = not result.autoSold
-		and not result.prismaticEgg -- hatched in a row (CastGame): no KEEP / SELL stop in between
+		and not (result.prismaticEgg or xmas) -- hatched in a row (CastGame): no KEEP / SELL stop in between
 		and result.uid ~= nil
 		and data ~= nil
 		and Progress.isExcess(data, animal, result.uid)
@@ -997,12 +1041,15 @@ local function perform(result: any, undo: { () -> () })
 	end
 	popIn(under, 0)
 	popIn(line(`+{NumberFormat.short(AnimalStats.income(animal))}/s`, 0.79, 0.07, Ui.colors.money, lift), 0.2)
-	if result.oneIn and result.oneIn > 1 then
+	if xmas then
+		local rare = chance < 5
+		line(`{chance}% CHANCE`, 0.845, if rare then 0.05 else 0.04, if rare then XMAS_GOLD else Ui.colors.muted, lift)
+	elseif result.oneIn and result.oneIn > 1 then
 		line(oneInText(result.oneIn), 0.845, 0.04, Ui.colors.muted, lift)
 	end
 	-- the luck word: only now, after the number counted up to the real odds. It is sized to the real odds and says nothing
 	-- about rarity. Above the fish, clear of the NEW IN INDEX line and the KEEP / SELL row.
-	local luck = if finalOdds then LuckWords.pick(finalOdds) else nil
+	local luck = if finalOdds and not xmas then LuckWords.pick(finalOdds) else nil
 	if luck then
 		local word = Ui.label(luck.text, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -1125,18 +1172,30 @@ local function perform(result: any, undo: { () -> () })
 	local shineLight = Instance.new("PointLight")
 	shineLight.Color, shineLight.Range, shineLight.Brightness = rarityColor, 18, if rarity.order <= 2 then 0.8 else 2
 	shineLight.Parent = base
-	Sfx.play(REVEAL_SOUND[rarity.order] or "reveal_common", 1)
-	pop = if shakeOn then 3 + rarity.order else 0
+	Sfx.play(REVEAL_SOUND[power] or "reveal_common", 1)
+	pop = if shakeOn then 3 + power else 0
 	if not calm then
 		titleScale.Scale = 1.3
 		Fx.tween(titleScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 		Fx.shockwave(screen, middle(), rarityColor, 1100)
-		Fx.sparks(screen, middle(), rarityColor, 14 + rarity.order * 4, 260 + rarity.order * 30)
+		Fx.sparks(screen, middle(), rarityColor, 14 + power * 4, 260 + power * 30)
 		Sfx.play("confetti", 1)
-		for _ = 1, if rarity.order >= 5 then 3 else 1 do
-			Fx.confetti(screen, rarityColor)
+		for _ = 1, if power >= 5 then 3 else 1 do
+			Fx.confetti(screen, if xmas then WHITE else rarityColor, if xmas then XMAS_BITS else nil)
 		end
-		Fx.stickers(screen, middle(), 6 + rarity.order * 2, 380)
+		Fx.stickers(screen, middle(), 6 + power * 2, 380, stickerSet)
+		if xmas and chance < 5 then -- the two rarest: a cross of light and gold rings, one more for the rarest
+			cross()
+			for i = 1, if chance <= 1 then 4 else 2 do
+				task.delay(i * 0.22, function()
+					if not closed then
+						Fx.shockwave(screen, middle(), if i % 2 == 0 then WHITE else XMAS_GOLD, 1100 + i * 200)
+						Fx.sparks(screen, middle(), XMAS_GOLD, 24, 420 + i * 40)
+						Fx.confetti(screen, XMAS_GOLD, XMAS_BITS)
+					end
+				end)
+			end
+		end
 	end
 	while not closed and (choosing or os.clock() - landedAt < CFG.hold) do -- KEEP / SELL waits for the player
 		task.wait()

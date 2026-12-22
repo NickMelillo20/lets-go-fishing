@@ -4,7 +4,7 @@
 -- Creator Dashboard. productId = 0 grants for free in Studio only (for testing).
 -- Nothing here is sold for coins (user call 2026-12-20).
 
-export type Grant = { luck: number?, coins: number?, superCast: number?, prismaticEggs: number? } -- boost id -> seconds; superCast / prismaticEggs -> count
+export type Grant = { luck: number?, coins: number?, superCast: number?, prismaticEggs: number?, christmasEggs: number? } -- boost id -> seconds; superCast / prismaticEggs / christmasEggs -> count
 export type Item = {
 	id: string,
 	name: string,
@@ -24,6 +24,7 @@ export type Item = {
 	featured: boolean?, -- the shop shows it first and larger (the list below is already in display order)
 	paidRandom: boolean?, -- a paid random item: offered only where PolicyService allows it (player attribute PaidRandomRestricted == false), with its odds on the card
 	reach: { share: number, floor: number }?, -- Reach pack: gives `share` of the current Reach, at least `floor` m (Progress.reachPack; show that number)
+	section: string?, -- "christmasEgg": the UI draws these together; sold only during the event (Progress.onSale)
 	perk: string?, -- a permanent perk (a limited offer, or a lure of Config/Lures.paid with that id): its receipt sets player attribute <perk> (and data.receipts["perk:<perk>"])
 }
 
@@ -319,6 +320,56 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			robux = 179,
 			productId = 0,
 			tag = "MOST VALUE",
+		},
+		-- Christmas Egg (Config/Christmas.egg): a paid random item, its odds are shown before buying. Hidden after the event
+		{
+			id = "christmasEggs1",
+			section = "christmasEgg",
+			paidRandom = true,
+			name = "Christmas Egg",
+			icon = "🎄",
+			color = "#E8313A",
+			grants = { christmasEggs = 1 },
+			desc = "Hatches one of 6 exclusive Christmas animals",
+			robux = 99,
+			productId = 0,
+		},
+		{
+			id = "christmasEggs3",
+			section = "christmasEgg",
+			paidRandom = true,
+			name = "3 Christmas Eggs",
+			icon = "🎄",
+			color = "#E8313A",
+			grants = { christmasEggs = 3 },
+			desc = "Hatches one of 6 exclusive Christmas animals",
+			robux = 249,
+			productId = 0,
+		},
+		{
+			id = "christmasEggs10",
+			section = "christmasEgg",
+			paidRandom = true,
+			name = "10 Christmas Eggs",
+			icon = "🎄",
+			color = "#E8313A",
+			grants = { christmasEggs = 10 },
+			desc = "Hatches one of 6 exclusive Christmas animals",
+			robux = 799,
+			productId = 0,
+		},
+		{
+			id = "christmasEggs50",
+			section = "christmasEgg",
+			paidRandom = true,
+			name = "50 Christmas Eggs",
+			icon = "🎄",
+			color = "#E8313A",
+			grants = { christmasEggs = 50 },
+			desc = "Hatches one of 6 exclusive Christmas animals",
+			robux = 3499,
+			productId = 0,
+			tag = "BEST VALUE",
 		},
 		-- lure upgrades: permanent, one extra lure on every rod (Config/Lures.paid). Rolled on each catch, so they are paid
 		-- random items: hidden where restricted, and the card needs an ODDS button (Lures.chances of the perk id)

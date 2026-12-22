@@ -1,6 +1,7 @@
 --!strict
 -- Shop (Robux only): the Starter Bundle hero card, first-hour offers, bundles, boosts, super casts, eggs and forever
 -- passes, plus the permanent lures and the Reach packs. Sections are read from what each item grants. Buying more of a boost adds time.
+-- While the Christmas Egg is on sale, its wide banner (six animals, their odds and coins) stands above everything.
 -- Rods have RodPanel; upgrades have their own stall (UpgradePanel).
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -9,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local LureConfig = require(ReplicatedStorage.Shared.Config.Lures)
 local Grades = require(ReplicatedStorage.Shared.Config.Grades)
@@ -19,6 +21,8 @@ local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Lures = require(ReplicatedStorage.Shared.Util.Lures)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
+local AnimalPreview = require(script.Parent.AnimalPreview)
+local ChristmasEggView = require(script.Parent.ChristmasEggView)
 local LureTile = require(script.Parent.LureTile)
 local State = require(script.Parent.State)
 local Track = require(script.Parent.Track)
@@ -134,6 +138,7 @@ local function buyButton(
 			robuxPrice(b, item.robux or 0, item.was, {
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, priceH / 2),
+				wasAbove = item.wasAbove,
 				-- its Y offset is the text height: every caller gives the button a fixed pixel height
 				Size = UDim2.new(
 					1,
@@ -223,9 +228,10 @@ local function text(parent: Instance, s: string, min: number, max: number, props
 end
 
 -- A paid random item (Prismatic Egg) is offered only where Roblox's PolicyService allows it: the server sets
--- PaidRandomRestricted (ShopService); unset = not known yet = not offered.
+-- PaidRandomRestricted (ShopService); unset = not known yet = not offered. The Christmas Egg only during the event.
 local function allowed(item: any): boolean
-	return not item.paidRandom or Players.LocalPlayer:GetAttribute("PaidRandomRestricted") == false
+	return Progress.onSale(item, workspace:GetServerTimeNow())
+		and (not item.paidRandom or Players.LocalPlayer:GetAttribute("PaidRandomRestricted") == false)
 end
 
 -- An odds card of its own over the shop: a shop tile is too narrow to print odds readably on a phone. Returns
@@ -347,6 +353,30 @@ local function oddsPopup(item: any, owner: Instance)
 	line(`TAG:  {Genetics.oddsLine(Genetics.luckyEntries(Grades, cfg.luck))}`)
 	line(`MUTATION:  {Genetics.oddsLine(Mutations :: any)}`)
 	line("More luck (a boost, Lucky Waters) moves the rarity odds. Each egg rolls when you hatch it.", Ui.colors.muted)
+end
+
+local function bigPercent(n: number): string -- 1000 -> "1,000%"
+	return (string.gsub(tostring(n), "^(%d+)(%d%d%d)$", "%1,%2")) .. "%"
+end
+
+-- Every animal of the Christmas Egg with its exact chance and what it would earn this player if it hatched now.
+local function christmasOdds(owner: Instance)
+	local d = State.data
+	if d == nil then
+		return
+	end
+	Track("item", "christmasEggs1")
+	local line = oddsCard("🎄 CHRISTMAS EGG ODDS", owner)
+	line("Each egg hatches one of these six:", Ui.colors.accent)
+	for _, e in Progress.christmasEggEntries(d) do
+		line(`{e.chance}%  {e.name}:  {NumberFormat.short(e.income)} coins/s  ({bigPercent(e.percent)})`, nil, 17)
+	end
+	line(
+		`The second % is of your best fish's coins. Your best fish is the one that earns the most, in your tank or bag, without the animals from paid eggs. It counts as at least {Christmas.egg.floor} coins/s.`
+	)
+	line("The coins/s are set when the egg hatches and never change after that.")
+	line("Luck, lures and boosts do not change these chances. Each egg rolls on its own.", Ui.colors.muted)
+	line("Eggs you did not open stay yours: hatch them on the dock, also after the event.", Ui.colors.muted)
 end
 
 local function describe(item: any): string
@@ -744,6 +774,278 @@ local function offerBanner(parent: Instance, live: { any }, order: number)
 	end)
 end
 
+-- ---------------------------------------------------------------- Christmas Egg banner
+
+local CHRISTMAS_GREEN, CHRISTMAS_GOLD = Color3.fromHex("#8CFF6A"), Color3.fromHex("#FFD23F")
+
+-- Night sky, moon, hills, and snow lying on the top edge. In a CanvasGroup: it cuts everything to the round corners.
+local function snowScene(frame: Frame, w: number, h: number)
+	local scene = Ui.make("CanvasGroup", {
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 0,
+		Parent = frame,
+	}, {
+		Ui.corner(18),
+		Ui.make("UIGradient", {
+			Rotation = 90,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromHex("#0C2A7A")),
+				ColorSequenceKeypoint.new(0.6, Color3.fromHex("#1F6FD6")),
+				ColorSequenceKeypoint.new(1, Color3.fromHex("#5FB4F5")),
+			}),
+		}),
+	})
+	local function ball(x: number, y: number, wide: number, tall: number, color: string, clear: number?, z: number?)
+		Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(wide, tall),
+			BackgroundColor3 = Color3.fromHex(color),
+			BackgroundTransparency = clear or 0,
+			ZIndex = z or 1,
+			Parent = scene,
+		}, { Ui.corner(999) })
+	end
+	ball(w * 0.55, h * 0.42, 130, 130, "#BFE4FF", 0.8) -- the moon and its halo
+	ball(w * 0.55, h * 0.42, 92, 92, "#E8F6FF", 0.65)
+	ball(w * 0.2, h + 10, w * 0.8, 110, "#CBE6FF", 0.35)
+	ball(w * 0.8, h + 14, w * 0.9, 130, "#EAF6FF", 0.4)
+	local rng = Random.new(25) -- the same sky every time
+	for _ = 1, 26 do
+		local px = rng:NextInteger(2, 5)
+		ball(rng:NextNumber(0, w), rng:NextNumber(26, h * 0.85), px, px, "#FFFFFF", rng:NextNumber(0.1, 0.5))
+	end
+	Ui.make(
+		"Frame",
+		{ BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.new(1, 0, 0, 10), ZIndex = 2, Parent = scene }
+	)
+	local x = 0
+	while x < w do
+		local lump = rng:NextInteger(26, 54)
+		ball(x + lump / 2, 8, lump + 10, rng:NextInteger(16, 26), "#FFFFFF", 0, 2)
+		x += lump
+	end
+	-- holly in the corner
+	for _, leaf in { { 20, 22, 24 }, { 42, 22, -24 } } do
+		Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(leaf[1], leaf[2]),
+			Size = UDim2.fromOffset(28, 14),
+			Rotation = leaf[3],
+			BackgroundColor3 = Color3.fromHex("#1E9E4A"),
+			ZIndex = 3,
+			Parent = scene,
+		}, { Ui.corner(7), Ui.stroke(Ui.colors.ink, 2) })
+	end
+	for _, at in { { 26, 26 }, { 36, 26 }, { 31, 18 } } do
+		Ui.make("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(at[1], at[2]),
+			Size = UDim2.fromOffset(11, 11),
+			BackgroundColor3 = Color3.fromHex("#F0353F"),
+			ZIndex = 4,
+			Parent = scene,
+		}, { Ui.corner(999), Ui.stroke(Ui.colors.ink, 2) })
+	end
+end
+
+-- One animal: its coins on the top edge, its chance in the bottom corner. rank 1..6, weakest first.
+local function eggAnimal(parent: Instance, e: any, rank: number, px: number, props: { [string]: any })
+	local best, rare = rank == #Christmas.egg.animals, e.chance < 5
+	local tile = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		ZIndex = 3,
+		Parent = parent,
+	}, { Ui.corner(12) })
+	for k, v in props do
+		(tile :: any)[k] = v
+	end
+	local edge = Ui.stroke(Ui.colors.ink, if best then 4 else 3)
+	edge.Parent = tile
+	Ui.make("UIGradient", {
+		Rotation = 90,
+		Color = if best
+			then RAINBOW
+			else ColorSequence.new(
+				Color3.fromHex("#3E8DF2"),
+				Color3.fromHex(if rare then "#7A3DF0" else "#123B9C")
+			),
+		Parent = tile,
+	})
+	if best then
+		prismEdge(edge)
+	end
+	AnimalPreview(tile, { species = e.species, size = "Normal", mutation = "None" }, { Size = UDim2.fromScale(1, 1) })
+	local coins = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(1, 0, 0, px + 7),
+		BackgroundColor3 = Ui.colors.ink,
+		BackgroundTransparency = 0.15,
+		ZIndex = 4,
+		Parent = tile,
+	}, { Ui.corner(8) })
+	text(coins, `{bigPercent(e.percent)}`, 11, px, {
+		Size = UDim2.fromScale(1, 1),
+		TextColor3 = CHRISTMAS_GREEN,
+	})
+	local big = math.round(px * (if rare then 1.6 else 1.3))
+	text(tile, `{e.chance}%`, 11, big, {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, -4, 1, -1),
+		Size = UDim2.new(1, -6, 0, big + 2),
+		TextXAlignment = Enum.TextXAlignment.Right,
+		TextColor3 = if rare then CHRISTMAS_GOLD else Color3.new(1, 1, 1),
+		ZIndex = 5,
+	})
+end
+
+-- The banner: egg, title, clock, the six animals from weak to strong, and the packs. Laid out in pixels from the
+-- width the panel gets (Ui.panel). Upright phones stack it: two rows of animals, two rows of packs.
+local function christmasBanner(parent: Instance, packs: { any }, order: number)
+	local view = screen.AbsoluteSize
+	local share = if Ui.small() then 0.78 elseif Ui.portrait() then 0.96 else 0.55
+	local w = math.clamp(view.X * share, 300, 720) - 38 -- the panel's margins and the list's scroll bar
+	local tall = w < 440
+	local roomy = w >= 600
+	local animals = Christmas.egg.animals
+
+	local eggW = if tall then 92 elseif roomy then 150 else 100
+	local x = eggW + 14 -- everything right of the egg
+	local titleH = if roomy then 42 else 30
+	local px = if roomy then 16 elseif tall then 15 else 12 -- the coins text on a tile
+
+	-- the animals: {x, bottom, width, height}
+	local spots: { { number } } = {}
+	local bottom: number
+	if tall then
+		local cell = (w - 20 - 2 * 8) / 3
+		for i = 1, #animals do
+			local row = (i - 1) // 3
+			local high = if row == 0 then 66 + i * 4 else 72 + i * 5
+			spots[i] = { 10 + (i - 1) % 3 * (cell + 8), if row == 0 then 244 else 368, cell, high }
+		end
+		bottom = 368
+	else
+		local room = w - x - 10 - 5 * (#animals - 1)
+		local parts, sum = { 11, 12, 13.5, 15.5, 18, 22 }, 92
+		local top = 22 + titleH + 20 + (px + 7) / 2 + 2
+		bottom = top + room * 22 / sum * 1.05
+		local at = x
+		for i = 1, #animals do
+			local wide = room * parts[i] / sum
+			spots[i] = { at, bottom, wide, wide * 1.05 }
+			at += wide + 5
+		end
+	end
+
+	local cols = if tall then math.min(2, #packs) else #packs
+	local packH = if roomy or tall then 60 else 52
+	local packGap = 24 -- over each row: room for the struck old price
+	local rows = math.ceil(#packs / cols)
+	local h = math.ceil(bottom + rows * (packH + packGap) + 10)
+	local frame = Ui.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -10, 0, h),
+		LayoutOrder = order,
+		Parent = parent,
+	}, { Ui.corner(18), Ui.stroke(Ui.colors.ink, 4) })
+	snowScene(frame, w, h)
+
+	-- the egg, ODDS under it (upright phone: beside it, under the clock)
+	local function openOdds()
+		christmasOdds(frame)
+	end
+	ChristmasEggView({
+		ZIndex = 3,
+		Parent = frame,
+		Position = UDim2.fromOffset(6, 26),
+		Size = UDim2.fromOffset(eggW, if tall then 104 else bottom - 26 - 50),
+	})
+	Ui.button("ODDS", Ui.colors.blue, openOdds, {
+		AnchorPoint = Vector2.new(0, 1),
+		Position = if tall then UDim2.fromOffset(x, 128) else UDim2.fromOffset(12, bottom),
+		Size = UDim2.fromOffset(if tall then 104 else eggW - 12, 44), -- touch target
+		ZIndex = 4,
+		Parent = frame,
+	})
+	local clockW = if roomy then 170 else 122
+	title(frame, "CHRISTMAS EGG", {
+		Position = UDim2.fromOffset(x, 24),
+		Size = UDim2.fromOffset(w - x - (if tall then 10 else clockW + 16), titleH),
+		ZIndex = 3,
+	})
+	local clockLabel = text(frame, "", 11, if roomy then 20 else 15, {
+		AnchorPoint = Vector2.new(if tall then 0 else 1, 0),
+		Position = if tall then UDim2.fromOffset(x, 58) else UDim2.fromOffset(w - 10, 24 + (titleH - 22) / 2),
+		Size = UDim2.fromOffset(if tall then w - x - 10 else clockW, 22),
+		TextXAlignment = if tall then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
+		ZIndex = 3,
+	})
+	-- what the two numbers on every animal mean
+	text(
+		frame,
+		`<font color="#{CHRISTMAS_GREEN:ToHex()}">Top: % of your best fish's coins</font>   Bottom: chance`,
+		11,
+		if roomy then 16 else 13,
+		{
+			RichText = true,
+			Position = if tall then UDim2.fromOffset(8, 136) else UDim2.fromOffset(x, 23 + titleH),
+			Size = UDim2.fromOffset(w - (if tall then 16 else x + 8), 17),
+			TextXAlignment = if tall then Enum.TextXAlignment.Center else Enum.TextXAlignment.Left,
+			ZIndex = 3,
+		}
+	)
+
+	for i, e in animals do
+		local s = spots[i]
+		eggAnimal(frame, e, i, px, { Position = UDim2.fromOffset(s[1], s[2]), Size = UDim2.fromOffset(s[3], s[4]) })
+	end
+
+	-- packs, the biggest first
+	local single = Progress.shopItem.christmasEggs1.robux :: number
+	local packW = (w - 20 - (cols - 1) * 10) / cols
+	for i, item in packs do
+		local count = item.grants.christmasEggs :: number
+		local alone = count * single -- what the same eggs cost one by one
+		buyButton(
+			{ robux = item.robux, was = if alone > item.robux then alone else nil, wasAbove = true },
+			`{count} EGG{if count == 1 then "" else "S"}`,
+			i == 1 and count > 1,
+			function()
+				ShopPanel.buy(item)
+			end,
+			{
+				Position = UDim2.fromOffset(
+					10 + (i - 1) % cols * (packW + 10),
+					bottom + packGap + (i - 1) // cols * (packH + packGap)
+				),
+				Size = UDim2.fromOffset(packW, packH),
+				ZIndex = 3,
+				Parent = frame,
+			}
+		)
+	end
+
+	task.spawn(function()
+		while frame.Parent do
+			local left = math.floor(Christmas.endsAt - workspace:GetServerTimeNow())
+			if not allowed(packs[1]) then
+				frame.Visible = false -- the sale is over
+				return
+			end
+			local days, hours, minutes = left // 86400, left % 86400 // 3600, left % 3600 // 60
+			clockLabel.Text = if days > 0
+				then `⏰ Ends in {days}d {hours}h`
+				elseif hours > 0 then `⏰ Ends in {hours}h {minutes}m`
+				else `⏰ Ends in {minutes}m {left % 60}s`
+			task.wait(1)
+		end
+	end)
+end
+
 -- id 0 = pass or product not created yet: hidden on a live server, a free test grant in Studio
 local function listed(item: any): boolean
 	local id = item.gamePassId or item.productId
@@ -810,7 +1112,20 @@ function ShopPanel.open()
 	-- the hero's tag pill stands 12 px over its top edge
 	Ui.make("UIPadding", { PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 6), Parent = list })
 
-	-- Starter Bundle first: the wide hero card
+	local packs = {}
+	for _, item in Shop.robux do
+		if item.section == "christmasEgg" and listed(item) then
+			table.insert(packs, item)
+		end
+	end
+	if #packs > 0 then
+		table.sort(packs, function(a, b)
+			return a.grants.christmasEggs > b.grants.christmasEggs
+		end)
+		christmasBanner(list, packs, -1)
+	end
+
+	-- Starter Bundle next: the wide hero card
 	local hero: any = nil
 	for _, item in Shop.robux do
 		if not item.limited and listed(item) and string.find(string.lower(item.name), "starter") then
@@ -840,8 +1155,8 @@ function ShopPanel.open()
 
 	local byKind: { [string]: { any } } = {}
 	for _, item in Shop.robux do
-		-- limited offers have the banner; the hero has its own card
-		if not item.limited and item ~= hero and listed(item) then
+		-- limited offers and the Christmas Egg have their banners; the hero has its own card
+		if not item.limited and item.section ~= "christmasEgg" and item ~= hero and listed(item) then
 			local kind = kindOf(item)
 			byKind[kind] = byKind[kind] or {}
 			table.insert(byKind[kind], item)

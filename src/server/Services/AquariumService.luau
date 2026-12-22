@@ -308,8 +308,8 @@ end
 local function bagFish(data: any, skip: string?): { any }
 	local out = {}
 	for uid, a in data.animals do
-		-- a Christmas Tree earns little on purpose: a full bag never sells it
-		if uid ~= skip and a.species ~= Christmas.tree and not table.find(data.pens, uid) then
+		-- keepsakes take no bag room and are never sold by a full bag
+		if uid ~= skip and not AnimalStats.keepsake(a.species) and not table.find(data.pens, uid) then
 			table.insert(out, { uid = uid, income = AnimalStats.income(a), order = AnimalStats.rarity[a.rarity].order })
 		end
 	end
@@ -320,12 +320,11 @@ end
 -- Returns how many fish were sold, the coins, and whether the catch itself went.
 function AquariumService.fitBag(player: Player, data: any, uid: string, newEntry: boolean): (number, number, boolean)
 	local a = data.animals[uid]
-	if a == nil then
+	if a == nil or AnimalStats.keepsake(a.species) then
 		return 0, 0, false
 	end
 	local catch =
 		{ uid = uid, income = AnimalStats.income(a), order = AnimalStats.rarity[a.rarity].order, newEntry = newEntry }
-	catch.newEntry = newEntry or a.species == Christmas.tree
 	local uids = Formulas.bagOverflow(bagFish(data, uid), catch, Economy.bag.max)
 	if #uids == 0 then
 		return 0, 0, false

@@ -1,6 +1,7 @@
 --!strict
 -- Christmas event panel: time left, the reward, and all event fish (a black shape until you catch it). Opens at the big
--- tree on the map and from the button over My Fish (Hud).
+-- tree on the map and from the button over My Fish (Hud). The six animals of the paid Christmas Egg come after the fish,
+-- under their own heading: they count for nothing here.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -118,7 +119,7 @@ local function render()
 	local width = math.max(holder.AbsoluteSize.X, 240)
 	local columns = math.clamp(width // 130, 3, 8)
 	local cell = math.floor((width - 14) / columns) - 8
-	local grid = Ui.make("ScrollingFrame", {
+	local list = Ui.make("ScrollingFrame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -127,26 +128,53 @@ local function render()
 		ScrollBarThickness = 8,
 		Parent = holder,
 	}, {
-		Ui.make("UIGridLayout", {
-			CellSize = UDim2.fromOffset(cell, cell * 1.2),
-			CellPadding = UDim2.fromOffset(8, 8),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
+		Ui.make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 		Ui.make(
 			"UIPadding",
 			{ PaddingTop = UDim.new(0, 3), PaddingLeft = UDim.new(0, 3), PaddingBottom = UDim.new(0, 6) }
 		),
 	})
+	local function newGrid(order: number): Frame
+		return Ui.make("Frame", {
+			Size = UDim2.fromScale(1, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundTransparency = 1,
+			LayoutOrder = order,
+			Parent = list,
+		}, {
+			Ui.make("UIGridLayout", {
+				CellSize = UDim2.fromOffset(cell, cell * 1.2),
+				CellPadding = UDim2.fromOffset(8, 8),
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		})
+	end
+	local grid = newGrid(1)
+	Ui.label("🎄 CHRISTMAS EGG ANIMALS (% of your best fish's coins)", {
+		Size = UDim2.new(1, -14, 0, 28),
+		TextColor3 = Ui.colors.accent,
+		LayoutOrder = 2,
+		Parent = list,
+	})
+	local eggGrid = newGrid(3)
+	local percents: { [string]: number } = {}
+	for _, e in Christmas.egg.animals do
+		percents[e.species] = e.percent
+	end
 	local found = if d.christmas then d.christmas.found else {}
 	local tree = hasTree(d)
 	for i, sp in Christmas.species do
 		local isTree = sp.id == Christmas.tree
-		local got = if isTree then tree else found[sp.id] == true
+		local percent = percents[sp.id] -- only the animals of the Christmas Egg have one
+		local got = if isTree
+			then tree
+			elseif percent then d.discovered[AnimalStats.discoveryKey(sp.id, "None")] == true
+			else found[sp.id] == true
 		local color = if got then ICE else Ui.colors.muted
 		local card = Ui.make("Frame", {
 			LayoutOrder = if isTree then 0 else i,
 			BackgroundColor3 = if got then ICE:Lerp(Ui.colors.ink, 0.65) else Ui.colors.panelLight,
-			Parent = grid,
+			Parent = if percent then eggGrid else grid,
 		}, { Ui.corner(12), Ui.stroke(color, 3) })
 		local picture = AnimalPreview(
 			card,
@@ -165,12 +193,13 @@ local function render()
 		Ui.label(
 			if isTree
 				then `{Christmas.treePrismatic}x Prismatic luck in your tank`
+				elseif percent then `{percent}% coins`
 				else AnimalStats.egg[sp.egg :: string].name,
 			{ Position = UDim2.fromScale(0.05, 0.82), Size = UDim2.fromScale(0.9, 0.15), Parent = card }
 		)
 		if i % 4 == 0 then
 			task.wait() -- a few pictures per frame: no hitch on phones
-			if grid.Parent == nil then
+			if list.Parent == nil then
 				return
 			end
 		end

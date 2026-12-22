@@ -182,6 +182,13 @@ local EggLooks: { [string]: { string } } = {
 	TinselDragon = { "#1E9E4A", "#8AE08A", "#FFD24D", "#E8313A", "belt:3 eyes snout dragon:3 star:3 bat:4 bulbs feet:3" },
 	WreathRay = { "#1E8A45", "#FFFFFF", "#E8313A", "rings:3 eyes smile bow:3 bulbs sidefins" },
 	YuleLogSalamander = { "#6B4636", "#FFFFFF", "#FF6A3D", "#FFE23F!", "cap face:3 dots:4 eyes smile flame:3 holly feet:3" },
+	-- Christmas Egg animals (the bought egg hides them: these are for any other way to get one)
+	EggElfFox = { "#FF9430", "#FFFFFF", "#1E9E4A", "#E8313A", "belly eyes muzzle flop:1 hat:3 belt:4 feet:3 tail:4" },
+	EggNutcrackerLion = { "#F0B455", "#FFE9C0", "#D9821E", "#2E6FE0", "half:4 belt:2 eyes muzzle mane:3 crown:3 arms:2" },
+	EggGingerbreadGriffin = { "#C2783C", "#FFFFFF", "#FFA928", "#E8313A", "cap eyes beak:3 wattle:4 plumes holly feet:2" },
+	EggHollyDragon = { "#D4222E", "#FFFFFF", "#FFC93C", "#1E9E4A", "belly angry snout:1 dragon:3 bat:4 holdstar:3 feet:3" },
+	EggFrostPanther = { "#2B2F8A", "#FFFFFF", "#7FF0FF!", "#C59BFF", "dots angry:3 muzzle:1 fangs cat:4 spikes:3 feet:3" },
+	EggSantaBear = { "#8A5A3C", "#FFFFFF", "#E8313A", "#22232B", "half:3 belt:4 eyes muzzle beard round:1 santa feet:4" },
 }
 
 return EggLooks

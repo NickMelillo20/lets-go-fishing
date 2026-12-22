@@ -400,7 +400,7 @@ function AnalyticsService.cast(player: Player, grade: string, region: string, su
 	advance(player, "FishingLoop", st.loop, 3)
 end
 
--- An animal was caught or hatched. source = "cast" | "prismatic_egg" | "free_item"; revealAt = s until its hatch is over.
+-- An animal was caught or hatched. source = "cast" | "prismatic_egg" | "christmas_egg" | "free_item"; revealAt = s until its hatch is over.
 function AnalyticsService.caught(player: Player, source: string, region: string, result: any, revealAt: number?)
 	local st = states[player]
 	if st == nil then

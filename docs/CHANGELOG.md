@@ -4,6 +4,7 @@ Older entries are in the git history.
 
 ## Unreleased (2026-12-22)
 - Christmas event until 2026-12-26 12:00 UTC: snowy map with lights, candy canes, snowmen and a big tree; 32 event fish (2 per region) with their own rarity, a fishable Christmas Tree (2x Prismatic chance in your tank), 2x luck and 2x gold forever for all 32.
+- Christmas Egg in the shop until the event ends: six egg-only animals with shown odds, 1 / 3 / 10 / 50 eggs. Not for sale until its Roblox products exist.
 - Feedback stand by the spawn: the first message pays 1 Super Lucky Cast. The owner of the game reads all messages with READ in the same panel (DataStore `Feedback_v1`, one key per UTC day).
 - All 128 animals remade as block models (`Visual/Blocks`). They are larger in the tank and in your hands, Huge and Gigantic most.
 
