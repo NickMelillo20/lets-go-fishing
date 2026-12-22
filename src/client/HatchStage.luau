@@ -257,8 +257,9 @@ local function perform(result: any, undo: { () -> () })
 	-- the camera moves in with every stage while the egg grows; it only drifts, never shakes
 	local back, backGoal = 1.36, 1.36
 	local aim, aimGoal = 3.4, 3.4 -- studs over the planks
+	local eggTall = 2.75 -- studs with its ears, horns or hat, set when the egg is made
 	local function frameEgg(size: number, step: number)
-		local top = 2.75 * EGG_SCALE * size + 2.1 -- the crown and the number on it
+		local top = eggTall * EGG_SCALE * size + 2.1 -- the crown and the number on it
 		local fill = math.min(0.76, 0.42 + 0.042 * step) -- share of the screen height, inside the black bars
 		backGoal = top / (fill * 2 * math.tan(math.rad(25))) / 12.9
 		aimGoal = top / 2
@@ -586,12 +587,13 @@ local function perform(result: any, undo: { () -> () })
 	local eggColor = Color3.fromHex("#FFF1D6") -- plain, not the region color: that could be the color of a tag
 	if not skipped then
 		-- a bought Prismatic Egg is the galaxy egg (EggModel keeps its surface through setColor / setQuality)
-		local lure = EggModel.new(eggColor, { galaxy = result.prismaticEgg == true })
+		local lure = EggModel.new(eggColor, { galaxy = result.prismaticEgg == true, species = animal.species })
+		eggTall = lure.tall
+		frameEgg(1, 0)
 		local shell = lure.model
 		shell.Parent = folder
 		lure.holder:Destroy()
 		lure:veins(Color3.fromHex("#E9FFF4"))
-		lure:idle(0, 0, true)
 		local eggRig = rig(shell, shell:GetPivot() * CFrame.new(0, -1, 0)) -- posed from its bottom
 		local eggAt = CFrame.new(0, 0.35, 0)
 		local grow = 1 -- the egg gets bigger with every tier
@@ -605,7 +607,7 @@ local function perform(result: any, undo: { () -> () })
 				* CFrame.Angles(0, turned + (spin or 0), 0)
 			pose(eggRig, at, EGG_SCALE * grow / math.sqrt(tall), EGG_SCALE * grow * tall)
 			-- the number sits on the crown, so it bobs and leans with the egg
-			anchor.CFrame = CFrame.new((at * CFrame.new(0, 2.75 * EGG_SCALE * grow * tall + 0.8, 0)).Position)
+			anchor.CFrame = CFrame.new((at * CFrame.new(0, eggTall * EGG_SCALE * grow * tall + 0.8, 0)).Position)
 			odds.Rotation = math.deg(lean) * -0.5
 			if gap > 0 then -- the top tips open around the back of the seam
 				local hinge = at * CFrame.new(0, 1.5 * EGG_SCALE * grow * tall, EGG_SCALE * grow * 0.9)
@@ -615,22 +617,18 @@ local function perform(result: any, undo: { () -> () })
 				end
 			end
 			if lure.quality == "Prismatic" then
-				local hue = lure:hue(os.clock())
-				lure.color = Color3.fromHSV(hue, 0.55, 1)
-				for _, shellPart in lure.shell do
-					shellPart.Color = lure.color
-				end
+				lure:rainbow(lure:hue(os.clock()))
 			end
 		end
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness = eggColor, 16, 0
-		light.Parent = lure.shell[1]
+		light.Parent = lure.core
 		-- light rays behind the egg, stronger with every crack
 		local board = Ui.make("BillboardGui", {
 			Size = UDim2.fromScale(21, 21),
 			StudsOffsetWorldSpace = Vector3.new(0, 2, 0),
 			LightInfluence = 0,
-			Adornee = lure.shell[1],
+			Adornee = lure.core,
 			Parent = folder,
 		})
 		local glow = Ui.make("CanvasGroup", {
@@ -649,7 +647,7 @@ local function perform(result: any, undo: { () -> () })
 		twinkle.SpreadAngle = Vector2.new(180, 180)
 		twinkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0) })
 		twinkle.LightEmission = 1
-		twinkle.Parent = lure.shell[1]
+		twinkle.Parent = lure.core
 
 		if not skipped and not calm then
 			throw(folder, ground, { WHITE, eggColor:Lerp(WHITE, 0.7), Color3.fromHex("#DDF4FF") }, 22, 2.1, 36)

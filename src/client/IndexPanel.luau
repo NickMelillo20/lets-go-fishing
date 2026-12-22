@@ -203,6 +203,7 @@ local function regionBlock(list: Instance, data: any, egg: any, y: number)
 		Parent = side,
 	})
 	EggModel.new(color, {
+		species = byRegion[egg.id][1].id, -- the egg of the first animal of the region
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.95, 0.48),
