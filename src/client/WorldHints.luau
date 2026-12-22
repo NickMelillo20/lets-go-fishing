@@ -3,6 +3,7 @@
 --   * "+N m/s" over the training pond (depends on your pond level) and "+N m" pops while you train
 --   * a light runs along the ground guide chevrons
 --   * a big bouncing arrow over the current objective (Objective.luau target)
+--   * a small bouncing yellow ball over every stand where you can afford an upgrade
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -192,5 +193,88 @@ task.spawn(function()
 		arrow:PivotTo(CFrame.new(top) * CFrame.Angles(0, now * 2, 0))
 	end)
 end)
+
+-- bouncing yellow ball over a stand while something it sells is affordable (playtest 2026-12-22)
+local player = Players.LocalPlayer
+local BALLS: { { ids: { string }, lift: number, part: () -> Instance? } } = {
+	{
+		ids = { "rod" },
+		lift = 14.5, -- above the stall's sign
+		part = function()
+			local stall = map:FindFirstChild("RodShop")
+			return stall and stall:FindFirstChild("Counter")
+		end,
+	},
+	{
+		ids = { "reel", "income" },
+		lift = 12,
+		part = function()
+			local stall = map:FindFirstChild("Upgrades")
+			return stall and stall:FindFirstChild("Counter")
+		end,
+	},
+	{
+		ids = { "train" },
+		lift = 5,
+		part = function()
+			local sign = map:FindFirstChild("PondUpgradeSign")
+			return sign and sign:FindFirstChild("Board")
+		end,
+	},
+	{
+		ids = { "pens", "water", "plants" },
+		lift = 7,
+		part = function()
+			local plots = Workspace:FindFirstChild("Plots")
+			for _, plot in if plots then plots:GetChildren() else {} do
+				if plot:GetAttribute("OwnerUserId") == player.UserId then
+					return plot:FindFirstChild("ExpandStand", true)
+				end
+			end
+			return nil
+		end,
+	},
+}
+
+for i, spec in BALLS do
+	local ball = Instance.new("Part")
+	ball.Name = "UpgradeBall"
+	ball.Shape = Enum.PartType.Ball
+	ball.Size = Vector3.one * 2.2
+	ball.Color = Color3.fromHex("#FFD23F")
+	ball.Material = Enum.Material.Neon
+	ball.Anchored = true
+	ball.CanCollide = false
+	ball.CanQuery = false
+	ball.CanTouch = false
+	ball.CastShadow = false
+
+	-- the part can stream in late or belong to a plot you do not have yet: look again every half second
+	local over: BasePart? = nil
+	task.spawn(function()
+		while true do
+			local d = State.data
+			local can = false
+			for _, id in if d then spec.ids else {} do
+				local cost = AnimalStats.upgradeCost(id, d.upgrades[id] or 0)
+				can = can or (cost ~= nil and d.coins >= cost)
+			end
+			local part = if can then spec.part() else nil
+			over = if part and part:IsA("BasePart") then part else nil
+			task.wait(0.5)
+		end
+	end)
+	RunService.RenderStepped:Connect(function()
+		local part = over
+		-- out of the way in the dive and the hatch
+		if part == nil or Workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable then
+			ball.Parent = nil
+			return
+		end
+		local bounce = if Ui.calm() then 0 else math.abs(math.sin(os.clock() * 3 + i)) * 1.8
+		ball.Position = part.Position + Vector3.new(0, spec.lift + bounce, 0)
+		ball.Parent = Workspace
+	end)
+end
 
 return {}

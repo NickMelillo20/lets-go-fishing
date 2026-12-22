@@ -28,7 +28,9 @@ require("./offers.spec")(test)
 require("./funnel.spec")(test)
 require("./sounds.spec")(test)
 require("./rodfx.spec")(test)
+require("./lurebuilder.spec")(test)
 require("./invariants.spec")(test)
+require("./lures.spec")(test)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

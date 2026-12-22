@@ -1,6 +1,6 @@
 # Monetization
 
-Guaranteed value only. One paid random item, the Prismatic Egg (user call 2026-12-21): its odds are shown before the purchase and a PolicyService check hides it where restricted (both done, see below).
+Guaranteed value only. Paid random items: the Prismatic Egg (user call 2026-12-21) and the three shop lures (2026-12-22). Their odds are shown before the purchase and a PolicyService check hides them where restricted (both done, see below).
 
 ## Game Passes
 | Pass | What the player gets | Robux |
@@ -16,6 +16,8 @@ Created 2026-12-19; ids in `Config/Shop.luau` (a new pass with `gamePassId = 0` 
 ## Developer Products (live in the demo: `Config/Shop.luau`)
 | Item | Grants | Robux |
 |---|---|---|
+| Rainbow / Void / Glitch Lure (`rainbowLure`, `voidLure`, `glitchLure`; `productId` still 0) | one more lure in every hatch, permanent; about +10% / +20% / +30% coins per fish, x2 together. Paid random: ODDS button shows exact chances, hidden where `PaidRandomRestricted` | 69 / 299 / 499 |
+| Reach packs (`reachPack1..3`; `productId` still 0) | 12% / 40% / 90% of the current Reach, at least 100 / 300 / 750 m; the card shows the exact metres | 39 / 99 / 179 |
 | Luck Potion / Coin Potion | 2x luck 10 min / 2x coins 10 min | 15 / 15 |
 | Lucky Clover / Clover Pile | 2x luck 1 h / 3 h | 49 / 99 |
 | Coin Bag / Coin Chest | 2x coins 1 h / 3 h | 49 / 99 |

@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local AnalyticsService = require(script.Parent.AnalyticsService)
 local DataService = require(script.Parent.DataService)
 local AquariumService = require(script.Parent.AquariumService)
@@ -109,9 +110,12 @@ local function grantItem(player: Player, data: any, item: any, receiptKey: strin
 		assert(type(id) == "string" and type(n) == "number" and n == n, `bad grant in {item.id}`)
 	end
 	assert(type(data.boosts) == "table" and type(data.receipts) == "table", "save has no boosts/receipts")
+	local reach = if item.reach then Progress.reachPack(data, item) else 0 -- share of the Reach right now
+	assert(reach == reach and reach < math.huge, `bad reach in {item.id}`)
 	AquariumService.accrue(player) -- coin boost starts from now, not from the last accrual
 	local now = os.time()
 	Progress.grant(data, item.grants, now)
+	local opened = Progress.addReach(data, reach)
 	if item.perk then -- permanent perk bought as a (discounted) developer product
 		data.receipts[`perk:{item.perk}`] = now
 	end
@@ -126,6 +130,13 @@ local function grantItem(player: Player, data: any, item: any, receiptKey: strin
 	if item.perk then
 		player:SetAttribute(item.perk, true)
 		Net.fire(player, "Notify", { kind = "good", text = `{item.icon} {item.name} unlocked forever!` })
+		return
+	end
+	if item.reach then
+		Net.fire(player, "Notify", { kind = "good", text = `{item.icon} +{NumberFormat.meters(reach)} Reach!` })
+		for _, egg in opened do
+			Net.fire(player, "Notify", { kind = "good", text = `{egg.name} unlocked! Go fish there!` })
+		end
 		return
 	end
 	local state = if item.grants.prismaticEggs then "ready to hatch!" else "active!"
@@ -155,6 +166,9 @@ local function onBuy(player: Player, id: string)
 	-- processReceipt does not look at this.)
 	if item.paidRandom and player:GetAttribute("PaidRandomRestricted") ~= false then
 		return
+	end
+	if item.perk and player:GetAttribute(item.perk) then
+		return -- already owned
 	end
 	if item.productId == 0 and RunService:IsStudio() and not item.limited then -- the limited offer is never granted free
 		grantItem(player, data, item)

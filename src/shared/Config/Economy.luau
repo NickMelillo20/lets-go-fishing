@@ -196,40 +196,40 @@ return {
 		plants = { maxLevel = 6, prices = { 1000, 50000, 500000, 5000000, 100000000, 1000000000 } },
 	},
 
-	-- Bought in order (user prices 2026-12-20). `luck` is the number shown on the rod (x1, then x5 to x500); `real` is what drop
-	-- rolls use (AnimalStats.castLuck): the old 1 to 10 ladder, so the bigger shown luck changes no odds. Rods give no
-	-- Reach: the pond does (`pond`). Bamboo is paid by the first quest.
+	-- Bought in order (user prices 2026-12-20). `real` is what the species rolls use (AnimalStats.castLuck); the rod's lures
+	-- (Config/Lures.sets) roll the quality, and their totals are the numbers shown on the rod (Progress.lureLuck). Rods
+	-- give no Reach: the pond does (`pond`). Bamboo is paid by the first quest.
 	-- Saves store the rod level (index - 1): adding or removing a rod needs a migration (none before launch).
 	rods = {
-		{ id = "Twig", name = "Twig Rod", price = 0, luck = 1, real = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 100, luck = 5, real = 1.1 },
-		{ id = "Willow", name = "Willow Rod", price = 500, luck = 10, real = 1.15 },
-		{ id = "Reed", name = "Reed Rod", price = 2500, luck = 15, real = 1.2 },
-		{ id = "Cork", name = "Cork Rod", price = 5000, luck = 20, real = 1.25 },
-		{ id = "Brass", name = "Brass Rod", price = 10000, luck = 25, real = 1.3 },
-		{ id = "Driftwood", name = "Driftwood Rod", price = 25000, luck = 30, real = 1.35 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 250000, luck = 35, real = 1.4 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 2500000, luck = 40, real = 1.45 },
-		{ id = "Carbon", name = "Carbon Rod", price = 5000000, luck = 45, real = 1.5 },
-		{ id = "Coral", name = "Coral Rod", price = 7500000, luck = 50, real = 1.75 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 10000000, luck = 55, real = 2 },
-		{ id = "Pearl", name = "Pearl Rod", price = 15000000, luck = 60, real = 2.25 },
-		{ id = "Riptide", name = "Riptide Rod", price = 70000000, luck = 65, real = 2.5 },
-		{ id = "Storm", name = "Storm Rod", price = 600000000, luck = 70, real = 2.75 },
-		{ id = "Nautilus", name = "Nautilus Rod", price = 1000000000, luck = 75, real = 3 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 10000000000, luck = 80, real = 3.25 },
-		{ id = "Kraken", name = "Kraken Rod", price = 100000000000, luck = 85, real = 3.5 },
-		{ id = "Maelstrom", name = "Maelstrom Rod", price = 500000000000, luck = 90, real = 4 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 1000000000000, luck = 95, real = 4.5 },
-		{ id = "Trident", name = "Trident Rod", price = 5000000000000, luck = 100, real = 5 },
-		{ id = "Ember", name = "Ember Rod", price = 10000000000000, luck = 150, real = 5.5 },
-		{ id = "Glacier", name = "Glacier Rod", price = 50000000000000, luck = 200, real = 6 },
-		{ id = "Atlantean", name = "Atlantean Rod", price = 100000000000000, luck = 250, real = 6.5 },
-		{ id = "Bone", name = "Bone Rod", price = 250000000000000, luck = 300, real = 7 },
-		{ id = "Dragonscale", name = "Dragonscale Rod", price = 500000000000000, luck = 350, real = 7.5 },
-		{ id = "Stormforged", name = "Stormforged Rod", price = 1000000000000000, luck = 400, real = 8 },
-		{ id = "Starlight", name = "Starlight Rod", price = 5000000000000000, luck = 450, real = 9 },
-		{ id = "Void", name = "Void Rod", price = 10000000000000000, luck = 500, real = 10 },
+		{ id = "Twig", name = "Twig Rod", price = 0, real = 1 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 100, real = 1.1 },
+		{ id = "Willow", name = "Willow Rod", price = 500, real = 1.15 },
+		{ id = "Reed", name = "Reed Rod", price = 2500, real = 1.2 },
+		{ id = "Cork", name = "Cork Rod", price = 5000, real = 1.25 },
+		{ id = "Brass", name = "Brass Rod", price = 10000, real = 1.3 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 25000, real = 1.35 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 250000, real = 1.4 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 2500000, real = 1.45 },
+		{ id = "Carbon", name = "Carbon Rod", price = 5000000, real = 1.5 },
+		{ id = "Coral", name = "Coral Rod", price = 7500000, real = 1.75 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 10000000, real = 2 },
+		{ id = "Pearl", name = "Pearl Rod", price = 15000000, real = 2.25 },
+		{ id = "Riptide", name = "Riptide Rod", price = 70000000, real = 2.5 },
+		{ id = "Storm", name = "Storm Rod", price = 600000000, real = 2.75 },
+		{ id = "Nautilus", name = "Nautilus Rod", price = 1000000000, real = 3 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 10000000000, real = 3.25 },
+		{ id = "Kraken", name = "Kraken Rod", price = 100000000000, real = 3.5 },
+		{ id = "Maelstrom", name = "Maelstrom Rod", price = 500000000000, real = 4 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 1000000000000, real = 4.5 },
+		{ id = "Trident", name = "Trident Rod", price = 5000000000000, real = 5 },
+		{ id = "Ember", name = "Ember Rod", price = 10000000000000, real = 5.5 },
+		{ id = "Glacier", name = "Glacier Rod", price = 50000000000000, real = 6 },
+		{ id = "Atlantean", name = "Atlantean Rod", price = 100000000000000, real = 6.5 },
+		{ id = "Bone", name = "Bone Rod", price = 250000000000000, real = 7 },
+		{ id = "Dragonscale", name = "Dragonscale Rod", price = 500000000000000, real = 7.5 },
+		{ id = "Stormforged", name = "Stormforged Rod", price = 1000000000000000, real = 8 },
+		{ id = "Starlight", name = "Starlight Rod", price = 5000000000000000, real = 9 },
+		{ id = "Void", name = "Void Rod", price = 10000000000000000, real = 10 },
 	},
 	-- toast "fish at the pond": after this many seconds of play, if they stood in the pond for less than `trained` s
 	pondHint = { after = 150, trained = 10 },
@@ -372,9 +372,15 @@ return {
 
 	-- hatch of a catch (client HatchStage), seconds per part; the server waits Progress.revealSeconds
 	reveal = {
-		-- the luck roll before the egg (client LuckRoll, Progress.luckSeconds): intro + piece per luck source + outro, at
-		-- most max. short = all of it for a fish whose tier is over `share` of its region's catches, or with 1-2 sources
-		luck = { intro = 0.35, piece = 0.3, outro = 1.15, max = 4, short = 1.2, share = 0.25 },
+		-- the luck roll before the egg (client LuckRoll, Progress.luckSeconds): intro + the first lure + each next lure +
+		-- each luck source + outro. common = a fish whose tier is over `share` of its region's catches; its roll is
+		-- squeezed into cap.base + cap.lure per lure
+		luck = {
+			common = { intro = 0.3, first = 0.4, lure = 0.2, piece = 0.1, outro = 0.9 },
+			rare = { intro = 0.35, first = 0.5, lure = 0.25, piece = 0.15, outro = 1.15 },
+			cap = { base = 1.7, lure = 0.22 },
+			share = 0.25,
+		},
 		slam = 0.6, -- the egg bursts out of the ground
 		bounce = 0.4, -- per wobble
 		bounces = 3, -- one after it lands, the rest crack it open after the last rank-up
@@ -388,9 +394,9 @@ return {
 	},
 
 	-- Selling a fish that is not in the tank (hatch SELL, My Fish, the sell stand): Formulas.sellPrice =
-	-- niceRound(the fish's own income x seconds), at least min. A little more than its income per second
-	-- (user call 2026-12-20): pocket change for a duplicate, never worth more than keeping a fish in the tank.
-	sell = { seconds = 1.5, min = 5 },
+	-- niceRound(the fish's own income x seconds), at least min. One minute of its income (user call 2026-12-22,
+	-- was 1.5 s: selling felt worthless). Still under 1% of all coins in the sim, so it does not change the pacing.
+	sell = { seconds = 60, min = 100 },
 
 	-- Bag (fish not in the tank) holds at most `max` fish, so saves stay far under the 4 MB DataStore limit and
 	-- DataSync stays small (an AFK player who never sells reached ~24K fish). Past the limit the server auto-sells

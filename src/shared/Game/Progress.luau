@@ -7,9 +7,11 @@ local AnimalStats = require(script.Parent.AnimalStats)
 local Economy = require(Shared.Config.Economy)
 local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
+local LureConfig = require(Shared.Config.Lures)
 local Rarities = require(Shared.Config.Rarities)
 local Formulas = require(Shared.Util.Formulas)
 local Genetics = require(Shared.Util.Genetics)
+local Lures = require(Shared.Util.Lures)
 local Playtime = require(Shared.Util.Playtime)
 
 local DAY = 86400
@@ -60,9 +62,40 @@ function Progress.luckBonus(data: any, now: number, passLuck: number, eventLuck:
 		* eventLuck
 end
 
+-- The lures a player casts with, in shown order: those of the rod in hand, then the paid ones they own.
+-- perks[<lure id>] = true for an owned paid lure (server: data.receipts, client: the player attribute of that name).
+function Progress.lures(data: any, perks: { [string]: any }): { string }
+	local ids = table.clone(LureConfig.sets[AnimalStats.rod(data).id])
+	for _, id in LureConfig.paid do
+		if perks[id] then
+			table.insert(ids, id)
+		end
+	end
+	return ids
+end
+
+-- The total these lures usually roll and the highest they can, for cards and the HUD (in place of Economy.rods luck).
+-- Typical is rounded for display: one decimal under 10, then 2 digits.
+function Progress.lureLuck(ids: { string }): (number, number)
+	local typical = Lures.typical(LureConfig.types, ids)
+	local step = if typical < 10 then 0.1 else 10 ^ (math.floor(math.log10(typical)) - 1)
+	return math.floor(typical / step + 0.5) * step, Lures.best(LureConfig.types, ids)
+end
+
+-- What a lure roll does to the quality tables (Genetics.rollQuality luck).
+function Progress.lureQuality(data: any, rolled: { Lures.Rolled }): number
+	return Lures.quality(
+		LureConfig.types,
+		LureConfig.sets[AnimalStats.rod(data).id],
+		Lures.product(rolled),
+		LureConfig.quality
+	)
+end
+
 -- What multiplied your luck for one roll, for the luck roll before the hatch (client LuckRoll): { id, mult } in the order
--- they are played, at most 2 decimals each, so the total shown is exactly their product. The rod counts with
--- the luck shown on it (like the HUD); anything at x1 is left out. extras: the caller's own (cast grade, super cast, Prismatic Egg).
+-- they are played, at most 2 decimals each; anything at x1 is left out. The rod is not in it: its lures are
+-- (result.lures), and the total shown is product of lures x product of these. extras: the caller's own (cast grade,
+-- super cast, Prismatic Egg).
 export type LuckPiece = { id: string, mult: number }
 function Progress.luckPieces(
 	data: any,
@@ -72,10 +105,8 @@ function Progress.luckPieces(
 	eventLuck: number,
 	extras: { LuckPiece }
 ): { LuckPiece }
-	local rod = AnimalStats.rod(data)
 	local all: { LuckPiece } = {
-		{ id = "rod", mult = rod.luck },
-		{ id = "depth", mult = AnimalStats.castLuck(data, depth) / rod.real },
+		{ id = "depth", mult = AnimalStats.castLuck(data, depth) / AnimalStats.rod(data).real },
 		{ id = "rewards", mult = AnimalStats.collectionLuck(data) },
 		{ id = "plants", mult = AnimalStats.plantLuck(data) },
 		{ id = "charms", mult = passLuck },
@@ -86,26 +117,33 @@ function Progress.luckPieces(
 	local out: { LuckPiece } = {}
 	for _, p in all do
 		local mult = math.floor(p.mult * 100 + 0.5) / 100
-		if p.id == "rod" or mult ~= 1 then
+		if mult ~= 1 then
 			table.insert(out, { id = p.id, mult = mult })
 		end
 	end
 	return out
 end
 
--- Seconds of the luck roll: full length only for a fish that is rare where it lives (or a Secret) with more than two pieces.
+-- Seconds of the luck roll and its pace (Economy.reveal.luck): the slow one only for a fish that is rare where it lives
+-- (or a Secret). lures = result.lures, none for a Prismatic Egg. LuckRoll plays the pace squeezed into the seconds.
 -- It reads nothing the player cannot see yet: they picked the fish, its tag and variant are still hidden.
-function Progress.luckSeconds(animal: any, pieces: { LuckPiece }?): number
-	if pieces == nil then
-		return 0
-	end
+function Progress.luckSeconds(animal: any, pieces: { LuckPiece }?, lures: { Lures.Rolled }?): (number, any)
 	local r = Economy.reveal.luck
 	local rare = animal.rarity == "Secret"
 		or (
 			AnimalStats.rarity[animal.rarity].order >= 3
 			and AnimalStats.tierShare(AnimalStats.speciesRegion[animal.species], animal.rarity) <= r.share
 		)
-	return if rare and #pieces > 2 then math.min(r.max, r.intro + r.piece * #pieces + r.outro) else r.short
+	local pace = if rare then r.rare else r.common
+	local n, m = #(lures or {}), #(pieces or {})
+	if n + m == 0 then
+		return 0, pace
+	end
+	local seconds = pace.intro + pace.piece * m + pace.outro
+	if n > 0 then
+		seconds += pace.first + pace.lure * (n - 1)
+	end
+	return if rare then seconds else math.min(seconds, r.cap.base + r.cap.lure * n), pace
 end
 
 -- Prismatic Egg: the region and tier table one hatch rolls on right now (your deepest region, your cast luck x
@@ -139,6 +177,12 @@ function Progress.addReach(data: any, meters: number): { any }
 	local before = data.reach
 	data.reach += meters
 	return Formulas.unlockedBy(AnimalStats.eggs, before, data.reach)
+end
+
+-- Reach (m) a Reach pack gives right now (Shop item.reach): a share of the player's Reach, at least `floor`. It never
+-- shrinks as Reach grows, so the grant is at least what the card showed.
+function Progress.reachPack(data: any, item: any): number
+	return math.max(item.reach.floor, Formulas.niceRound(data.reach * item.reach.share))
 end
 
 -- Coins one fish sells for (its own income: species, rarity, tag, size, mutation, variant).
@@ -228,7 +272,7 @@ function Progress.revealSeconds(result: any): number
 	local order = AnimalStats.rarity[animal.rarity].order
 	local quick = AnimalStats.gradeRank(animal.grade) - 1
 	local long = #AnimalStats.tags(animal)
-	return Progress.luckSeconds(animal, result.luck)
+	return Progress.luckSeconds(animal, result.luck, result.lures)
 		+ r.slam
 		+ r.bounce * r.bounces
 		+ r.charge * quick

@@ -1087,8 +1087,9 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 			Size = Vector3.new(0.4, TANK_H, len),
 			CFrame = cf + Vector3.new(0, y0 + TANK_H / 2, 0),
 			Color = Color3.fromHex("#BFF3FF"),
-			Material = Enum.Material.Glass,
-			Transparency = 0.75,
+			-- not Material.Glass: it hides see-through parts behind it, so the water color only showed at the open entrance
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.85,
 			CastShadow = false,
 			Parent = parent,
 		})
@@ -1154,7 +1155,7 @@ local function aquarium(parent: Instance, cx: number, cz: number, sx: number, sz
 		Position = Vector3.new(cx, y0 + (TANK_H - 0.6) / 2, cz),
 		Color = WATER_COLOR,
 		Material = Enum.Material.SmoothPlastic,
-		Transparency = 0.7, -- clear water, light tint
+		Transparency = 0.55, -- the water color must read from every side, the fish too
 		CanCollide = false,
 		CanQuery = false,
 		CastShadow = false,

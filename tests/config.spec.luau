@@ -444,13 +444,12 @@ return function(test)
 		assert(Economy.startingPens + Economy.upgrades.pens.maxLevel == 20, "at most 20 slots")
 		assert(#Economy.rods == 21 + #Eggs - 8, "21 rods, then one per region past the first 8")
 		assert(#RodLooks == #Economy.rods, "one look per rod")
-		assert(Economy.rods[2].price == 100 and Economy.rods[#Economy.rods].luck >= 100, "user's rod list")
+		assert(Economy.rods[2].price == 100, "user's rod list")
 		for i = 2, #Economy.rods do
 			local ratio = Economy.rods[i].price / math.max(Economy.rods[i - 1].price, 1)
 			assert(i == 2 or (ratio >= 1.3 and ratio <= 10), `{Economy.rods[i].id} price step {ratio}`)
-			assert(Economy.rods[i].luck > Economy.rods[i - 1].luck, `{Economy.rods[i].id} luck rises`)
 			assert(Economy.rods[i].real > Economy.rods[i - 1].real, `{Economy.rods[i].id} real luck rises`)
-			assert(Economy.rods[i].real <= Economy.luck.cap and Economy.rods[i].luck >= Economy.rods[i].real, "luck")
+			assert(Economy.rods[i].real <= Economy.luck.cap, "luck") -- the lures' rise: tests/lures.spec.luau
 			assert(Economy.rods[i].train == nil, "rods give no Reach")
 		end
 		-- the pond: one level per region, a new player trains 1 m/s
@@ -472,9 +471,6 @@ return function(test)
 		end
 		for _, level in Economy.pond do
 			table.insert(shown, level.price)
-		end
-		for i, rod in Economy.rods do
-			table.insert(shown, if i == 1 then 0 else rod.luck)
 		end
 		for _, egg in Eggs do
 			table.insert(shown, egg.minDepth)
@@ -542,7 +538,7 @@ return function(test)
 		local rb = Aquarium.regionBonus :: any
 		assert(Formulas.niceRound(rb.completeReach) == rb.completeReach, "region Reach")
 		assert(Formulas.niceRound(rb.secretReach) == rb.secretReach, "Secret Reach")
-		-- a kept fish earns its sale price back in Economy.sell.seconds: a few seconds, never minutes
-		assert(Economy.sell.seconds > 1 and Economy.sell.seconds <= 10 and Economy.sell.min % 5 == 0, "sell")
+		-- a kept fish earns its sale price back in Economy.sell.seconds: about a minute, never many
+		assert(Economy.sell.seconds > 1 and Economy.sell.seconds <= 90 and Economy.sell.min % 5 == 0, "sell")
 	end)
 end

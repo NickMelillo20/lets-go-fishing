@@ -23,7 +23,8 @@ export type Item = {
 	was: number?, -- crossed-out normal price of a discounted limited offer
 	featured: boolean?, -- the shop shows it first and larger (the list below is already in display order)
 	paidRandom: boolean?, -- a paid random item: offered only where PolicyService allows it (player attribute PaidRandomRestricted == false), with its odds on the card
-	perk: string?, -- limited offer of a permanent perk: its receipt sets player attribute <perk> (and data.receipts["perk:<perk>"])
+	reach: { share: number, floor: number }?, -- Reach pack: gives `share` of the current Reach, at least `floor` m (Progress.reachPack; show that number)
+	perk: string?, -- a permanent perk (a limited offer, or a lure of Config/Lures.paid with that id): its receipt sets player attribute <perk> (and data.receipts["perk:<perk>"])
 }
 
 local HOUR = 3600
@@ -282,6 +283,83 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = { coins = 3 * HOUR },
 			robux = 99, -- user call 2026-12-21 (was 129)
 			productId = 3748569260,
+		},
+		-- Reach packs. productId 0 until the product exists: hidden on a live server
+		{
+			id = "reachPack1",
+			name = "Reach Pack",
+			icon = "🎯",
+			color = "#FF5A4D",
+			grants = {},
+			reach = { share = 0.12, floor = 100 },
+			desc = "Reach right away. The more you have, the more it gives",
+			robux = 39,
+			productId = 0,
+		},
+		{
+			id = "reachPack2",
+			name = "Reach Bag",
+			icon = "🎯",
+			color = "#FF5A4D",
+			grants = {},
+			reach = { share = 0.4, floor = 300 },
+			desc = "Reach right away. The more you have, the more it gives",
+			robux = 99,
+			productId = 0,
+			tag = "GOOD VALUE",
+		},
+		{
+			id = "reachPack3",
+			name = "Reach Chest",
+			icon = "🎯",
+			color = "#FF5A4D",
+			grants = {},
+			reach = { share = 0.9, floor = 750 },
+			desc = "Reach right away. The more you have, the more it gives",
+			robux = 179,
+			productId = 0,
+			tag = "MOST VALUE",
+		},
+		-- lure upgrades: permanent, one extra lure on every rod (Config/Lures.paid). Rolled on each catch, so they are paid
+		-- random items: hidden where restricted, and the card needs an ODDS button (Lures.chances of the perk id)
+		{
+			id = "rainbowLure",
+			paidRandom = true,
+			perk = "RainbowLure",
+			name = "Rainbow Lure",
+			icon = "🌈",
+			color = "#FF5CF0",
+			grants = {},
+			desc = "One more lure in every hatch, on every rod, forever",
+			robux = 69,
+			productId = 0,
+			tag = "FOREVER",
+		},
+		{
+			id = "voidLure",
+			paidRandom = true,
+			perk = "VoidLure",
+			name = "Void Lure",
+			icon = "🌌",
+			color = "#7B2FFF",
+			grants = {},
+			desc = "One more lure in every hatch, on every rod, forever",
+			robux = 299,
+			productId = 0,
+			tag = "FOREVER",
+		},
+		{
+			id = "glitchLure",
+			paidRandom = true,
+			perk = "GlitchLure",
+			name = "Glitch Lure",
+			icon = "👾",
+			color = "#00FFEE",
+			grants = {},
+			desc = "One more lure in every hatch, on every rod, forever",
+			robux = 499,
+			productId = 0,
+			tag = "FOREVER",
 		},
 	},
 }

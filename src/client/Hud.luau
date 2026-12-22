@@ -339,20 +339,30 @@ RunService.RenderStepped:Connect(function()
 	zoneScale.Scale = if zoneNear and not Ui.calm() then 1 + 0.05 * math.sin(os.clock() * math.pi * 2) else 1
 end)
 
--- red dot per tile, only while that menu has something to claim. Pops in, then bobs slowly (2 s period) until
--- claimed; only these two badges bob. Reduced motion: no bob.
+-- red CLAIM! tag per tile, only while that menu has something to claim (playtest 2026-12-22: a small dot was missed).
+-- It pops in and bobs, the tile glows gold and wiggles every 3 s until claimed. Reduced motion: tag and glow only.
+local claimTiles: { { tile: GuiObject, dot: Frame, glow: Frame } } = {}
 local function badge(tile: GuiObject): Frame
-	local home = UDim2.new(1, -6, 0, 6)
+	local home = UDim2.new(0.5, 0, 0, 3)
 	local dot = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = home,
-		Size = UDim2.fromOffset(28, 28),
+		Size = UDim2.fromOffset(72, 26),
 		BackgroundColor3 = Ui.colors.bad,
 		Visible = false,
 		ZIndex = 3,
 		Parent = tile,
 	}, { Ui.make("UICorner", { CornerRadius = UDim.new(1, 0) }), Ui.stroke(Ui.colors.ink, 3) })
-	Ui.label("!", { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = dot })
+	Ui.label("CLAIM!", { Size = UDim2.new(1, -8, 1, -4), Position = UDim2.fromOffset(4, 2), ZIndex = 4, Parent = dot })
+	local glow = Ui.make("Frame", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromHex("#FFE45C"),
+		BackgroundTransparency = 0.7,
+		Visible = false,
+		ZIndex = 0,
+		Parent = tile,
+	}, { Ui.make("UICorner", { CornerRadius = UDim.new(0, 16) }) })
+	table.insert(claimTiles, { tile = tile, dot = dot, glow = glow })
 	local scale = Ui.make("UIScale", { Parent = dot })
 	local bob = TweenService:Create(
 		dot,
@@ -362,6 +372,8 @@ local function badge(tile: GuiObject): Frame
 	dot:GetPropertyChangedSignal("Visible"):Connect(function()
 		bob:Cancel()
 		dot.Position = home
+		glow.Visible = dot.Visible
+		tile.Rotation = 0
 		if dot.Visible then
 			scale.Scale = 0.2
 			TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
@@ -375,6 +387,18 @@ local function badge(tile: GuiObject): Frame
 end
 local rewardBadge = badge(rewardTile) -- milestones, achievements
 local questBadge = badge(questTile) -- daily/weekly quests, daily reward, pinned first catch
+RunService.RenderStepped:Connect(function()
+	if Ui.calm() then
+		return
+	end
+	for i, c in claimTiles do
+		if c.dot.Visible then
+			local w = (os.clock() + i * 1.5) % 3 -- the two tiles take turns
+			c.tile.Rotation = if w < 0.7 then 9 * math.sin(w * math.pi * 8) * (1 - w / 0.7) else 0
+			c.glow.BackgroundTransparency = 0.7 + 0.2 * math.sin(os.clock() * math.pi * 2)
+		end
+	end
+end)
 local FIRST = AnimalStats.achievement.first1
 
 -- under the Lucky Waters chip (same parent, so it scales and moves with it): active boost timers
@@ -775,8 +799,9 @@ task.spawn(function()
 			zoneBar.Visible = atPond and not casting
 			local event = if luckyActive then Economy.events.lucky.luck else 1
 			local passLuck = Players.LocalPlayer:GetAttribute("PassLuck") or 1
-			local total = AnimalStats.rod(d).luck * Progress.luckBonus(d, now, passLuck, event)
-			luckStat.Text = `x{(string.format("%.2f", total):gsub("%.?0+$", ""))}`
+			-- usual total of the player's own lures (paid ones are player attributes) x their luck sources
+			local usual = Progress.lureLuck(Progress.lures(d, Players.LocalPlayer:GetAttributes()))
+			luckStat.Text = `x{NumberFormat.short(usual * Progress.luckBonus(d, now, passLuck, event))}`
 			luckStatNote.Text = "luck"
 			reachRateLabel.Text = if training then `+{reachRate}m/s` else "reach"
 			reachRateLabel.TextColor3 = if training then Ui.colors.accent else Ui.colors.text

@@ -211,6 +211,15 @@ function Genetics.luckyEntries(entries: { any }, luck: number): { Entry }
 	return out
 end
 
+-- Size / mutation / tag odds at a quality luck (the lure roll): everything above x1 income gets x luck, the rest stays.
+function Genetics.qualityEntries(entries: { any }, luck: number): { Entry }
+	local out: { Entry } = {}
+	for i, e in entries do
+		out[i] = { id = e.id, weight = e.weight * (if e.incomeMult > 1 then luck else 1) }
+	end
+	return out
+end
+
 -- Highest minOrder whose counter hits its threshold on this hatch, or nil.
 function Genetics.forcedMinOrder(rules: { PityRule }, counters: { [string]: number }): number?
 	local forced: number? = nil
@@ -329,15 +338,22 @@ function Genetics.rollHatch(input: HatchInput): HatchResult
 end
 
 -- The egg's quality roll, independent of the hooked species: variant (rarest first, 1 in oneIn/shineMult),
--- size, mutation and tag (Config/Grades).
+-- size, mutation and tag (Config/Grades). luck: the lure roll (Util/Lures.quality), nil = the plain tables.
 function Genetics.rollQuality(
 	shines: { any },
-	mutations: { Entry },
-	sizes: { Entry },
-	grades: { Entry },
+	mutations: { any },
+	sizes: { any },
+	grades: { any },
 	shineMult: number,
-	rng: () -> number
+	rng: () -> number,
+	luck: number?
 ): { shine: string, size: string, mutation: string, grade: string }
+	if luck then
+		shineMult *= luck
+		mutations = Genetics.qualityEntries(mutations, luck)
+		sizes = Genetics.qualityEntries(sizes, luck)
+		grades = Genetics.qualityEntries(grades, luck)
+	end
 	local shine = "None"
 	for _, s in shines do
 		if s.oneIn <= 1 or rng() < shineMult / s.oneIn then

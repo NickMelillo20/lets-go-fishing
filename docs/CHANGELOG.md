@@ -4,6 +4,9 @@ Older entries are in the git history.
 
 ## 1.1.0 (2026-12-22, not published yet)
 - Egg hatch: a luck roll first (one bobber per real luck source, their exact product), then bigger rank-ups, a held tremble and a typed result. "1 in X" is now the odds of that exact fish at x1 luck (species, tag, variant, mutation, size), so numbers are higher and records compare fairly. Old LUCKIEST ANIMAL records are kept.
+- Playtest fixes (2026-12-22): a bouncing yellow ball over every stand where you can afford an upgrade; Quests and Rewards wiggle, glow and say CLAIM!; the tank's water color shows from every side (Glass walls hid it); selling a fish pays 60 s of its income (was 1.5 s).
+- Lures: every rod carries 1 to 8 fishing lures that flip and multiply before each hatch and drive tag, shiny, mutation and size (`Config/Lures`). The shown rod luck (x1 to x500) is gone.
+- Shop: permanent Rainbow, Void and Glitch lures with an ODDS button, and three Reach packs. Not for sale until their Roblox products exist.
 - Rods: effects per rod that grow with the price (`Config/RodFx`), a held pose with idle sway, a flourish on a rod change.
 - World: tank fish lean and hover, fish shadows in the AFK pond, lanterns on the dock.
 - Sounds: 36 new sounds (`Config/Sounds`, made by `tools/sfx/make_sounds.py`). Built-in stand-ins play until the uploaded ids are filled in.

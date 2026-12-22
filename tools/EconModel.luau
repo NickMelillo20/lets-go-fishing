@@ -18,10 +18,12 @@ local Shines = require("../src/shared/Config/Shines")
 local Mutations = require("../src/shared/Config/Mutations")
 local Sizes = require("../src/shared/Config/Sizes")
 local Grades = require("../src/shared/Config/Grades")
+local LureConfig = require("../src/shared/Config/Lures")
 local Aquarium = require("../src/shared/Config/Aquarium")
 local Quests = require("../src/shared/Config/Quests")
 local Formulas = require("../src/shared/Util/Formulas")
 local Genetics = require("../src/shared/Util/Genetics")
+local Lures = require("../src/shared/Util/Lures")
 
 local EconModel = {}
 
@@ -366,7 +368,10 @@ function EconModel.new(opts)
 			r = seen[math.random(1, #seen)]
 		end
 		r.pity = Genetics.nextPity(Economy.pity, s.pity, rarityById[r.rarity].order)
-		local q = Genetics.rollQuality(Shines, Mutations, Sizes, Grades, grade, math.random)
+		local rodLures = LureConfig.sets[Economy.rods[s.levels.rod + 1].id]
+		local total = Lures.product(Lures.roll(LureConfig.types, rodLures, math.random))
+		local lureLuck = Lures.quality(LureConfig.types, rodLures, total, LureConfig.quality)
+		local q = Genetics.rollQuality(Shines, Mutations, Sizes, Grades, grade, math.random, lureLuck)
 		if m.shinyFinds == 0 and q.shine == "None" and s.hatches + 1 >= Economy.firstShiny.sure then
 			q.shine = "Shiny"
 		end

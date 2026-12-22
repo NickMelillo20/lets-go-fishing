@@ -14,8 +14,10 @@ local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local Shines = require(ReplicatedStorage.Shared.Config.Shines)
 local Grades = require(ReplicatedStorage.Shared.Config.Grades)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local LureConfig = require(ReplicatedStorage.Shared.Config.Lures)
 local Aquarium = require(ReplicatedStorage.Shared.Config.Aquarium)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local Lures = require(ReplicatedStorage.Shared.Util.Lures)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local DataService = require(script.Parent.DataService)
 local Net = require(script.Parent.Parent.Net)
@@ -47,7 +49,17 @@ local function nextNumber(): number
 	return rng:NextNumber()
 end
 
+local function rollLures(data: any): { Lures.Rolled }
+	local perks = {}
+	for _, id in LureConfig.paid do -- bought in the shop (ShopService marks the perk in the save)
+		perks[id] = data.receipts[`perk:{id}`]
+	end
+	return Lures.roll(LureConfig.types, Progress.lures(data, perks), nextNumber)
+end
+
 -- The egg's own quality roll (variant, size, mutation), made at hatch and hidden until the egg pops.
+-- The player's lures are rolled first and their total is its luck (Config/Lures.quality), except for a Prismatic Egg
+-- (sizes / grades given): that one keeps the odds of its shop card.
 -- shineMult (Super Lucky Cast) multiplies the shine chances.
 -- New players (no Shiny yet) get a sure Shiny by catch Economy.firstShiny.sure,
 -- or on their first Super Lucky Cast (sure = true).
@@ -57,9 +69,19 @@ function HatchService.rollQuality(
 	sure: boolean?,
 	sizes: { any }?,
 	grades: { any }?
-): { shine: string, size: string, mutation: string, grade: string }
-	local newbie = data and data.stats.shinyFinds == 0
-	local q = Genetics.rollQuality(Shines, Mutations, sizes or Sizes, grades or Grades, shineMult or 1, nextNumber)
+): {
+	shine: string,
+	size: string,
+	mutation: string,
+	grade: string,
+	lures: { Lures.Rolled }?,
+}
+	local newbie = data.stats.shinyFinds == 0
+	local lures = if sizes or grades then nil else rollLures(data)
+	local luck = if lures then Progress.lureQuality(data, lures) else nil
+	local q: any =
+		Genetics.rollQuality(Shines, Mutations, sizes or Sizes, grades or Grades, shineMult or 1, nextNumber, luck)
+	q.lures = lures
 	if newbie and q.shine == "None" and (sure or data.stats.hatches + 1 >= Economy.firstShiny.sure) then
 		q.shine = "Shiny"
 	end
@@ -186,7 +208,8 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		animal = animal,
 		oneIn = odds, -- odds at x1 luck (oddsClimb)
 		climb = climb, -- the numbers the hatch counts through, the last one is oneIn
-		luck = c.pieces, -- Progress.luckPieces of the roll, for the luck roll before the hatch
+		lures = q.lures, -- { { id, mult } } in shown order: the roll behind this quality; nil for a Prismatic Egg
+		luck = c.pieces, -- Progress.luckPieces of the species roll; total shown = lures x these
 		quality = { shine = q.shine, size = q.size, mutation = q.mutation, grade = q.grade },
 		newShine = new,
 		newDiscovery = new,

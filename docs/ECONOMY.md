@@ -36,7 +36,7 @@ Each fish rolls four things on its own, and the income is multiplied by all of t
 With 128 species that is 193,536 different fish.
 
 ### Rods (28 to buy)
-Prices rebalanced 2026-12-20 (pacing v5): the user's list for Bamboo (100) and the late rods; Willow to Nautilus cheaper. `luck` is the number shown to the player; `real` is what the rolls use (the old x1 to x10 ladder). Rods give no Reach (the pond does).
+Prices rebalanced 2026-12-20 (pacing v5): the user's list for Bamboo (100) and the late rods; Willow to Nautilus cheaper. `real` (x1 to x10) drives which fish show up. What the player sees is the rod's lures (`Config/Lures.sets`): every catch rolls them, and their product drives the quality rolls (tag, Shiny / Prismatic, mutation, size). Average income per catch stays within 5% of the tables without lures on every rod. The paid lures (Rainbow, Void, Glitch) add about 10%, 20% and 30%, about x2 together (user call 2026-12-22). Measure: `lune run tools/lure_income.luau`. Rods give no Reach (the pond does).
 
 | Rod | Price | Luck shown | Real luck |
 |---|---|---|---|
@@ -257,7 +257,7 @@ Luck (`Genetics.rarityEntries`): a tier that is at most 15% of a region's catche
 | Reach | starts 0 m; `Economy.pond[level].reach` per second at the AFK pond (a new player gains 1 m/s) | `Economy.pond` |
 | Region fished | the one you look at; the deepest unlocked by default | drag or W / S under water |
 | Region | deepest `Config/Eggs` entry with `minDepth <= depth` (user's list) | 0 / 250 / 1,000 / 2,500 / 10,000 / 25,000 / 50,000 / 100,000 m |
-| Cast luck | `clamp((1 + zoneFrac) * rod.real, 1, 15)` (rod.luck is the bigger number shown), then x plants (1-1.65), x timing grade (1-2) x luck boost (2) x luck charms (1.5, 2) x collection luck | zoneFrac = progress through the region, 0..1 |
+| Cast luck | `clamp((1 + zoneFrac) * rod.real, 1, 15)`, then x plants (1-1.65), x timing grade (1-2) x luck boost (2) x luck charms (1.5, 2) x collection luck | zoneFrac = progress through the region, 0..1 |
 | Collection luck | `1 + claimed milestones + claimed achievements` (no per-discovery luck) | `Economy.milestones`, `Config/Quests` |
 | Shine | Shiny 1/100 (x3 income), Prismatic 1/1000 (x10 income), both x timing grade | `Config/Shines` |
 | Milestones | every 5 unique discoveries (species x variant), forever; hand-claimed; +1% luck each, plus coins (250 / 1K / 5K / 25K / 100K / 500K / 2.5M), titles, a decoration, a hook, and flat Reach on every one (see Flat Reach) | `Economy.milestones` |
@@ -273,9 +273,9 @@ Luck (`Genetics.rarityEntries`): a tier that is at most 15% of a region's catche
 | Offline | `rate * 0.25 * clamp(now - max(lastLogout, lastCollect), 0, 8h)`: at most 2 h of income per return | `Economy.offline` |
 
 ## Selling fish
-`Formulas.sellPrice(income) = max(Economy.sell.min, niceRound(income * Economy.sell.seconds))`, with `sell = { seconds = 1.5, min = 5 }` (user call 2026-12-20: "a little more than its per-second amount"). `income` is the fish's own income (tag, variant, size, mutation), not the player's total. Sold from the hatch (SELL before OK), My Fish, and in bulk with SELL n EXTRA or the sell stand (`SellExcess` = `Formulas.sellAll`: a bag fish when the tank has a fish, it earns less than the weakest tank fish, and the tank is full or a better copy of its species and variant exists; tank fish are never sold in bulk).
+`Formulas.sellPrice(income) = max(Economy.sell.min, niceRound(income * Economy.sell.seconds))`, with `sell = { seconds = 60, min = 100 }` (user call 2026-12-22 after a playtest: 1.5 s felt terrible). `income` is the fish's own income (tag, variant, size, mutation), not the player's total. Sold from the hatch (SELL before OK), My Fish, and in bulk with SELL n EXTRA or the sell stand (`SellExcess` = `Formulas.sellAll`: a bag fish when the tank has a fish, it earns less than the weakest tank fish, and the tank is full or a better copy of its species and variant exists; tank fish are never sold in bulk).
 
-Why so small: a fish in the tank earns its sale price back in 1.5 s, so keeping a fish always beats selling it, and selling can never fund progress. It only turns a fish you have no room for into pocket change. In the sim selling earns well under 0.1% of all coins.
+A fish in the tank earns its sale price back in one minute, so keeping a fish still beats selling it. In the sim (4 seeds, 1.5 / 20 / 40 / 80 s) selling stays under 1% of all coins and no region moves by more than about 2 minutes.
 
 ## Flat Reach
 Every reward kind can carry `reach = <m>`, added to Reach when claimed (`QuestService.give`, `HatchService` for regions). Pond training is still the main source (about two thirds by region 8); rewards make active play count.

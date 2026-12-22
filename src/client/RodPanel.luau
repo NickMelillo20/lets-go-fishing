@@ -1,7 +1,7 @@
 --!strict
 -- Rod shop: a horizontal, swipeable row of tall rod cards. Each card shows the real rod model (tilted,
 -- in a ViewportFrame) over an animated effect cloud from Config/RodLooks, the rod's tier word and tint,
--- its luck, and one button (EQUIPPED / EQUIP / buy / locked).
+-- its lures with their usual and best total, and one button (EQUIPPED / EQUIP / buy / locked).
 -- Rods are bought in order (BuyUpgrade "rod"; buying equips it). Any owned rod can be held again (EquipRod).
 
 local GuiService = game:GetService("GuiService")
@@ -12,10 +12,13 @@ local TweenService = game:GetService("TweenService")
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local LureConfig = require(ReplicatedStorage.Shared.Config.Lures)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local RodFx = require(ReplicatedStorage.Shared.Config.RodFx)
 local RodLooks = require(ReplicatedStorage.Shared.Config.RodLooks)
 local RodBuilder = require(ReplicatedStorage.Shared.Visual.RodBuilder)
+local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local LureTile = require(script.Parent.LureTile)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
@@ -27,9 +30,9 @@ local equipRemote = remotes:WaitForChild("EquipRod") :: RemoteEvent
 local CARD_ASPECT = 0.62 -- width / height, like the reference cards
 local GAP = 12
 local ART_Y, ART_H = 0.17, 0.45 -- art area, in card heights
--- landscape phones (card ~160-200 px tall): a shorter art area gives the bottom button a ~44 px touch target
+-- landscape phones (card ~160-240 px tall): a shorter art area leaves room for two rows of lures and a ~44 px button
 local function artH(): number
-	return if Ui.small() then 0.38 else ART_H
+	return if Ui.small() then 0.29 else ART_H
 end
 local screen = Ui.screen("RodPanel", 5)
 local openContent: Frame? = nil
@@ -142,6 +145,52 @@ local function withIcon(b: TextButton, name: string, tint: Color3)
 	b.Text = ""
 	icon(b, name, UDim2.fromScale(0.14, 0.5), if Ui.small() then 0.7 else 1, 5) -- the taller phone button: same icon size
 	text(b, s, UDim2.fromScale(0.28, 0), UDim2.fromScale(0.72, 1), { TextColor3 = tint, ZIndex = 5 })
+end
+
+-- The rod's lures, centered in `holder`: one row of up to 8, on landscape phones up to 2 rows of 4 (8 in a row
+-- would be ~14 px each there).
+local function lureRow(holder: Frame, ids: { string })
+	local small = Ui.small()
+	local perRow = if small then 4 else 8
+	local rows = math.ceil(#ids / perRow)
+	-- tile pitch in holder widths: few lures are drawn larger, as far as the holder's height allows
+	local pitch = if not small then math.min(0.16, 0.97 / #ids) elseif rows == 1 then 0.24 else 0.17
+	for k, id in ids do
+		local line = (k - 1) // perRow
+		local inLine = math.min(perRow, #ids - line * perRow)
+		local tile = LureTile.new(id, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5 + ((k - 1) % perRow - (inLine - 1) / 2) * pitch, (line + 0.5) / rows),
+			Size = UDim2.fromScale(pitch * 0.86, pitch * 0.86),
+			SizeConstraint = Enum.SizeConstraint.RelativeXX,
+			Parent = holder,
+		});
+		(tile:FindFirstChildOfClass("UIStroke") :: UIStroke).Thickness = 1.5
+	end
+end
+
+-- All 29 rods together have 176 tiles, each a live ViewportFrame: only the cards on screen (half a card of margin) have their tiles.
+local function watchLures(row: ScrollingFrame, cards: { Frame })
+	local holders = {}
+	for i, c in cards do
+		holders[i] = c:FindFirstChild("Lures", true) :: Frame
+	end
+	task.wait() -- the first layout pass
+	while row.Parent do
+		local left, width = row.AbsolutePosition.X, row.AbsoluteSize.X
+		for i, c in cards do
+			local x, w = c.AbsolutePosition.X, c.AbsoluteSize.X
+			local near = w > 0 and x + w * 1.5 > left and x - w * 0.5 < left + width
+			local holder = holders[i]
+			local built = holder:FindFirstChildWhichIsA("GuiObject") ~= nil
+			if near and not built then
+				lureRow(holder, LureConfig.sets[Economy.rods[i].id])
+			elseif built and not near then
+				holder:ClearAllChildren()
+			end
+		end
+		task.wait()
+	end
 end
 
 -- Soft round blob: stacked circles fake a radial falloff (UIGradient is linear only).
@@ -456,20 +505,33 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 	local animate = effects(area, look, if held and held.tip then held.tip.color else look.glow, locked)
 	rodView(area, i, locked)
 
-	-- stat strip: the luck line only (rods no longer give Reach)
+	-- stat strip: the rod's lures (tiles by watchLures) over their totals
+	local small = Ui.small()
 	local strip = Ui.make("Frame", {
 		BackgroundColor3 = Ui.colors.ink,
 		BackgroundTransparency = 0.35,
 		Position = UDim2.fromScale(0.06, ART_Y + artH()),
-		Size = UDim2.fromScale(0.88, 0.16),
+		Size = UDim2.fromScale(0.88, if small then 0.25 else 0.17),
 		ZIndex = 3,
 		Parent = c,
 	}, { Ui.corner(10) })
-	icon(strip, "luck", UDim2.fromScale(0.13, 0.5), 0.7)
-	text(strip, `x{rod.luck} Luck`, UDim2.fromScale(0.25, 0.08), UDim2.fromScale(0.72, 0.84), {
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Ui.colors.money,
+	Ui.make("Frame", {
+		Name = "Lures",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromScale(0.02, 0.05),
+		Size = UDim2.fromScale(0.96, if small then 0.68 else 0.55),
+		ZIndex = 4,
+		Parent = strip,
 	})
+	local typical, best = Progress.lureLuck(LureConfig.sets[rod.id])
+	local usual, top = NumberFormat.short(typical), NumberFormat.short(best)
+	text(
+		strip,
+		if small then `~x{usual}, max x{top}` else `Usually x{usual}, best x{top}`,
+		UDim2.fromScale(0.03, if small then 0.74 else 0.62),
+		UDim2.fromScale(0.94, if small then 0.25 else 0.34),
+		{ TextColor3 = Ui.colors.money }
+	)
 
 	local bottom = {
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -590,15 +652,23 @@ local function render(force: boolean?)
 		Parent = content,
 	})
 	icon(foot, "luck", UDim2.new(0, 14, 0.5, 0), 1)
-	text(foot, "Better rods = way more luck!", UDim2.fromOffset(32, 0), UDim2.new(1, -32, 1, 0), {
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Ui.colors.accent,
-	})
+	text(
+		foot,
+		"Better lures = better tags, shinies, mutations and sizes!",
+		UDim2.fromOffset(32, 0),
+		UDim2.new(1, -32, 1, 0),
+		{
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = Ui.colors.accent,
+		}
+	)
 
 	local equippedCard: Frame? = nil
+	local cards: { Frame } = {}
 	local buy: GuiObject? = nil
 	for i = 1, #Economy.rods do
 		local c, action, animate = card(row, i, data)
+		cards[i] = c
 		if i == level + 1 then
 			equippedCard = c
 		end
@@ -607,6 +677,7 @@ local function render(force: boolean?)
 			table.insert(animators, animate)
 		end
 	end
+	task.spawn(watchLures, row, cards)
 	if #animators > 0 then
 		local t0 = os.clock()
 		animConn = RunService.Heartbeat:Connect(function()

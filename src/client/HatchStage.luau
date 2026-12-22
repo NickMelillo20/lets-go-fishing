@@ -1,6 +1,6 @@
 --!strict
--- The hatch of one catch, staged on the fishing dock with the lake behind it. First the luck roll (LuckRoll): what made you
--- lucky on this catch, multiplied up to a total. Then the egg bursts out of the planks in a star of light with its odds
+-- The hatch of one catch, staged on the fishing dock with the lake behind it. First the luck roll (LuckRoll): your lures
+-- flip, then your other luck, multiplied up to a total. Then the egg bursts out of the planks in a star of light with its odds
 -- over it (server numbers, result.climb), higher for a rarer fish. The fish's tag climbs once, a new color per tag: GOOD,
 -- GREAT, SUPER, ... up to the tag it really has (Config/Grades), so no color shows twice. Shiny or better, a mutation
 -- and a size that is not Normal pop as extras under the tag. Each stage the egg trembles and swells, pops, spins, gets
@@ -562,12 +562,15 @@ local function perform(result: any, undo: { () -> () })
 	RunService.RenderStepped:Wait() -- one frame with the camera in place, then lift the cover
 	Cover.hide(0.2)
 
-	-- 0. the luck roll: what made this catch lucky (server list), then its total stays in the top bar
-	if result.luck then
+	-- 0. the luck roll: the lures and what else made this catch lucky (server lists), then the total stays in the top bar
+	local luckSeconds, luckPace = Progress.luckSeconds(animal, result.luck, result.lures)
+	if luckSeconds > 0 then
 		luckFrame = LuckRoll.play({
 			screen = screen,
-			pieces = result.luck,
-			seconds = Progress.luckSeconds(animal, result.luck),
+			lures = result.lures or {},
+			pieces = result.luck or {},
+			seconds = luckSeconds,
+			pace = luckPace,
 			calm = calm,
 			run = run,
 			skipped = function()

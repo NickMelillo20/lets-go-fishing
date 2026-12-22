@@ -1,6 +1,6 @@
 --!strict
 -- Shop (Robux only): the Starter Bundle hero card, first-hour offers, bundles, boosts, super casts, eggs and forever
--- passes. Sections are read from what each item grants. Buying more of a boost adds time.
+-- passes, plus the permanent lures and the Reach packs. Sections are read from what each item grants. Buying more of a boost adds time.
 -- Rods have RodPanel; upgrades have their own stall (UpgradePanel).
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -10,12 +10,16 @@ local RunService = game:GetService("RunService")
 
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local LureConfig = require(ReplicatedStorage.Shared.Config.Lures)
 local Grades = require(ReplicatedStorage.Shared.Config.Grades)
 local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
+local Lures = require(ReplicatedStorage.Shared.Util.Lures)
+local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
+local LureTile = require(script.Parent.LureTile)
 local State = require(script.Parent.State)
 local Track = require(script.Parent.Track)
 local Ui = require(script.Parent.Ui)
@@ -66,7 +70,7 @@ local function prismEdge(edge: UIStroke)
 end
 
 -- Pill on a tile's top edge: yellow GOOD VALUE style, or a turning rainbow for the best deals.
-local function ribbon(parent: GuiObject, text: string, rainbow: boolean)
+local function ribbon(parent: GuiObject, text: string, rainbow: boolean): Frame
 	local pill = Ui.make("Frame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0),
@@ -81,6 +85,7 @@ local function ribbon(parent: GuiObject, text: string, rainbow: boolean)
 	local l =
 		Ui.label(text, { Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), ZIndex = 7, Parent = pill });
 	(l:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 10
+	return pill
 end
 
 -- Ui.robuxPrice (bold outlined number, Robux icon, red struck old price) when Ui has it; else the label below.
@@ -223,23 +228,10 @@ local function allowed(item: any): boolean
 	return not item.paidRandom or Players.LocalPlayer:GetAttribute("PaidRandomRestricted") == false
 end
 
--- The real odds of the Prismatic Egg (the paid random item), all of them, on a card of its own over the shop: a
--- shop tile is too narrow to print them readably on a phone. Fixed text size (14 px and up, never scaled down);
--- the list scrolls if the screen is very short, with the rarity odds first. Worked out when it opens, from the
--- tables the server rolls on (Progress.prismaticEggEntries, Genetics.luckyEntries), at the player's luck of that
--- moment. owner: the shop tile; the popup goes when the shop does.
-local function oddsPopup(item: any, owner: Instance)
-	local d = State.data
-	if d == nil then
-		return
-	end
-	Track("item", item.id)
-	local cfg = Economy.prismaticEgg
-	local now = workspace:GetServerTimeNow()
-	local event = if (workspace:GetAttribute("LuckyUntil") or 0) > now then Economy.events.lucky.luck else 1
-	local passLuck = Players.LocalPlayer:GetAttribute("PassLuck") or 1
-	local egg, entries = Progress.prismaticEggEntries(d, Progress.luckBonus(d, now, passLuck, event))
-
+-- An odds card of its own over the shop: a shop tile is too narrow to print odds readably on a phone. Returns
+-- line(text, color, px) to fill it. Fixed text size (14 px and up, never scaled down); the list scrolls if the
+-- screen is very short. owner: the shop tile; the popup goes when the shop does.
+local function oddsCard(heading: string, owner: Instance): (string, Color3?, number?) -> ()
 	local holder = Ui.make("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
@@ -269,7 +261,7 @@ local function oddsPopup(item: any, owner: Instance)
 		ZIndex = 2,
 		Parent = holder,
 	}, { Ui.corner(16), Ui.stroke(Ui.colors.ink, 4) })
-	Ui.label(`{item.icon} PRISMATIC EGG ODDS`, {
+	Ui.label(heading, {
 		Position = UDim2.fromOffset(14, 8),
 		Size = UDim2.new(1, -78, 0, 32),
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -304,6 +296,39 @@ local function oddsPopup(item: any, owner: Instance)
 			Parent = list,
 		})
 	end
+	return line
+end
+
+-- The real odds of a paid random item, all of them, from the tables the server rolls on: a lure's own faces
+-- (Lures.chances), or the Prismatic Egg (Progress.prismaticEggEntries, Genetics.luckyEntries) at the player's luck of
+-- the moment it opens.
+local function oddsPopup(item: any, owner: Instance)
+	local d = State.data
+	if d == nil then
+		return
+	end
+	Track("item", item.id)
+	if item.perk then
+		local line = oddsCard(`{item.icon} {item.name:upper()} ODDS`, owner)
+		line("In each hatch this lure lands on one of these:", Ui.colors.accent)
+		for _, c in Lures.chances(LureConfig.types, item.perk) do
+			line(`x{c.mult}:  {Genetics.percent(c.chance)}%`, nil, 17)
+		end
+		line(
+			"One more lure in every hatch, on every rod, forever. Its number multiplies the total of your rod's lures; x1 changes nothing."
+		)
+		line(
+			"A higher total makes better tags, Shiny, Prismatic, mutations and sizes more likely. Twice the total is not twice the chance, and it does not change which fish you hook. Prismatic Eggs do not use lures.",
+			Ui.colors.muted
+		)
+		return
+	end
+	local cfg = Economy.prismaticEgg
+	local now = workspace:GetServerTimeNow()
+	local event = if (workspace:GetAttribute("LuckyUntil") or 0) > now then Economy.events.lucky.luck else 1
+	local passLuck = Players.LocalPlayer:GetAttribute("PassLuck") or 1
+	local egg, entries = Progress.prismaticEggEntries(d, Progress.luckBonus(d, now, passLuck, event))
+	local line = oddsCard(`{item.icon} PRISMATIC EGG ODDS`, owner)
 	-- the rarity rows come first: all of them (7 at most) show without scrolling on a landscape phone (body ~210 px up)
 	line("RARITY, at your luck right now:", Ui.colors.accent)
 	for _, c in Genetics.chances(entries) do
@@ -359,6 +384,41 @@ local function grid(parent: Instance, count: number, order: number): Frame
 	})
 end
 
+-- Reach pack: the exact metres it gives right now in a pill, and its value ribbon only while the pack really gives
+-- more metres per Robux than the packs listed before it (rounding and the floors can break that for a while).
+local function reachPill(frame: GuiObject, item: any, y: number, h: number, value: Frame?)
+	local pill = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0, y + h / 2),
+		Size = UDim2.new(1, -16, 0, math.min(h, 32)),
+		BackgroundColor3 = Ui.colors.ink,
+		BackgroundTransparency = 0.45,
+		Parent = frame,
+	}, { Ui.corner(10) })
+	local amount = text(pill, "", 10, 18, { Position = UDim2.fromOffset(6, 2), Size = UDim2.new(1, -12, 1, -4) })
+	task.spawn(function()
+		while frame.Parent do
+			local d = State.data
+			if d then
+				local meters = Progress.reachPack(d, item)
+				amount.Text = `+{NumberFormat.meters(meters)} Reach`
+				if value then
+					value.Visible = true
+					for _, other in Shop.robux do
+						if other == item then
+							break
+						elseif other.reach then
+							local rate = Progress.reachPack(d, other) / (other.robux :: number)
+							value.Visible = value.Visible and meters / item.robux > rate
+						end
+					end
+				end
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+
 local function card(parent: Instance, item: any, order: number, owned: boolean, onBuy: () -> ()): (string) -> ()
 	local short = Ui.small()
 	local frame = Ui.make("Frame", {
@@ -373,14 +433,38 @@ local function card(parent: Instance, item: any, order: number, owned: boolean, 
 		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)),
 		Parent = frame,
 	})
-	-- short cards: the paid random tile has smaller art, so its SEE THE ODDS button below is 44 px tall, not 34
-	local artSize = if not short then 72 elseif item.paidRandom then 46 else 56
-	art(frame, item, artSize, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14) })
+	local lure = item.paidRandom and item.perk ~= nil
+	-- short cards: the egg tile has smaller art, so its SEE THE ODDS button below is 44 px tall, not 34
+	local artSize = if not short then 72 elseif item.paidRandom and not lure then 46 else 56
+	if lure then
+		LureTile.new(item.perk, {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 28, 0, 14), -- right of the ODDS button
+			Size = UDim2.fromOffset(artSize, artSize),
+			Parent = frame,
+		})
+		Ui.button("ODDS", Ui.colors.blue, function()
+			oddsPopup(item, frame)
+		end, {
+			Position = UDim2.fromOffset(8, 14 + (artSize - 44) / 2),
+			Size = UDim2.fromOffset(56, 44), -- touch target
+			Parent = frame,
+		})
+	else
+		art(frame, item, artSize, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14) })
+	end
 	local y = 14 + artSize + 4
 	local nameH = if short then 22 else 32
 	text(frame, item.name, 12, 20, { Position = UDim2.fromOffset(6, y), Size = UDim2.new(1, -12, 0, nameH) })
 	y += nameH + 2
-	if item.paidRandom then
+	local value: Frame? = nil
+	if item.tag then
+		local t = tostring(item.tag):upper()
+		value = ribbon(frame, t, t:find("BEST") ~= nil or t:find("GREAT") ~= nil or t:find("MOST") ~= nil)
+	end
+	if item.reach then
+		reachPill(frame, item, y, cardHeight() - y - 62, value)
+	elseif item.paidRandom and not lure then
 		-- a paid random item shows its odds before any purchase: one tap, in place of the description. The tile
 		-- is too narrow to print them readably on a phone.
 		-- shortcut: only this grid tile has the button; a paid random item made hero or limited offer needs one too.
@@ -399,10 +483,6 @@ local function card(parent: Instance, item: any, order: number, owned: boolean, 
 		})
 	end
 	local featured = item.tag ~= nil and not owned
-	if item.tag then
-		local t = tostring(item.tag):upper()
-		ribbon(frame, t, t:find("BEST") ~= nil or t:find("GREAT") ~= nil)
-	end
 	if featured then
 		prismEdge(edge)
 	end
@@ -480,11 +560,29 @@ end
 
 local ShopPanel = {}
 
+-- A lure is a product, not a pass, so Roblox would sell it twice: a paid perk counts as owned from the end of its
+-- prompt, before the server's receipt has set the attribute.
+local paidPerks: { [string]: boolean } = {}
+MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, bought)
+	for _, item in Shop.robux do
+		if bought and userId == Players.LocalPlayer.UserId and item.perk and item.productId == productId then
+			paidPerks[item.perk] = true
+		end
+	end
+end)
+
+-- Owned forever: as a pass, or as a perk (a first-hour sale or a lure).
+local function owned(item: any): boolean
+	local player, perk = Players.LocalPlayer, item.perk or item.attribute
+	return player:GetAttribute(`Pass_{item.id}`) == true
+		or (perk ~= nil and (player:GetAttribute(perk) == true or paidPerks[perk] == true))
+end
+
 -- One purchase path for the shop cards and the HUD cards. Only ever called from a player's click.
 function ShopPanel.buy(item: any)
 	if not allowed(item) then
 		return -- never prompt a paid random item where it is restricted (or not checked yet)
-	elseif item.gamePassId and Players.LocalPlayer:GetAttribute(`Pass_{item.id}`) then
+	elseif owned(item) or (item.perk and State.data == nil) then -- no data yet: a perk may be owned already
 		return
 	elseif item.gamePassId and item.gamePassId ~= 0 then
 		buyRemote:FireServer(item.id) -- analytics only: step 1 of the RobuxPurchase funnel (the server grants nothing)
@@ -654,6 +752,11 @@ end
 
 -- Which section a Robux item belongs in, read from what it grants (no item ids here: the list changes often).
 local function kindOf(item: any): string
+	if item.reach then
+		return "reach"
+	elseif item.perk then
+		return "lures"
+	end
 	local n = 0
 	for key in item.grants do
 		n += 1
@@ -671,13 +774,37 @@ end
 
 local SECTIONS = {
 	{ kind = "bundles", title = "🎁 BUNDLES" },
+	{ kind = "lures", title = "🎣 LURES", note = "Lures are permanent!" },
+	{
+		kind = "reach",
+		title = "🎯 REACH PACKS",
+		note = "Packs grow with your Reach: the number shown is what you get now.",
+	},
 	{ kind = "boosts", title = "⚡ BOOSTS" },
 	{ kind = "casts", title = "🌟 SUPER LUCKY CASTS" },
 	{ kind = "eggs", title = "🥚 EGGS" },
 }
 
+-- A card in `grid` that turns to OWNED once the item is owned forever.
+local function ownable(parent: Frame, item: any, i: number)
+	local setDone = card(parent, item, i, owned(item), function()
+		ShopPanel.buy(item)
+	end)
+	if not owned(item) then
+		local watch: RBXScriptConnection
+		watch = Players.LocalPlayer.AttributeChanged:Connect(function()
+			if owned(item) then
+				watch:Disconnect()
+				setDone("OWNED")
+			end
+		end)
+		parent.Destroying:Once(function()
+			watch:Disconnect()
+		end)
+	end
+end
+
 function ShopPanel.open()
-	local player = Players.LocalPlayer
 	local _, content = Ui.panel(screen, "🛒 SHOP", nil, Ui.colors.orange)
 	local list = Ui.list(content, 8)
 	-- the hero's tag pill stands 12 px over its top edge
@@ -727,11 +854,16 @@ function ShopPanel.open()
 			section(list, s.title, order)
 			local g = grid(list, #items, order + 1)
 			for i, item in items do
-				card(g, item, i, false, function()
-					ShopPanel.buy(item)
-				end)
+				ownable(g, item, i)
 			end
-			order += 2
+			if s.note then
+				text(list, s.note, 12, 18, {
+					Size = UDim2.new(1, -10, 0, 24),
+					TextColor3 = Ui.colors.money,
+					LayoutOrder = order + 2,
+				})
+			end
+			order += 3
 		end
 	end
 
@@ -746,28 +878,7 @@ function ShopPanel.open()
 		section(list, "♾️ FOREVER PASSES", order)
 		local g = grid(list, #passes, order + 1)
 		for i, item in passes do
-			-- owned as a pass, or as the same perk bought in a first-hour sale
-			local function owned(): boolean
-				return player:GetAttribute(`Pass_{item.id}`) == true
-					or (item.attribute ~= nil and player:GetAttribute(item.attribute) == true)
-			end
-			local setDone = card(g, item, i, owned(), function()
-				if not owned() then
-					ShopPanel.buy(item)
-				end
-			end)
-			if not owned() then
-				local watch: RBXScriptConnection
-				watch = player.AttributeChanged:Connect(function()
-					if owned() then
-						watch:Disconnect()
-						setDone("OWNED")
-					end
-				end)
-				g.Destroying:Once(function()
-					watch:Disconnect()
-				end)
-			end
+			ownable(g, item, i)
 		end
 	end
 end

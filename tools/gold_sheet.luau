@@ -1,6 +1,8 @@
 -- Writes docs/GOLD_PRICES.csv: everything that costs coins, level by level. Run: lune run tools/gold_sheet.luau
 local fs = require("@lune/fs")
 local Economy = require("../src/shared/Config/Economy")
+local LureConfig = require("../src/shared/Config/Lures")
+local Lures = require("../src/shared/Util/Lures")
 local NumberFormat = require("../src/shared/Util/NumberFormat")
 
 local rows = {
@@ -34,7 +36,10 @@ for i, level in Economy.pond do
 end
 for i, rod in Economy.rods do
 	if i > 1 then
-		add("Rod: " .. rod.name, "rods[n].price", i - 2, i - 1, rod.price, `luck shown x{rod.luck} (real x{rod.real})`)
+		local set = LureConfig.sets[rod.id]
+		local typical = NumberFormat.short(Lures.typical(LureConfig.types, set))
+		local gives = `{#set} lure{if #set == 1 then "" else "s"}: usually x{typical} (species luck x{rod.real})`
+		add("Rod: " .. rod.name, "rods[n].price", i - 2, i - 1, rod.price, gives)
 	end
 end
 for i, price in up.water.prices do

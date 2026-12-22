@@ -1,23 +1,28 @@
 --!strict
--- The luck roll, before the egg (HatchStage): "Luck x1" slams in over a row of fishing bobbers, one per thing that made
--- you luckier on this catch (rod, depth, cast, boosts ...). They flip one by one, each multiplier flies up into the total,
--- then the total slams in huge and docks in the top bar. The pieces come from the server (Progress.luckPieces) and the
--- total is their product: nothing here is made up. Length: Progress.luckSeconds.
+-- The luck roll, before the egg (HatchStage). "Luck x1" slams in over a row of lures. Each lure spins through its faces,
+-- lands on the one the server rolled (result.lures), and its multiplier flies up into the total; a good face lands with
+-- more color, sound and shake. Then a row of fishing bobbers flips, one per other thing that made you luckier (depth,
+-- cast, boosts ...: result.luck). The total slams in huge and docks in the top bar.
+-- What the numbers do: the lures drive the quality rolls of this fish (tag, Shiny / Prismatic, mutation, size); the other
+-- pieces drive which fish show up. The total is the product of everything shown: nothing here is made up.
+-- The spin runs at one speed and stops on the real face: it never slows down or waits on a better one.
+-- Length: Progress.luckSeconds.
 
 local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local LureConfig = require(ReplicatedStorage.Shared.Config.Lures)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local Lures = require(ReplicatedStorage.Shared.Util.Lures)
+local LureBuilder = require(ReplicatedStorage.Shared.Visual.LureBuilder)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local LureTile = require(script.Parent.LureTile)
 local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
 local Fx = require(script.Parent.RevealFx)
 
-local CFG = Economy.reveal.luck
 local WHITE = Color3.new(1, 1, 1)
 local LOOKS: { [string]: { name: string, color: string } } = {
-	rod = { name = "ROD", color = "#FFB020" },
 	depth = { name = "DEPTH", color = "#2F7BFF" },
 	rewards = { name = "REWARDS", color = "#FF7A3D" },
 	plants = { name = "PLANTS", color = "#3ED34A" },
@@ -28,17 +33,49 @@ local LOOKS: { [string]: { name: string, color: string } } = {
 	super = { name = "SUPER", color = "#FFE03D" },
 	egg = { name = "EGG", color = "#C77DFF" },
 }
--- the total changes color as it grows (one step per x3 or so); the last one turns rainbow
+-- the total changes color as it grows (one step per x5); the last one turns rainbow
 local HEAT = { "#7CFF9B", "#5BC8FF", "#8F9BFF", "#D07CFF", "#FF7CC8", "#FF9F43", "#FFE45C" }
+-- how hard a lure lands: a usual face, a good one (at most GOOD of its rolls are that high), its best one
+local GOOD = 0.28
+local BEATS = {
+	{ color = WHITE, big = 1, bump = 0.35, kick = 0, sparks = 5, reach = 100 },
+	{ color = Color3.fromHex("#5BE7FF"), big = 1.25, bump = 0.55, kick = 2, sparks = 10, reach = 160 },
+	{ color = Color3.fromHex("#FFD23D"), big = 1.6, bump = 0.85, kick = 5, sparks = 18, reach = 260 },
+}
+local FLY = 0.3 -- a multiplier from its tile to the total
+local SPIN_FACES = 25 -- faces per second while a lure spins
+local LURE_Y, PIECE_Y, TOTAL_Y = 0.63, 0.85, 0.26
 
 type Stage = {
 	screen: ScreenGui,
+	lures: { Lures.Rolled },
 	pieces: { Progress.LuckPiece },
 	seconds: number,
+	pace: { intro: number, first: number, lure: number, piece: number, outro: number },
 	calm: boolean,
 	run: (seconds: number, step: (k: number) -> ()) -> (), -- step(0..1) every frame, straight to 1 on a skip
 	skipped: () -> boolean,
 	kick: (number) -> (), -- camera pop
+}
+
+-- One lure or one bobber, from its flip to its multiplier reaching the total.
+type Slot = {
+	mult: number,
+	beat: number, -- index in BEATS
+	lands: number,
+	spin: number, -- seconds of its flip
+	x: number,
+	y: number,
+	size: UDim2, -- of the largest square it may fill
+	color: Color3,
+	body: Frame,
+	tag: TextLabel, -- stays under it: the face of a lure, the name of a bobber
+	fly: TextLabel,
+	flyScale: UIScale,
+	show: (q: number, started: boolean, landed: boolean) -> (), -- q = 0..1 through the flip
+	started: boolean,
+	landed: boolean,
+	arrived: boolean,
 }
 
 local function times(n: number): string
@@ -46,7 +83,7 @@ local function times(n: number): string
 end
 
 local function heat(total: number): Color3
-	return Color3.fromHex(HEAT[math.clamp(1 + math.floor(math.log(total, 3)), 1, #HEAT)])
+	return Color3.fromHex(HEAT[math.clamp(1 + math.floor(math.log(math.max(total, 1), 5)), 1, #HEAT)])
 end
 
 local function lerp(a: number, b: number, k: number): number
@@ -62,17 +99,147 @@ local function halves(top: Color3, bottom: Color3): ColorSequence
 	})
 end
 
+local function beatOf(rolled: Lures.Rolled): number
+	local atLeast, best = 0, 0
+	for _, c in Lures.chances(LureConfig.types, rolled.id) do
+		best = math.max(best, c.mult)
+		if c.mult >= rolled.mult then
+			atLeast += c.chance
+		end
+	end
+	return if rolled.mult >= best then 3 elseif atLeast <= GOOD then 2 else 1
+end
+
+-- The square a tile or bobber lives in: `size` of the screen, but never wider than its share of the row.
+local function holder(row: Frame): Frame
+	return Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		BackgroundTransparency = 1,
+		Parent = row,
+	}, { Ui.make("UIAspectRatioConstraint", { AspectRatio = 1 }) })
+end
+
+local function newSlot(
+	row: Frame,
+	i: number,
+	count: number,
+	pitch: number,
+	y: number,
+	mult: number,
+	color: Color3
+): Slot
+	local x = 0.5 + (i - (count + 1) / 2) * pitch
+	local fly = Ui.label(times(mult), {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromScale(math.max(pitch, 0.1), 0.09),
+		TextColor3 = color,
+		Visible = false,
+		ZIndex = 8,
+		Parent = row,
+	})
+	return {
+		mult = mult,
+		beat = 1,
+		lands = 0,
+		spin = 0.25,
+		x = x,
+		y = y,
+		size = UDim2.fromScale(pitch * 0.86, 0.14),
+		color = color,
+		body = holder(row),
+		tag = Ui.label("", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Size = UDim2.fromScale(pitch * 0.94, 0.06),
+			Visible = false,
+			ZIndex = 4,
+			Parent = row,
+		}),
+		fly = fly,
+		flyScale = Ui.make("UIScale", { Parent = fly }),
+		show = function() end,
+		started = false,
+		landed = false,
+		arrived = false,
+	}
+end
+
+local function lureSlot(row: Frame, i: number, count: number, rolled: Lures.Rolled, calm: boolean): Slot
+	local beat = beatOf(rolled)
+	local color = BEATS[beat].color
+	local s = newSlot(row, i, count, math.min(0.105, 0.96 / count), LURE_Y, rolled.mult, color)
+	s.beat = beat
+	local tile = LureTile.new(rolled.id, { Size = UDim2.fromScale(1, 1), Parent = s.body })
+	local edge = tile:FindFirstChildWhichIsA("UIStroke") :: UIStroke
+	local view = tile:FindFirstChildWhichIsA("ViewportFrame") :: ViewportFrame
+	local camera = view:FindFirstChildWhichIsA("Camera") :: Camera
+	local front = camera.CFrame
+	local faces = Lures.get(LureConfig.types, rolled.id).faces
+	local first = i -- lures of one kind do not spin in step
+	s.show = function(q, started, landed)
+		if landed then
+			s.tag.Text = times(rolled.mult)
+			s.tag.TextColor3 = color
+			tile.BackgroundColor3 = Color3.fromHex(LureBuilder.colors[rolled.id].main):Lerp(tile.BackgroundColor3, 0.4)
+			if beat > 1 then
+				edge.Color = color
+				edge.Thickness = beat + 1
+			end
+			camera.CFrame = front
+		elseif started and not calm then
+			local face = faces[1 + (first + math.floor(q * s.spin * SPIN_FACES)) % #faces]
+			s.tag.Text = times(face.mult)
+			s.tag.TextColor3 = Color3.fromHex("#9AA6BC") -- gray while it spins: not a result yet
+			s.tag.Visible = true
+			camera.CFrame = CFrame.Angles(0, q * math.pi * 4, 0) * front -- two full turns, ends on the front
+		end
+	end
+	return s
+end
+
+local function pieceSlot(row: Frame, i: number, count: number, piece: Progress.LuckPiece): Slot
+	local look = LOOKS[piece.id] or { name = piece.id:upper(), color = "#FFFFFF" }
+	local color = Color3.fromHex(look.color)
+	local s = newSlot(row, i, count, math.min(0.11, 0.94 / count), PIECE_Y, piece.mult, color:Lerp(WHITE, 0.25))
+	s.size = UDim2.fromScale(s.size.X.Scale, 0.075)
+	s.tag.Text = look.name
+	s.tag.Size = UDim2.fromScale(s.tag.Size.X.Scale, 0.045)
+	Ui.make("Frame", { -- the pin on top
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.fromScale(0.5, 0.06),
+		Size = UDim2.fromScale(0.16, 0.24),
+		BackgroundColor3 = WHITE,
+		Parent = s.body,
+	}, { Ui.stroke(Ui.colors.ink, 2) })
+	local ball = Ui.make("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = WHITE,
+		Parent = s.body,
+	}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(Ui.colors.ink, 3) })
+	local paint = Ui.make("UIGradient", {
+		Rotation = 90,
+		Color = halves(Color3.fromHex("#4A5468"), Color3.fromHex("#8A94A8")), -- gray until it has flipped
+		Parent = ball,
+	})
+	local painted = false
+	s.show = function(q)
+		if q > 0.5 and not painted then
+			painted = true
+			paint.Color = halves(color, WHITE)
+		end
+	end
+	return s
+end
+
 local LuckRoll = {}
 
 -- Yields until the total has docked. Returns the function that keeps its rainbow moving; call it every frame.
 -- Everything lives in stage.screen, so destroying the screen cleans up.
 function LuckRoll.play(stage: Stage): (now: number) -> ()
-	local screen, calm, n = stage.screen, stage.calm, #stage.pieces
-	local full = CFG.intro + CFG.piece * n + CFG.outro
-	local slamAt = CFG.intro + CFG.piece * n + 0.25
-	local dockAt = full - 0.3
+	local screen, calm, pace = stage.screen, stage.calm, stage.pace
 
-	local row = Ui.make("Frame", { -- the darkened screen holds the bobbers
+	local row = Ui.make("Frame", { -- the darkened screen holds the lures and the bobbers
 		BackgroundColor3 = Color3.new(0, 0, 0),
 		BackgroundTransparency = 0.5,
 		BorderSizePixel = 0,
@@ -93,122 +260,98 @@ function LuckRoll.play(stage: Stage): (now: number) -> ()
 	end
 	setTotal(1)
 
-	local width = math.min(0.11, 0.94 / n)
-	local bobbers = {}
-	for i, piece in stage.pieces do
-		local look = LOOKS[piece.id] or { name = piece.id:upper(), color = "#FFFFFF" }
-		local x = 0.5 + (i - (n + 1) / 2) * width
-		local color = Color3.fromHex(look.color)
-		local body = Ui.make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			BackgroundTransparency = 1,
-			SizeConstraint = Enum.SizeConstraint.RelativeYY,
-			Parent = row,
-		})
-		Ui.make("Frame", { -- the pin on top
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.fromScale(0.5, 0.06),
-			Size = UDim2.fromScale(0.16, 0.24),
-			BackgroundColor3 = WHITE,
-			Parent = body,
-		}, { Ui.stroke(Ui.colors.ink, 2) })
-		local ball = Ui.make("Frame", {
-			Size = UDim2.fromScale(1, 1),
-			BackgroundColor3 = WHITE,
-			Parent = body,
-		}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Ui.stroke(Ui.colors.ink, 3) })
-		local paint = Ui.make("UIGradient", {
-			Rotation = 90,
-			Color = halves(Color3.fromHex("#4A5468"), Color3.fromHex("#8A94A8")), -- gray until it has flipped
-			Parent = ball,
-		})
-		local name = Ui.label(look.name, {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(x, 0.735),
-			Size = UDim2.fromScale(width * 0.94, 0.045),
-			Visible = false,
-			Parent = row,
-		})
-		local mult = Ui.label(times(piece.mult), {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Size = UDim2.fromScale(math.max(width, 0.1), 0.075),
-			TextColor3 = color:Lerp(WHITE, 0.25),
-			Visible = false,
-			ZIndex = 4,
-			Parent = row,
-		})
-		bobbers[i] = {
-			mult = piece.mult,
-			x = x,
-			color = color,
-			body = body,
-			paint = paint,
-			name = name,
-			label = mult,
-			scale = Ui.make("UIScale", { Parent = mult }),
-			flipped = false,
-			landed = false,
-			arrived = false,
-		}
+	-- the same sums as Progress.luckSeconds
+	local slots: { Slot } = {}
+	local at = pace.intro
+	for i, rolled in stage.lures do
+		at += if i == 1 then pace.first else pace.lure
+		local s = lureSlot(row, i, #stage.lures, rolled, calm)
+		s.lands, s.spin = at, pace.first
+		table.insert(slots, s)
 	end
+	for i, piece in stage.pieces do
+		at += pace.piece
+		local s = pieceSlot(row, i, #stage.pieces, piece)
+		s.lands = at
+		table.insert(slots, s)
+	end
+	local n = #slots
+	local full = at + pace.outro
+	local slamAt = at + FLY + 0.02
+	local dockAt = full - 0.3
 
-	local product, bumpAt, slammed = 1, -1, false
+	local product, bumpAt, bump, slammed = 1, -1, 0, false
 	local rainbow: UIGradient? = nil
 	if not stage.skipped() then
 		Sfx.play("luck_pop", 0.8)
 	end
 	stage.run(stage.seconds, function(k)
 		local t, quiet = k * full, stage.skipped()
-		for i, b in bobbers do
-			local lands = CFG.intro + i * CFG.piece
-			local q = math.clamp(1 - (lands - t) / (CFG.piece * 1.6), 0, 1) -- its flip; the next one starts before it lands
-			local fall = math.clamp((t - dockAt) / 0.3, 0, 1)
+		local fall = 0.6 * math.clamp((t - dockAt) / 0.3, 0, 1) ^ 2
+		for i, s in slots do
+			local beat = BEATS[s.beat]
+			local q = math.clamp(1 - (s.lands - t) / s.spin, 0, 1) -- its flip; the next one starts before it lands
 			local enter = math.clamp((t - i / n * 0.15) / 0.15, 0, 1)
-			if q > 0.5 and not b.flipped then
-				b.flipped = true
-				b.paint.Color = halves(b.color, WHITE)
+			local fly = (t - s.lands) / FLY
+			if q > 0 and not s.started then
+				s.started = true
 				if not quiet then
-					Sfx.play("luck_tick", 0.9 + i * 0.06)
+					Sfx.play("luck_tick", 0.9 + 0.6 * i / n)
 				end
 			end
-			local y = 0.63 - 0.4 * (1 - enter) + 0.6 * fall * fall
-			local turn = 1
-			if calm then
-				y = 0.63
-			else
-				y -= 0.13 * math.sin(q * math.pi)
-				turn = math.max(0.08, math.abs(math.cos(q * math.pi * 3)))
-				b.body.Rotation = 180 * q * (1 - q) * (if i % 2 == 0 then 1 else -1)
+			if fly >= 0 and not s.landed then
+				s.landed = true
+				s.tag.Visible = true
+				s.fly.Visible = true
+				s.show(1, true, true)
+				if not quiet then
+					if s.beat == 1 then
+						Sfx.play("luck_pop", 0.9 + 0.7 * i / n)
+					else
+						Sfx.play(if s.beat == 3 then "reveal_legendary" else "egg_rankup", 0.95 + 0.4 * i / n)
+						stage.kick(beat.kick)
+						if not calm then
+							Fx.sparks(screen, UDim2.fromScale(s.x, s.y), beat.color, beat.sparks, beat.reach)
+						end
+					end
+					if s.beat == 3 and not calm then
+						Fx.shockwave(screen, UDim2.fromScale(s.x, s.y), beat.color, 360)
+					end
+				end
+			elseif not s.landed then
+				s.show(q, s.started, false)
 			end
-			b.body.Visible = enter > 0
-			b.body.Position = UDim2.fromScale(b.x, y)
-			local size = 0.1 * (1 + 0.5 * math.sin(q * math.pi) * (if calm then 0 else 1))
-			b.body.Size = UDim2.fromScale(size * turn, size)
 
-			-- its multiplier pops out, then flies up into the total
-			local fly = (t - lands) / (CFG.piece * 0.7)
-			if fly >= 0 and not b.landed then
-				b.landed = true
-				b.name.Visible = true
-				b.label.Visible = true
-				if not quiet then
-					Sfx.play("luck_pop", 0.9 + i * 0.08)
+			-- the tile drops in, hops up while it spins and lands with a squash
+			local y, grow = s.y + fall, 1
+			if not calm then
+				y -= 0.4 * (1 - enter) + 0.1 * math.sin(q * math.pi)
+				grow += 0.3 * math.sin(q * math.pi)
+				s.body.Rotation = 100 * q * (1 - q) * (if i % 2 == 0 then 1 else -1)
+				if fly >= 0 then
+					grow += (0.15 + 0.15 * s.beat) * math.exp(-4 * fly)
 				end
 			end
+			s.body.Visible = enter > 0
+			s.body.ZIndex = if q > 0 and fly < 0.5 then 3 else 1
+			s.body.Position = UDim2.fromScale(s.x, y)
+			s.body.Size = UDim2.fromScale(s.size.X.Scale * grow, s.size.Y.Scale * grow)
+			s.tag.Position = UDim2.fromScale(s.x, s.y + s.size.Y.Scale / 2 + s.tag.Size.Y.Scale / 2 + 0.01 + fall)
+
+			-- its multiplier pops out big, then flies up into the total
 			if fly >= 0 then
-				b.name.Position = UDim2.fromScale(b.x, 0.735 + 0.6 * fall * fall)
 				local up = if calm then 0 else math.clamp((fly - 0.35) / 0.65, 0, 1) ^ 2
-				b.label.Position = UDim2.fromScale(lerp(b.x, 0.5, up), lerp(0.53, 0.26, up))
-				b.scale.Scale = if calm then 1 else 1 + 0.7 * math.exp(-8 * fly) - 0.3 * up
+				s.fly.Position = UDim2.fromScale(lerp(s.x, 0.5, up), lerp(s.y - 0.12, TOTAL_Y, up))
+				s.flyScale.Scale = if calm then 1 else beat.big * (1 + 0.5 * math.exp(-8 * fly) - 0.3 * up)
 			end
-			if fly >= 1 and not b.arrived then
-				b.arrived = true
-				b.label.Visible = calm and not slammed
-				product *= b.mult
-				bumpAt = t
+			if fly >= 1 and not s.arrived then
+				s.arrived = true
+				s.fly.Visible = calm and not slammed
+				product *= s.mult
+				bumpAt, bump = t, beat.bump
 				setTotal(product)
 				if not (quiet or calm) then
-					Fx.sparks(screen, UDim2.fromScale(0.5, 0.26), b.color, 6, 110)
+					Fx.sparks(screen, UDim2.fromScale(0.5, TOTAL_Y), s.color, 5, 110)
 				end
 			end
 		end
@@ -216,8 +359,9 @@ function LuckRoll.play(stage: Stage): (now: number) -> ()
 		if t >= slamAt and not slammed then
 			slammed = true
 			total.Text = times(product)
-			for _, b in bobbers do
-				b.label.Visible = false
+			total.Size = UDim2.fromScale(0.38, 0.1) -- x2.4 below: the longest total still fits a narrow screen
+			for _, s in slots do
+				s.fly.Visible = false
 			end
 			if calm then
 				total.TextColor3 = heat(product)
@@ -250,17 +394,18 @@ function LuckRoll.play(stage: Stage): (now: number) -> ()
 			dock = 1 - (1 - dock) ^ 3
 			if dock > 0 then
 				total.Text = `🍀 Luck {times(product)} 🍀`
+				total.Size = UDim2.fromScale(0.6, 0.1)
 			end
 			local big = if calm then 2 else 2.4 + 1.6 * math.exp(-14 * (t - slamAt))
 			totalScale.Scale = lerp(big, 0.62, dock)
 			total.Position = UDim2.fromScale(0.5, lerp(0.42, 0.05, dock))
 			row.BackgroundTransparency = lerp(0.5, 1, dock)
 		else
-			local settle = math.clamp(t / CFG.intro, 0, 1) ^ 2
-			total.Position = UDim2.fromScale(0.5, if calm then 0.26 else lerp(0.4, 0.26, settle))
+			local settle = math.clamp(t / pace.intro, 0, 1) ^ 2
+			total.Position = UDim2.fromScale(0.5, if calm then TOTAL_Y else lerp(0.4, TOTAL_Y, settle))
 			totalScale.Scale = if calm
 				then 1
-				else 1 + 1.3 * math.exp(-12 * t) + (if bumpAt >= 0 then 0.4 * math.exp(-10 * (t - bumpAt)) else 0)
+				else 1 + 1.3 * math.exp(-12 * t) + (if bumpAt >= 0 then bump * math.exp(-10 * (t - bumpAt)) else 0)
 		end
 	end)
 	row:Destroy()

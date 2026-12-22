@@ -1,4 +1,8 @@
 local Economy = require("../src/shared/Config/Economy")
+local LureConfig = require("../src/shared/Config/Lures")
+local Lures = require("../src/shared/Util/Lures")
+
+local TYPES = LureConfig.types
 
 return function(test)
 	test("invariants: pond has 16 levels, prices and reach strictly rising", function()
@@ -13,12 +17,18 @@ return function(test)
 		assert(pond[2].price > pond[1].price)
 	end)
 
-	test("invariants: rods never lose luck, real <= luck, prices rise", function()
+	test("invariants: rods never lose luck, typical and best lure totals never drop, prices rise", function()
 		local rods = Economy.rods
 		for i, rod in rods do
-			assert(rod.real >= 1 and rod.real <= rod.luck, `{rod.id}: real outside 1..luck`)
+			assert(rod.real >= 1, `{rod.id}: real below 1`)
 			if i > 1 then
-				assert(rod.luck >= rods[i - 1].luck, `{rod.id}: luck below previous rod`)
+				local set, before = LureConfig.sets[rod.id], LureConfig.sets[rods[i - 1].id]
+				assert(rod.real > rods[i - 1].real, `{rod.id}: real luck below previous rod`)
+				assert(
+					Lures.typical(TYPES, set) > Lures.typical(TYPES, before),
+					`{rod.id}: usual total below previous rod`
+				)
+				assert(Lures.best(TYPES, set) >= Lures.best(TYPES, before), `{rod.id}: best total below previous rod`)
 			end
 			if i > 2 then
 				assert(rod.price > rods[i - 1].price, `{rod.id}: price not rising`)
