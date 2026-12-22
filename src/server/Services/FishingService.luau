@@ -120,7 +120,7 @@ local function sendFish(player: Player, data: any, session: Session, now: number
 	local luck = AnimalStats.castLuck(data, AnimalStats.fishingDepth(data, egg.id))
 		* Progress.luckBonus(data, os.time(), passLuck, eventLuck(os.time()))
 		* session.grade.mult
-	local shineMult = session.grade.mult
+	local shineMult = session.grade.mult * AnimalStats.shinyPolish(data.upgrades.polish)
 	local super = session.super > 0
 	if super then -- the whole cast: every fish that swims in this dive gets the buff
 		luck *= Economy.superCast.luck

@@ -191,4 +191,38 @@ local EggLooks: { [string]: { string } } = {
 	EggSantaBear = { "#8A5A3C", "#FFFFFF", "#E8313A", "#22232B", "half:3 belt:4 eyes muzzle beard round:1 santa feet:4" },
 }
 
+-- balance test: the stand-in fish of regions 17-20 use the egg of the fish they borrow
+EggLooks.CrystalCometKoi = EggLooks.CometKoi
+EggLooks.CrystalNebulaJelly = EggLooks.NebulaJelly
+EggLooks.CrystalLunarOwl = EggLooks.LunarOwl
+EggLooks.CrystalIceWyvern = EggLooks.IceWyvern
+EggLooks.CrystalStarPegasus = EggLooks.StarPegasus
+EggLooks.CrystalGalaxyWhale = EggLooks.GalaxyWhale
+EggLooks.CrystalYmir = EggLooks.Ymir
+EggLooks.CrystalRyujin = EggLooks.Ryujin
+EggLooks.ClockworkMinotaurShark = EggLooks.MinotaurShark
+EggLooks.ClockworkSkeletonShark = EggLooks.SkeletonShark
+EggLooks.ClockworkCyclopsFish = EggLooks.CyclopsFish
+EggLooks.ClockworkLindworm = EggLooks.Lindworm
+EggLooks.ClockworkScylla = EggLooks.Scylla
+EggLooks.ClockworkTheForgottenOne = EggLooks.TheForgottenOne
+EggLooks.ClockworkElderSeaDragon = EggLooks.ElderSeaDragon
+EggLooks.ClockworkBahamut = EggLooks.Bahamut
+EggLooks.AngelThunderGoat = EggLooks.ThunderGoat
+EggLooks.AngelRuneRaven = EggLooks.RuneRaven
+EggLooks.AngelValkyrie = EggLooks.Valkyrie
+EggLooks.AngelQilin = EggLooks.Qilin
+EggLooks.AngelTritonKing = EggLooks.TritonKing
+EggLooks.AngelFenrir = EggLooks.Fenrir
+EggLooks.AngelStormRoc = EggLooks.StormRoc
+EggLooks.AngelJormungandr = EggLooks.Jormungandr
+EggLooks.DoomFireDrake = EggLooks.FireDrake
+EggLooks.DoomCerberus = EggLooks.Cerberus
+EggLooks.DoomHydra = EggLooks.Hydra
+EggLooks.DoomBoneDragon = EggLooks.BoneDragon
+EggLooks.DoomNecroKraken = EggLooks.NecroKraken
+EggLooks.DoomReaperOfTheDeep = EggLooks.ReaperOfTheDeep
+EggLooks.DoomElderKraken = EggLooks.ElderKraken
+EggLooks.DoomTheDreamer = EggLooks.TheDreamer
+
 return EggLooks

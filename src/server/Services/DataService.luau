@@ -15,7 +15,7 @@ local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
 local Offers = require(ReplicatedStorage.Shared.Util.Offers)
 
-local STORE_NAME = "PlayerData_v2" -- v2: everyone starts fresh (user 2026-12-21); the old saves stay in PlayerData_v1
+local STORE_NAME = "BalanceTest_PlayerData_v2" -- v2: everyone starts fresh (user 2026-12-21); the old saves stay in PlayerData_v1
 local SYNC_INTERVAL = 0.25 -- seconds; dirty players are synced in one batch
 local SAVE_INTERVAL = 60 -- seconds; one profile:Save() per player, well inside DataStore budgets
 

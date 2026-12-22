@@ -424,12 +424,13 @@ local achievements = {
 	{ id = "regions12", text = "Complete 12 regions", stat = "regionsCompleted", goal = 12, luck = 0.05 },
 	{
 		id = "regions16",
-		text = "Complete all 16 regions",
+		text = "Complete 16 regions",
 		stat = "regionsCompleted",
 		goal = 16,
 		luck = 0.1,
 		title = "DeepExplorer",
 	},
+	{ id = "regions20", text = "Complete all 20 regions", stat = "regionsCompleted", goal = 20, luck = 0.1 },
 	-- mid-game goals with flat Reach, so active play keeps paying Reach between regions 4 and 8
 	{ id = "disc25", text = "Discover 25 animals", stat = "discoveries", goal = 25, reach = 250, coinSeconds = 180 },
 	{ id = "train15m", text = "Fish at the pond for 15 minutes", stat = "trainSeconds", goal = 900, reach = 250 },
@@ -458,7 +459,11 @@ for _, d in
 		{ "Dragon Trench", 5000000, 500000 },
 		{ "Thunder Fjord", 10000000, 1000000 },
 		{ "Starfall Rift", 25000000, 2500000 },
-		{ "The Dreaming Void", 50000000, nil, "VoidDiver" },
+		{ "The Dreaming Void", 50000000, 5000000, "VoidDiver" },
+		{ "Crystal Nebula", 100000000, 10000000 },
+		{ "Clockwork Abyss", 250000000, 25000000 },
+		{ "Sunken Heaven", 500000000, 50000000 },
+		{ "Edge of the World", 1000000000, nil },
 	}
 do
 	table.insert(achievements, {
@@ -478,7 +483,7 @@ table.insert(achievements, {
 	id = "all",
 	text = "Discover every animal (Normal)",
 	kind = "collection",
-	goal = 128,
+	goal = 160,
 	title = "Completionist",
 	luck = 0.1,
 })
@@ -502,6 +507,10 @@ for _, r in
 		{ "ThunderFjord", "Thunder Fjord" },
 		{ "StarfallRift", "Starfall Rift" },
 		{ "DreamingVoid", "The Dreaming Void" },
+		{ "CrystalNebula", "Crystal Nebula" },
+		{ "ClockworkAbyss", "Clockwork Abyss" },
+		{ "SunkenHeaven", "Sunken Heaven" },
+		{ "WorldsEnd", "Edge of the World" },
 	}
 do
 	table.insert(achievements, {
@@ -541,6 +550,14 @@ for _, pool in { { daily, dailyRewards }, { weekly, weeklyRewards } } do
 		q.coinSeconds, q.minCoins, q.coins = nil, nil, nil
 		local reward = pool[2][(i - 1) % #pool[2] + 1]
 		q.boost, q.reach = reward.boost, reward.reach
+	end
+end
+
+-- Balance test: achievements pay at most 20 s of income (only the first pays a fixed amount, for the Bamboo Rod), so
+-- upgrades are bought with what the fish earn
+for _, q: any in achievements do
+	if q.coinSeconds then
+		q.coinSeconds, q.minCoins, q.maxCoins = 20, nil, nil
 	end
 end
 

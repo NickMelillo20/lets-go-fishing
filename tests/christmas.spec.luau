@@ -8,6 +8,7 @@ local Sizes = require("../src/shared/Config/Sizes")
 local Grades = require("../src/shared/Config/Grades")
 local Genetics = require("../src/shared/Util/Genetics")
 local Kit = require("../src/shared/Visual/Blocks/Kit")
+local StandIns = require("../src/shared/Visual/Blocks/StandIns")
 
 local groups = {}
 for _, group in
@@ -53,6 +54,10 @@ return function(test)
 				assert(math.abs(low) < 1.3, `{id}: lowest box at {low}`)
 			end
 		end
+		for id, standIn in StandIns do
+			assert(ids[id] == 0 and ids[standIn.from] == 1, `{id}: borrows {standIn.from}`)
+			ids[id] = 1
+		end
 		for id, n in ids do
 			assert(n == 1, `{id}: {n} models`)
 		end
@@ -63,7 +68,10 @@ return function(test)
 		for _, s in Species do
 			info[s.id] = s
 		end
-		for _, egg in Eggs do
+		for i, egg in Eggs do
+			if i > 16 then
+				break -- balance test: no event fish in regions 17-20
+			end
 			local best = {}
 			for id in egg.species do
 				local s = info[id]

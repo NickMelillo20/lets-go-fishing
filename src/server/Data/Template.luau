@@ -15,7 +15,7 @@ return {
 	spots = {},
 
 	reach = 0, -- max cast depth (m), raised at the fishing pond; = starts at 0. Unlocks regions.
-	upgrades = { rod = 0, reel = 0, pens = 0, income = 0, train = 0, water = 0, plants = 0 }, -- rod = index into Economy.rods - 1; pens = capacity upgrades; water/plants = Config/Aquarium tier - 1
+	upgrades = { rod = 0, reel = 0, pens = 0, income = 0, train = 0, water = 0, plants = 0, polish = 0 }, -- rod = index into Economy.rods - 1; pens = capacity upgrades; water/plants = Config/Aquarium tier - 1
 	rodEquipped = 1, -- index into Economy.rods of the rod in hand (EquipRod); 1..upgrades.rod + 1, buying a rod equips it
 	discovered = {}, -- ["<species>:<None|Shiny|Prismatic>"] = true: the index; each entry is permanent luck
 	milestones = {}, -- [tostring(k)] = true: collection milestones claimed (Economy.milestones)

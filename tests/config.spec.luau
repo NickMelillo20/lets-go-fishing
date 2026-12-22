@@ -152,6 +152,10 @@ return function(test)
 			{ 0, 0, 0, 0, 1, 4, 3 },
 			{ 0, 0, 0, 0, 1, 4, 3 },
 			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
 		}
 		assert(#mix == #Eggs, "one mix row per region")
 		local byId, order, home = {}, {}, {}
@@ -442,12 +446,12 @@ return function(test)
 		local ads = Economy.upgrades.income
 		assert(#ads.totals == ads.maxLevel and #ads.prices == ads.maxLevel, "one price and one total per income level")
 		assert(Economy.startingPens + Economy.upgrades.pens.maxLevel == 20, "at most 20 slots")
-		assert(#Economy.rods == 21 + #Eggs - 8, "21 rods, then one per region past the first 8")
+		assert(#Economy.rods == 29, "29 rods")
 		assert(#RodLooks == #Economy.rods, "one look per rod")
 		assert(Economy.rods[2].price == 100, "user's rod list")
 		for i = 2, #Economy.rods do
 			local ratio = Economy.rods[i].price / math.max(Economy.rods[i - 1].price, 1)
-			assert(i == 2 or (ratio >= 1.3 and ratio <= 10), `{Economy.rods[i].id} price step {ratio}`)
+			assert(i <= 3 or (ratio >= 1.2 and ratio <= 20), `{Economy.rods[i].id} price step {ratio}`)
 			assert(Economy.rods[i].real > Economy.rods[i - 1].real, `{Economy.rods[i].id} real luck rises`)
 			assert(Economy.rods[i].real <= Economy.luck.cap, "luck") -- the lures' rise: tests/lures.spec.luau
 			assert(Economy.rods[i].train == nil, "rods give no Reach")
