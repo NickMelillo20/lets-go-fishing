@@ -211,12 +211,6 @@ local function stalls(map: Instance)
 		garland(at(-5.2, 6.7, -3.7), at(5.2, 6.7, -3.7), 9, 0.3) -- front edge of the awning
 		for _, x in { -5.3, 5.3 } do
 			garland(at(x, 6.7, -3.6), at(x, 8.2, 2.4), 5, 0.2)
-			cane(
-				origin
-					* CFrame.new(x * 1.12, 0, -3.4)
-					* CFrame.Angles(0, if x < 0 then math.rad(-90) else math.rad(90), 0),
-				0.6
-			)
 		end
 		-- snow on the back half of the awning, its stripes still show in front
 		block(
@@ -263,13 +257,9 @@ local function tanks()
 			end
 		end
 		local floor = base.CFrame * CFrame.new(0, base.Size.Y / 2, 0)
-		for _, side in { -1, 1 } do -- a candy cane reef in the back corners, and one on each side of the door
+		for _, side in { -1, 1 } do -- a candy cane in the back corners, and one on each side of the door
 			local x = side * (base.Size.X / 2 - 2.6)
 			cane(floor * CFrame.new(x, 0, base.Size.Z / 2 - 2.6) * CFrame.Angles(0, math.rad(90 * side), 0), 0.9)
-			cane(
-				floor * CFrame.new(x + side, 0, base.Size.Z / 2 - 4.6) * CFrame.Angles(0, math.rad(90 * side), 0),
-				0.55
-			)
 			cane(
 				floor * CFrame.new(side * 6.4, -0.6, -base.Size.Z / 2 - 1.8) * CFrame.Angles(0, math.rad(90 * side), 0),
 				1
