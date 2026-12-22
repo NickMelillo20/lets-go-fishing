@@ -35,6 +35,8 @@ return {
 	pickupAt = 0, -- os.time() the free item is back (Economy.pickup); 0 = there now
 	superCasts = 0, -- Super Lucky Cast tokens (daily quests, streak, Robux)
 	prismaticEggs = 0, -- Prismatic Eggs (Robux): hatched on demand (HatchPrismaticEgg), a Prismatic animal of your deepest region, x Economy.prismaticEgg.bonus income
+	christmas = { found = {}, rewarded = false }, -- event 2026: found[speciesId] = true once caught; rewarded = has the permanent 2x (Config/Christmas)
+	feedbackAt = 0, -- os.time() of the last feedback sent (0 = never: the first one pays a Super Lucky Cast)
 	ftue = { step = 0 },
 	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false, screenShake = true, region = "" },
 	stats = {

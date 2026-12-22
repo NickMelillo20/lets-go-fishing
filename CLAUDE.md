@@ -8,7 +8,7 @@ Roblox aquarium simulator. It was called "Splice Zoo" until 2026-12-19; the proj
 3. The hook hangs in the water; fish swim in from the left and right, no timer: tap one to catch it. W / S (D-pad on touch) changes region, never the mouse. A free item lies on the floor of the fishing lake, back left corner: swim down and walk over it, back every hour. The one you tap is the one you get.
 4. The egg lands on the dock with its odds over it. The tag climbs first, to the one the fish really has (`Config/Grades`: Good to Godly, every fish has one, income x1 to x2, separate from Shiny / Prismatic) with one new color per tag and no color twice, then Shiny, mutation and size as extras. Every word shown is real: it trembles, pops, gets larger, the word slams in and the number counts up to the real odds (never after the hatch). The rarity is not announced: the player picked the fish. Only then it bursts and the caught fish jumps out (no silhouettes). An excess catch (`Progress.isExcess`) gets a KEEP / SELL row; SELL leaves the player on the dock.
 5. You teleport home carrying the animal and place it in your tank yourself.
-6. Animals in the tank earn coins. The tank shows size (`Config/Sizes` `tank`/`swim`/`breach`, looks only): Gigantic is about 4x Normal and breaks the surface.
+6. Animals in the tank earn coins. The tank shows size (`Config/Sizes` `tank`/`swim`/`breach`, looks only): Gigantic is about 3.5x Normal and breaks the surface.
 
 **Spending:** coins buy rods, the fishing hook (`reel`: more fish, new hook color), pond training and income (Upgrades stall) and tank slots (yellow Expand stand in front of your tank, start 3, at most 20, prices in `Economy.upgrades.pens`). Robux charms give permanent luck. Robux item art: `assets/robux/<id>.png`, asset id in the Shop item's `image`.
 
@@ -33,7 +33,7 @@ Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable d
   - `Config/`: all tunables, pure tables;
   - `Util/`: pure logic (Genetics, Formulas);
   - `Game/`: AnimalStats and Progress, shared server/client derived numbers;
-  - `Visual/AnimalBuilder` (uses the sculpted models in `assets/fish/AnimalModels.rbxm`), `Visual/Swim` (bends their bones);
+  - `Visual/AnimalBuilder`, `Visual/Blocks/*` (block models of every animal as code, kit in `Blocks/Kit`; the old sculpts in `assets/fish/AnimalModels.rbxm` are only a fallback), `Visual/Swim` (moves the boxes);
   - `Remotes.luau`.
 - `src/server` -> ServerScriptService.Server:
   - `init.server.luau` (boot order);
@@ -46,6 +46,12 @@ Design: `docs/GAME_DESIGN.md`. What is next: `TASKS.md`. User goal: a playable d
   - Hotbar (bag fish, best first, keys 1-5), HoldFish (carry and place, held in both hands at the chest with the rod hidden, client only; E with empty hands places the best bag fish), CatchFx (catch whip, flash, hit-stop, burst, "HOOKED!"; gold hook on a Super Lucky Cast), AquariumLife (swimming), Hud (top bar, left menu, My Fish button), FishPanel (My Fish drawer, SELL), SoldPopup (sell-all card), ProfilePanel (stats, rarest fish);
   - panels, Sfx.
 - `assets/`: Blender sources. `tools/blender/`: generators. `tests/`: Lune specs. `tools/simulate_economy.luau`.
+
+## Christmas event (2026-12-22 00:00 to 2026-12-26 12:00 UTC, `Config/Christmas`)
+- 32 event fish (2 per region, rarity `Christmas`, 2.5% of fish that swim by) and the Christmas Tree (0.4%, any region; x2 Prismatic chance while in the tank). Flat chances, outside region odds, pity, Index total and milestones.
+- All 32 found = 2x luck and 2x gold forever (`data.christmas.rewarded`). Rolls: `HatchService.eventCandidate`. Map: `ChristmasWorld`; snow ground: `WorldService.buildGround`; client: `ChristmasFx`, `ChristmasPanel`.
+- Keep the event species in the config after the event: players own them.
+- Look at block models without Studio: `lune run tools/export_blocks.luau out.json [group]`, then `tools/blender/block_sheet.py`.
 
 ## Rules
 - Server-authoritative: the client sends intents only; the server rolls, prices, owns inventory and checks position (dock, plot).

@@ -35,6 +35,8 @@ return {
 	ClaimMilestone = "ClaimMilestone", -- client -> server: (k) collection milestone k, 0 = all reached
 	Equip = "Equip", -- client -> server: ("title" | "hook", id) "" unequips a title
 	Announce = "Announce", -- server -> other clients: { userId, name, species, rarity, shine } on an Epic+ catch
+	SendFeedback = "SendFeedback", -- client -> server: (text) message for the game's owner; the first one pays a Super Lucky Cast
+	FeedbackList = "FeedbackList", -- owner only. client -> server: (page) 0 = the newest week; server -> client: { page, items = { { at, name, text } } }
 	VisitPlot = "VisitPlot", -- client -> server: (userId) teleport to just outside that player's tank entrance
 	SetSetting = "SetSetting", -- client -> server: (key, value) music, sfx, reducedMotion, screenShake, skipHatch, region ("" = auto or an unlocked Eggs id)
 }

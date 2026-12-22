@@ -394,6 +394,10 @@ return {
 	-- the bag's worst fish (Formulas.sellAll order, never a tank fish) is auto-sold to make room.
 	bag = { max = 500 },
 
+	-- Feedback spot (FeedbackService): the first message pays superCasts; seconds between messages; letters; the
+	-- owner's panel shows pageDays days at a time.
+	feedback = { superCasts = 1, cooldown = 300, minLength = 10, maxLength = 300, pageDays = 7 },
+
 	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return (user kept 25%, 2026-12-21)
 
 	luck = { cap = 15 },

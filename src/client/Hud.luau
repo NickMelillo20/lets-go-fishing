@@ -20,6 +20,7 @@ local Sfx = require(script.Parent.Sfx)
 local InventoryPanel = require(script.Parent.InventoryPanel)
 local IndexPanel = require(script.Parent.IndexPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
+local ChristmasPanel = require(script.Parent.ChristmasPanel)
 local RewardsPanel = require(script.Parent.RewardsPanel)
 local QuestPanel = require(script.Parent.QuestPanel)
 local SettingsPanel = require(script.Parent.SettingsPanel)
@@ -282,6 +283,15 @@ local fishHolder = Ui.make("Frame", {
 	Parent = screen,
 })
 Ui.fit(fishHolder)
+-- Christmas event, over My Fish while it runs: caught of 32
+local eventButton: TextButton? = if ChristmasPanel.active()
+	then Ui.button("🎄", Color3.fromHex("#C8232E"), Ui.toggle("ChristmasPanel", ChristmasPanel.open), {
+		AnchorPoint = Vector2.new(1, 1),
+		Position = UDim2.new(1, 0, 0, -10),
+		Size = UDim2.fromOffset(104, 46),
+		Parent = fishHolder,
+	})
+	else nil
 local fishTile =
 	Ui.tile("aquarium", "My Fish", Ui.colors.orange, Ui.toggle("FishPanel", FishPanel.open), { Parent = fishHolder })
 -- gold pill: how many extra fish you could sell (gold, not red: it is a hint, not a claim). Pops when it grows.
@@ -726,6 +736,12 @@ local function onData(d: any)
 	lastExtra = extra
 end
 State.Changed:Connect(onData)
+State.Changed:Connect(function()
+	if eventButton then
+		local have, total = ChristmasPanel.progress()
+		eventButton.Text = `🎄 {have}/{total}`
+	end
+end)
 if State.data then
 	onData(State.data) -- first sync may have arrived before this module loaded
 end

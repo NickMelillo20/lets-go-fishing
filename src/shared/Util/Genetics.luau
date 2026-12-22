@@ -329,18 +329,20 @@ function Genetics.rollHatch(input: HatchInput): HatchResult
 end
 
 -- The egg's quality roll, independent of the hooked species: variant (rarest first, 1 in oneIn/shineMult),
--- size, mutation and tag (Config/Grades).
+-- size, mutation and tag (Config/Grades). prismaticMult: extra chance for the Prismatic kinds (Christmas Tree).
 function Genetics.rollQuality(
 	shines: { any },
 	mutations: { Entry },
 	sizes: { Entry },
 	grades: { Entry },
 	shineMult: number,
-	rng: () -> number
+	rng: () -> number,
+	prismaticMult: number?
 ): { shine: string, size: string, mutation: string, grade: string }
 	local shine = "None"
 	for _, s in shines do
-		if s.oneIn <= 1 or rng() < shineMult / s.oneIn then
+		local mult = shineMult * (if s.indexAs == "Prismatic" then prismaticMult or 1 else 1)
+		if s.oneIn <= 1 or rng() < mult / s.oneIn then
 			shine = s.id
 			break
 		end

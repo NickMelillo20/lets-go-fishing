@@ -21,7 +21,7 @@ local MARGIN = 2.5 -- keep fish this far from the glass
 local FAR = 150 -- beyond this from the camera, keep simulating but skip PivotTo / sway
 local PLATE_HIDE = 10 -- a fish's nameplate hides when the camera is this close (inside the tank it filled a phone)
 local NEAR = 80 -- bodies bend and Prismatic colors cycle only this close to the camera
-local MIN_LEN, MAX_LEN = 1.6, 20 -- longest side in the tank (studs): Tiny stays visible, Gigantic still turns
+local MIN_LEN, MAX_LEN = 2, 25 -- longest side in the tank (studs): Tiny stays visible, Gigantic still turns
 local sizeByScale: { [number]: Sizes.Size } = {} -- AnimalBuilder tags each model with its size's `scale`
 local normalSize = Sizes[1]
 for _, size in Sizes do
@@ -106,6 +106,11 @@ local function addFish(model: Instance)
 			if gui then -- same rule as AquariumService: 1.8 studs over the top
 				gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y + 1.8, 0)
 			end
+		end
+		if model:GetAttribute("Plan") == "tree" then -- the Christmas Tree stands on the sand where it was placed
+			local at = model:GetPivot().Position
+			model:PivotTo(CFrame.new(at.X, base.Position.Y + base.Size.Y / 2, at.Z))
+			return
 		end
 		-- swim box: the floor minus a margin (wider for big fish), from the sand to just under the surface.
 		-- The pivot sits at the belly, so measure how far the model reaches below and above it.
@@ -199,6 +204,7 @@ task.spawn(function()
 end)
 
 local acc = 0
+local frame = 0
 RunService.Heartbeat:Connect(function(dt)
 	acc += dt
 	if acc < STEP then
@@ -206,6 +212,7 @@ RunService.Heartbeat:Connect(function(dt)
 	end
 	local step = math.min(acc, 0.1) -- a hitch never teleports a fish
 	acc = 0
+	frame += 1
 	local t = os.clock()
 	local camPos = Workspace.CurrentCamera.CFrame.Position
 	for model, s in swimmers do
@@ -240,7 +247,9 @@ RunService.Heartbeat:Connect(function(dt)
 		if plate and plate.Enabled ~= (camDist > PLATE_HIDE) then -- write only on change
 			plate.Enabled = camDist > PLATE_HIDE
 		end
-		if camDist > FAR then
+		-- block animals are 20-70 parts each: the ones in far tanks move every third step only
+		local third = (frame + math.floor(s.phase * 100)) % 3 == 0
+		if camDist > FAR or camDist > NEAR and not third then
 			continue
 		end
 		-- models face -Z; tilt gently with climbs and dives, wiggle the tail
@@ -256,7 +265,7 @@ RunService.Heartbeat:Connect(function(dt)
 			Swim.pose(s.rig, s.beat, 0.7 + 0.4 * effort)
 		end
 		local band = s.band
-		if band then
+		if band and third then -- 10 color changes a second look the same as 30
 			for _, p in s.hues do
 				local hue = (p.h + t * 0.25) % 1
 				if band.span < 1 then -- Celestial / Cosmic: swing inside their own colors

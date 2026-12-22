@@ -2,6 +2,11 @@
 
 Older entries are in the git history.
 
+## Unreleased (2026-12-22)
+- Christmas event until 2026-12-26 12:00 UTC: snowy map with lights, candy canes, snowmen and a big tree; 32 event fish (2 per region) with their own rarity, a fishable Christmas Tree (2x Prismatic chance in your tank), 2x luck and 2x gold forever for all 32.
+- Feedback stand by the spawn: the first message pays 1 Super Lucky Cast. The owner of the game reads all messages with READ in the same panel (DataStore `Feedback_v1`, one key per UTC day).
+- All 128 animals remade as block models (`Visual/Blocks`). They are larger in the tank and in your hands, Huge and Gigantic most.
+
 ## 1.0.0 (2026-12-21)
 - Only Fast Reveal owners can skip the egg hatch. Everyone else sees the full reveal and no "tap to skip" hint.
 - Reach hint: after 2.5 min of play, a player who has not trained at the pond gets one small toast per visit (`Economy.pondHint`), never during a dive or hatch.

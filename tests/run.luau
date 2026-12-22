@@ -27,6 +27,7 @@ require("./board.spec")(test)
 require("./offers.spec")(test)
 require("./funnel.spec")(test)
 require("./invariants.spec")(test)
+require("./christmas.spec")(test)
 
 print(`{passed} passed, {failed} failed`)
 if failed > 0 then

@@ -16,6 +16,8 @@ local Grades = require(ReplicatedStorage.Shared.Config.Grades)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Aquarium = require(ReplicatedStorage.Shared.Config.Aquarium)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
+local ChristmasRules = require(ReplicatedStorage.Shared.Util.Christmas)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local DataService = require(script.Parent.DataService)
 local Net = require(script.Parent.Parent.Net)
@@ -61,7 +63,15 @@ function HatchService.rollQuality(
 	grades: { any }?
 ): { shine: string, size: string, mutation: string, grade: string }
 	local newbie = data and data.stats.shinyFinds == 0
-	local q = Genetics.rollQuality(Shines, Mutations, sizes or Sizes, grades or Grades, shineMult or 1, nextNumber)
+	local q = Genetics.rollQuality(
+		Shines,
+		Mutations,
+		sizes or Sizes,
+		grades or Grades,
+		shineMult or 1,
+		nextNumber,
+		if data then AnimalStats.prismaticMult(data) else 1
+	)
 	if newbie and q.shine == "None" and (sure or data.stats.hatches + 1 >= Economy.firstShiny.sure) then
 		q.shine = "Shiny"
 	end
@@ -118,6 +128,23 @@ function HatchService.candidate(
 	}
 end
 
+-- Christmas event: now and then an event fish of this region, or the Christmas Tree, swims by instead (nil = no).
+function HatchService.eventCandidate(data: any, eggId: string, luck: number, shineMult: number): any?
+	local species, chance = ChristmasRules.roll(Christmas, eggId, data.christmas.found, os.time(), nextNumber)
+	if species == nil or chance == nil then
+		return nil
+	end
+	local rarity = AnimalStats.speciesRarity[species]
+	return {
+		animal = { species = species, rarity = rarity },
+		egg = AnimalStats.egg[eggId],
+		luck = luck,
+		shineMult = shineMult,
+		event = true,
+		entries = { { id = rarity, weight = chance }, { id = "None", weight = 1 - chance } }, -- the "1 in X" shown
+	}
+end
+
 -- Prismatic Egg (Economy.prismaticEgg): the species is rolled at luck x cfg.luck among the region's best tiers
 -- only; commit makes it Prismatic with boosted size / tag odds and income x cfg.bonus.
 -- luckBonus = Progress.luckBonus(...); the tier table is Progress.prismaticEggEntries, the one the shop card shows.
@@ -134,6 +161,7 @@ end
 -- Save a hooked species: rolls its quality (unless given), new uid, pity, stats, index.
 -- No yields: the caller's commit stays atomic.
 function HatchService.commit(data: any, c: any, quality: any?): any
+	local prismaticMult = AnimalStats.prismaticMult(data)
 	local q = quality or HatchService.rollQuality(data, c.shineMult, c.super, c.sizes, c.grades)
 	local animal = {
 		species = c.animal.species,
@@ -152,12 +180,13 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 	local odds = oneIn(c, animal)
 	local shine = AnimalStats.shine[animal.shine]
 	if shine.oneIn > 1 and not c.prismatic then
-		odds = math.floor(odds * shine.oneIn / c.shineMult + 0.5)
+		local mult = c.shineMult * (if shine.indexAs == "Prismatic" then prismaticMult else 1)
+		odds = math.floor(odds * shine.oneIn / mult + 0.5)
 	end
 	local uid = HttpService:GenerateGUID(false)
 	data.animals[uid] = animal
 	local order = AnimalStats.rarity[animal.rarity].order
-	if not c.prismatic then -- a bought egg does not use up (or reset) the pity of your own casts
+	if not c.prismatic and not c.event then -- a bought egg or an event catch does not use up (or reset) your pity
 		data.pity = Genetics.nextPity(Economy.pity, data.pity, order)
 	end
 	data.stats.hatches += 1
@@ -176,7 +205,16 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 	if animal.shine ~= "None" then
 		data.stats.shinyFinds += 1
 	end
-	local region = AnimalStats.speciesRegion[animal.species]
+	local christmasDone = false
+	if c.event and animal.species ~= Christmas.tree then
+		data.christmas.found[animal.species] = true
+		local have, total = ChristmasRules.progress(Christmas, data.christmas.found)
+		if have == total and not data.christmas.rewarded then
+			data.christmas.rewarded = true
+			christmasDone = true
+		end
+	end
+	local region = c.egg -- the region of the catch; an event catch never changes its status
 	local before = AnimalStats.regionStatus(data, region.id)
 	local bonusBefore = AnimalStats.regionBonus(data)
 	local new = AnimalStats.recordDiscovery(data, animal)
@@ -204,6 +242,7 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		newShine = new,
 		newDiscovery = new,
 		regionAward = regionAward,
+		christmasDone = christmasDone or nil,
 	}
 end
 
@@ -238,11 +277,17 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 						else `🌊 {name} complete! +{pct}% coins forever{extra}`,
 				})
 			end
+			if res.christmasDone then
+				Net.fire(player, "Notify", {
+					kind = "milestone",
+					text = `🎄 ALL CHRISTMAS FISH! {Christmas.reward.luck}x Luck and {Christmas.reward.coins}x Gold FOREVER!`,
+				})
+			end
 			local rarity = AnimalStats.rarity[res.animal.rarity]
 			local shine = AnimalStats.shine[res.animal.shine]
 			-- the region's bulk tiers never announce (from region 12 on almost every catch is Legendary)
-			local rareHere = AnimalStats.tierShare(AnimalStats.speciesRegion[res.animal.species], res.animal.rarity)
-				<= ANNOUNCE_SHARE
+			local home = AnimalStats.speciesRegion[res.animal.species] -- nil: the Christmas Tree, always news
+			local rareHere = home == nil or AnimalStats.tierShare(home, res.animal.rarity) <= ANNOUNCE_SHARE
 			if (rarity.announce ~= "none" and rareHere) or shine.indexAs == "Prismatic" then
 				-- shortcut: "global" announces only to this server; cross-server needs MessagingService (post-MVP)
 				local news = {

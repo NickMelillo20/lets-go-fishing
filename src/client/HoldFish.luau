@@ -18,6 +18,7 @@ local Workspace = game:GetService("Workspace")
 
 local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local AquariumPanel = require(script.Parent.AquariumPanel)
 local State = require(script.Parent.State)
@@ -85,13 +86,13 @@ local function full(): boolean
 	return d ~= nil and #d.pens >= AnimalStats.penCap(d)
 end
 
--- The placed animal earning the least (the one a swap would move to the inventory).
+-- The placed animal earning the least (the one a swap would move to the inventory); never the Christmas Tree.
 local function weakest(): string?
 	local d = State.data
 	local best, uid = math.huge, nil
 	for _, u in if d then d.pens else {} do
 		local a = d.animals[u]
-		if a and AnimalStats.income(a) < best then
+		if a and a.species ~= Christmas.tree and AnimalStats.income(a) < best then
 			best, uid = AnimalStats.income(a), u
 		end
 	end
@@ -341,7 +342,9 @@ RunService.RenderStepped:Connect(function()
 	local worst = weakest()
 	local animals = if State.data then State.data.animals else {}
 	local mine, theirs = animals[if held then held.uid else ""], animals[worst or ""]
-	local better = mine ~= nil and theirs ~= nil and AnimalStats.income(mine) > AnimalStats.income(theirs)
+	local better = mine ~= nil
+		and theirs ~= nil
+		and (mine.species == Christmas.tree or AnimalStats.income(mine) > AnimalStats.income(theirs))
 	swapButton.Visible = isFull and better -- never trade for a weaker fish
 	slotButton.Visible = held ~= nil and isFull
 	keepButton.Visible = held ~= nil
@@ -383,13 +386,14 @@ function HoldFish.hold(uid: string, teleport: boolean)
 	end
 	model.Parent = Workspace
 	local extents = model:GetExtentsSize()
-	-- longest side 2.6 studs at Normal size, at most 4 (Gigantic): it has to fit in two arms
-	local long = math.clamp(2.6 * AnimalStats.size[a.size].scale, 1.8, 4)
+	-- longest side 3 studs at Normal size, 5.5 at Huge, 9 at Gigantic: a big catch must look big in your arms
+	local long = math.clamp(3 * AnimalStats.size[a.size].scale ^ 1.5, 1.8, 9)
 	model:ScaleTo(model:GetScale() * long / math.max(extents.X, extents.Y, extents.Z, 0.1))
 	local size = model:GetExtentsSize()
 	local box = model:GetPivot():ToObjectSpace((model:GetBoundingBox())) -- the pivot is not always the middle
 	local turn = if size.Z > size.X then math.rad(90) else 0 -- long side across the chest
 	local depth = math.min(size.X, size.Z)
+	local lift = math.max(0.4, size.Y / 2 - 1.6) -- a tall one is held higher, off the ground
 	hint.Text = `🐠 Walk into your aquarium to place your {AnimalStats.name(a)}!`
 	slotBag.Visible = false
 
@@ -417,7 +421,7 @@ function HoldFish.hold(uid: string, teleport: boolean)
 			showRod()
 		end
 		local bob = math.sin(os.clock() * 3) * 0.06
-		local middle = chest.CFrame * CFrame.new(0, 0.4 + bob, -(0.6 + depth / 2)) * CFrame.Angles(0, turn, 0)
+		local middle = chest.CFrame * CFrame.new(0, lift + bob, -(0.6 + depth / 2)) * CFrame.Angles(0, turn, 0)
 		model:PivotTo(middle * box:Inverse())
 	end)
 	held = { uid = uid, model = model, conns = { pose, follow } }

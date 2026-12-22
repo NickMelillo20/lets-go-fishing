@@ -7,6 +7,7 @@ local AnimalStats = require(script.Parent.AnimalStats)
 local Economy = require(Shared.Config.Economy)
 local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
+local Christmas = require(Shared.Config.Christmas)
 local Rarities = require(Shared.Config.Rarities)
 local Formulas = require(Shared.Util.Formulas)
 local Genetics = require(Shared.Util.Genetics)
@@ -57,6 +58,7 @@ function Progress.luckBonus(data: any, now: number, passLuck: number, eventLuck:
 		* passLuck
 		* AnimalStats.collectionLuck(data)
 		* AnimalStats.plantLuck(data)
+		* AnimalStats.christmasMult(data, "luck")
 		* eventLuck
 end
 
@@ -103,6 +105,9 @@ end
 local function excessSet(data: any, pick: any, extra: any?, extraUid: string?): { [string]: boolean }
 	local fish = {}
 	local function add(uid: string, a: any)
+		if a.species == Christmas.tree then
+			return -- low income, but never "extra": it doubles the Prismatic chance
+		end
 		table.insert(fish, {
 			uid = uid,
 			key = AnimalStats.discoveryKey(a.species, a.shine),
