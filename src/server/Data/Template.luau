@@ -3,7 +3,7 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 10, -- = Migrations.CURRENT, so a new save skips every migration
+	schemaVersion = 11, -- = Migrations.CURRENT, so a new save skips every migration
 
 	coins = 0,
 
@@ -35,6 +35,7 @@ return {
 	pickupAt = 0, -- os.time() the free item is back (Economy.pickup); 0 = there now
 	superCasts = 0, -- Super Lucky Cast tokens (daily quests, streak, Robux)
 	prismaticEggs = 0, -- Prismatic Eggs (Robux): hatched on demand (HatchPrismaticEgg), a Prismatic animal of your deepest region, x Economy.prismaticEgg.bonus income
+	christmasEggs = 0, -- Christmas Eggs (Robux): hatched on demand (HatchChristmasEgg), also after the event (Config/Christmas.egg)
 	christmas = { found = {}, rewarded = false }, -- event 2026: found[speciesId] = true once caught; rewarded = has the permanent 2x (Config/Christmas)
 	feedbackAt = 0, -- os.time() of the last feedback sent (0 = never: the first one pays a Super Lucky Cast)
 	ftue = { step = 0 },

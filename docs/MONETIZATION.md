@@ -17,6 +17,7 @@ Created 2026-12-19; ids in `Config/Shop.luau` (a new pass with `gamePassId = 0` 
 | Item | Grants | Robux |
 |---|---|---|
 | Rainbow / Void / Glitch Lure (`rainbowLure`, `voidLure`, `glitchLure`; `productId` still 0) | one more lure in every hatch, permanent; about +10% / +20% / +30% coins per fish, x2 together. Paid random: ODDS button shows exact chances, hidden where `PaidRandomRestricted` | 69 / 299 / 499 |
+| Christmas Egg (`christmasEggs1`, `3`, `10`, `50`; `productId` still 0; until Dec 26 12:00 UTC) | one of six egg-only animals at 40 / 27 / 18 / 10 / 4 / 1%, earning 100 / 150 / 200 / 300 / 500 / 1,000% of your best fish. Paid random: odds on the banner, hidden where `PaidRandomRestricted` | 99 / 249 / 799 / 3,499 |
 | Reach packs (`reachPack1..3`; `productId` still 0) | 12% / 40% / 90% of the current Reach, at least 100 / 300 / 750 m; the card shows the exact metres | 39 / 99 / 179 |
 | Luck Potion / Coin Potion | 2x luck 10 min / 2x coins 10 min | 15 / 15 |
 | Lucky Clover / Clover Pile | 2x luck 1 h / 3 h | 49 / 99 |

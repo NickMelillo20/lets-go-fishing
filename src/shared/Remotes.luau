@@ -13,6 +13,8 @@ return {
 	FishPick = "FishPick", -- client -> server: (fish id, 0 = stop fishing)
 	HatchPrismaticEgg = "HatchPrismaticEgg", -- client -> server: () on the dock, at most one per Economy.prismaticEgg.gap s, spends one data.prismaticEggs -> FishResult { egg, luck, result, prismaticEgg = true, left }, or FishResult { refused = true, reason = "session" | "busy" | "noEggs" | "notOnDock", left } (always answered)
 	PrismaticEggs = "PrismaticEggs", -- server -> client: { count } Prismatic Eggs were just bought: go to the dock and hatch them in a row (CastGame)
+	HatchChristmasEgg = "HatchChristmasEgg", -- client -> server: () like HatchPrismaticEgg (same rules, gap and refusals), spends one data.christmasEggs -> FishResult { egg, result, christmasEgg = true, left }; refused answers also carry christmasEgg = true
+	ChristmasEggs = "ChristmasEggs", -- server -> client: { count } Christmas Eggs were just bought (count = all owned now)
 	UseSuperCast = "UseSuperCast", -- client -> server: (on: boolean) arm/disarm a Super Lucky Cast for the next cast
 	FishResult = "FishResult", -- server -> client: { egg, luck, tier, result = { uid, animal, oneIn, climb = { number }, luck = { { id, mult } } }? } no result = that fish got away
 	PondBoost = "PondBoost", -- server -> client: (window s) a 2x Reach pop-up opened at the pond, 0 = it closed

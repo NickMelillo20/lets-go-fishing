@@ -29,17 +29,17 @@ local rng = Random.new()
 -- "1 in X" on the reveal = the odds of this exact fish AT X1 LUCK, as the numbers the hatch counts through
 -- (Genetics.oddsClimb). No luck, cast grade, index boost, pity or starter boost: the same fish has the same number for
 -- every player, like the chances in the Index. It is not the player's own chance, so no text may call it that.
--- A Prismatic Egg is the exception: it uses its own tables, the ones on its shop card (c.entries, c.sizes, c.grades).
+-- A paid egg is the exception: it uses its own tables, the ones on its shop card (c.entries, c.species, c.sizes, ...).
 local function oddsClimb(c: any, animal: any): { number }
 	return Genetics.oddsClimb({
 		tiers = c.entries or Genetics.rarityEntries(Rarities, c.egg.rarityWeights, 1, nil),
 		speciesWeights = c.species or c.egg.species,
 		speciesRarity = AnimalStats.speciesRarity,
 		grades = c.grades or Grades,
-		mutations = Mutations,
+		mutations = c.mutations or Mutations,
 		sizes = c.sizes or Sizes,
-		-- Prismatic Egg: the variant is certain, so it adds nothing
-		shine = if c.prismatic then 1 else Genetics.shineChance(Shines, animal.shine, 1),
+		-- a paid egg: the variant is certain, so it adds nothing
+		shine = if c.bonus then 1 else Genetics.shineChance(Shines, animal.shine, 1),
 	}, animal)
 end
 
@@ -170,9 +170,34 @@ function HatchService.prismaticCandidate(data: any, luckBonus: number): any
 	local egg, entries, boosted = Progress.prismaticEggEntries(data, luckBonus)
 	local c = HatchService.candidate(data, egg.id, boosted, 1, false, nil, entries)
 	c.prismatic = true
+	c.bonus = cfg.bonus
 	c.sizes = Genetics.luckyEntries(Sizes, cfg.luck)
 	c.grades = Genetics.luckyEntries(Grades, cfg.luck)
 	return c
+end
+
+-- Christmas Egg (Config/Christmas.egg): one of its animals at exactly the chances shown, always plain, so its income is
+-- exactly the one shown. No lures and no luck. c.quality goes to commit.
+function HatchService.christmasCandidate(data: any): any
+	local entries = Progress.christmasEggEntries(data)
+	local pick = ChristmasRules.rollEgg(entries, nextNumber)
+	local chances = {}
+	for _, e in entries do
+		chances[e.species] = e.chance
+	end
+	local quality = { shine = "None", size = "Normal", mutation = "None", grade = "Good" }
+	return {
+		animal = { species = pick.species, rarity = Christmas.rarity.id },
+		egg = (AnimalStats.eggAt(data.reach)), -- the scene only: these animals have no region
+		bonus = pick.income,
+		quality = quality,
+		-- the tables of the "1 in X" shown: only the animal is random
+		entries = { { id = Christmas.rarity.id, weight = 1 } },
+		species = chances,
+		grades = { AnimalStats.grade[quality.grade] },
+		mutations = { AnimalStats.mutation[quality.mutation] },
+		sizes = { AnimalStats.size[quality.size] },
+	}
 end
 
 -- Save a hooked species: rolls its quality (unless given), new uid, pity, stats, index.
@@ -187,10 +212,10 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		shine = q.shine,
 		grade = q.grade,
 		at = os.time(),
+		bonus = c.bonus, -- paid eggs only
 	}
 	if c.prismatic then
 		animal.shine = "Prismatic"
-		animal.bonus = Economy.prismaticEgg.bonus
 		q.shine = "Prismatic"
 	end
 	local climb = oddsClimb(c, animal)
@@ -198,24 +223,27 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 	local uid = HttpService:GenerateGUID(false)
 	data.animals[uid] = animal
 	local order = AnimalStats.rarity[animal.rarity].order
-	if not c.prismatic and not c.event then -- a bought egg or an event catch does not use up (or reset) your pity
+	if not c.bonus and not c.event then -- a bought egg or an event catch does not use up (or reset) your pity
 		data.pity = Genetics.nextPity(Economy.pity, data.pity, order)
 	end
-	data.stats.hatches += 1
-	if odds > (data.stats.bestOdds or 0) then -- LUCKIEST ANIMAL board
-		data.stats.bestOdds, data.stats.bestOddsSpecies = odds, animal.species
-	end
-	if order >= 3 then
-		data.stats.rareHatches += 1
-	end
-	data.stats.epicHatches += if order >= 4 then 1 else 0
-	data.stats.legendaryHatches += if order >= 5 then 1 else 0
-	data.stats.mythicHatches += if order >= 6 then 1 else 0
-	if animal.rarity == "Secret" then
-		data.stats.secretFinds += 1
-	end
-	if animal.shine ~= "None" then
-		data.stats.shinyFinds += 1
+	-- a Christmas Egg animal counts for no quest, achievement, starter help or leaderboard (its rarity outranks Mythic)
+	if not AnimalStats.christmasEgg[animal.species] then
+		data.stats.hatches += 1
+		if odds > (data.stats.bestOdds or 0) then -- LUCKIEST ANIMAL board
+			data.stats.bestOdds, data.stats.bestOddsSpecies = odds, animal.species
+		end
+		if order >= 3 then
+			data.stats.rareHatches += 1
+		end
+		data.stats.epicHatches += if order >= 4 then 1 else 0
+		data.stats.legendaryHatches += if order >= 5 then 1 else 0
+		data.stats.mythicHatches += if order >= 6 then 1 else 0
+		if animal.rarity == "Secret" then
+			data.stats.secretFinds += 1
+		end
+		if animal.shine ~= "None" then
+			data.stats.shinyFinds += 1
+		end
 	end
 	local christmasDone = false
 	if c.event and animal.species ~= Christmas.tree then
@@ -302,7 +330,9 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 			local shine = AnimalStats.shine[res.animal.shine]
 			-- the region's bulk tiers never announce (from region 12 on almost every catch is Legendary)
 			local home = AnimalStats.speciesRegion[res.animal.species] -- nil: the Christmas Tree, always news
-			local rareHere = home == nil or AnimalStats.tierShare(home, res.animal.rarity) <= ANNOUNCE_SHARE
+			local rareHere = if res.christmasEgg
+				then 1 / res.oneIn <= ANNOUNCE_SHARE
+				else home == nil or AnimalStats.tierShare(home, res.animal.rarity) <= ANNOUNCE_SHARE
 			if (rarity.announce ~= "none" and rareHere) or shine.indexAs == "Prismatic" then
 				-- shortcut: "global" announces only to this server; cross-server needs MessagingService (post-MVP)
 				local news = {
@@ -310,6 +340,9 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 					color = shine.color or rarity.color,
 					text = if res.animal.rarity == "Secret"
 						then `🌌 SECRET! {player.DisplayName} caught the {AnimalStats.fullName(res.animal)}!`
+						elseif
+							res.christmasEgg
+						then `{player.DisplayName} hatched a {AnimalStats.name(res.animal)} from a Christmas Egg!`
 						else `{player.DisplayName} caught a {res.animal.rarity} {AnimalStats.fullName(res.animal)}!`,
 				}
 				for _, other in Players:GetPlayers() do

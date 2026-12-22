@@ -2,8 +2,8 @@
 -- Walk-in stands: WorldService places invisible boxes tagged `WalkZone` with attribute Opens = "sell" | "rods" |
 -- "upgrades" | "shop" | "aquarium" | "feedback" | "christmas" | "pond". Walking into a box opens its panel, walking out closes it (only if it is still the open one). Edge-triggered:
 -- a player who closes the panel inside the box gets it again only after leaving and coming back. "pond" belongs to
--- PondFishing. "aquarium" (the Expand circle in each plot) opens only in your own plot and never while you carry a
--- fish, so the PLACE bar at the doorway stays free.
+-- PondFishing. "aquarium" (the Expand circle in each plot) opens only in your own plot, also while you carry a
+-- fish (user, 2026-12-22): the circle is on the path, outside the tank where the PLACE bar shows.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -12,7 +12,6 @@ local AquariumPanel = require(script.Parent.AquariumPanel)
 local ChristmasPanel = require(script.Parent.ChristmasPanel)
 local FeedbackPanel = require(script.Parent.FeedbackPanel)
 local FishPanel = require(script.Parent.FishPanel)
-local HoldFish = require(script.Parent.HoldFish)
 local RodPanel = require(script.Parent.RodPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local Ui = require(script.Parent.Ui)
@@ -65,8 +64,7 @@ local function step()
 		inside[zone] = now or nil
 		local open = Ui.openScreen()
 		if now then
-			local carrying = panel.screen == "AquariumPanel" and HoldFish.uid() ~= nil
-			if not carrying and not (open and open.Name == panel.screen) then
+			if not (open and open.Name == panel.screen) then
 				panel.open()
 			end
 		elseif open and open.Name == panel.screen then

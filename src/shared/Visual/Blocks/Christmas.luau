@@ -1066,6 +1066,298 @@ return function(k: any): { [string]: () -> () }
 		end
 	end
 
+	-- Christmas Egg exclusives (paid egg), in rising splendour. Swim flaps every
+	-- Fin that sits far out to a side: what must stay on the body or hat is a Body, what rides on a wing is a Fin.
+	function MODELS.EggElfFox()
+		local o, d = "#FF8A2B", "#7A3B1E"
+		local hy, hz, fz = quad({
+			body = o,
+			belly = o,
+			hoof = GREEN,
+			muzzle = WHITE,
+			fin = GREEN,
+			tip = GOLD,
+			w = 1.35,
+			h = 1.2,
+			l = 2.1,
+			head = 1.7,
+		})
+		face(0.48, hy + 0.12, fz, { eye = 0.4 })
+		box("Eye", 0, hy - 0.16, fz - 0.4, 0.36, 0.26, 0.14, INK)
+		pair("Body", 0.86, hy - 0.42, hz - 0.1, 0.34, 0.5, 0.7, WHITE)
+		-- big ears left and right of the hat
+		pair("Body", 0.98, hy + 0.85, hz + 0.16, 0.6, 0.95, 0.36, o, 0, 0, -28)
+		pair("Body", 1.2, hy + 1.3, hz + 0.17, 0.46, 0.4, 0.42, d, 0, 0, -28)
+		-- elf hat: red brim with points, long green tip that flops over, gold bell
+		box("Fin", 0, hy + 0.88, hz, 1.46, 0.3, 1.5, RED)
+		for i = -1, 1 do
+			box("Body", i * 0.46, hy + 0.72, hz - 0.78, 0.33, 0.33, 0.12, RED, 0, 0, 45)
+		end
+		box("Fin", 0, hy + 1.24, hz + 0.04, 1.2, 0.5, 1.2, GREEN)
+		box("Fin", 0, hy + 1.66, hz + 0.12, 0.92, 0.46, 0.92, "#25B457")
+		box("Fin", -0.08, hy + 2.06, hz + 0.2, 0.66, 0.5, 0.66, GREEN, 0, 0, 12)
+		box("Body", -0.42, hy + 2.36, hz + 0.24, 0.78, 0.4, 0.44, "#25B457", 0, 0, 26)
+		box("Body", -0.94, hy + 2.02, hz + 0.24, 0.3, 0.3, 0.3, GOLD)
+		box("Body", -0.94, hy + 1.78, hz + 0.24, 0.52, 0.3, 0.52, GOLD)
+		box("Eye", -0.94, hy + 1.6, hz + 0.24, 0.2, 0.16, 0.2, INK)
+		-- green tunic collar
+		box("Fin", 0, 1.32, -0.52, 1.44, 1.2, 0.5, GREEN)
+		box("Fin", 0, 1.32, -0.24, 1.5, 1.28, 0.16, RED)
+		-- candy cane brush, bigger than the body
+		local y, z, w =
+			{ 1.95, 2.45, 2.95, 3.45, 3.93, 4.33 },
+			{ 1.3, 1.62, 1.8, 1.8, 1.62, 1.36 },
+			{ 0.6, 0.95, 1.25, 1.3, 1.0, 0.6 }
+		for i = 1, 6 do
+			box("Body", 0, y[i], z[i], w[i], 0.56, w[i], if i % 2 == 0 then WHITE else RED, (i - 3) * -9)
+		end
+	end
+
+	function MODELS.EggSantaBear()
+		local b, m = "#8B5733", "#E9C79C"
+		-- boots, coat with fur trim, belt
+		pair("Fin", 0.62, 0.32, -0.12, 0.92, 0.64, 1.3, INK)
+		pair("Fin", 0.62, 0.76, 0, 0.98, 0.3, 1.1, WHITE)
+		chunk(0, 1.95, 0, 2.5, 2.2, 2.0, RED)
+		box("Fin", 0, 0.98, 0, 2.3, 0.34, 2.12, WHITE)
+		box("Fin", 0, 1.95, -0.98, 0.42, 1.7, 0.14, WHITE)
+		box("Fin", 0, 1.62, 0, 2.56, 0.36, 2.06, INK)
+		box("Eye", 0, 1.62, -1.06, 0.72, 0.6, 0.14, GOLD)
+		box("Eye", 0, 1.62, -1.1, 0.36, 0.26, 0.14, INK)
+		-- head, round ears, beard, hat
+		chunk(0, 3.55, -0.3, 2.1, 1.6, 1.7, b)
+		pair("Body", 1.02, 4.32, -0.1, 0.62, 0.62, 0.4, b)
+		pair("Body", 1.02, 4.32, -0.26, 0.34, 0.34, 0.16, m)
+		face(0.52, 3.72, -1.15, { eye = 0.42, brow = WHITE })
+		box("Body", 0, 3.34, -1.3, 0.92, 0.5, 0.44, m)
+		box("Eye", 0, 3.52, -1.54, 0.4, 0.26, 0.16, INK)
+		pair("Fin", 0.34, 3.1, -1.5, 0.72, 0.26, 0.24, WHITE, 0, 0, -14)
+		box("Fin", 0, 2.82, -1.16, 1.86, 0.5, 0.5, WHITE)
+		box("Fin", 0, 2.42, -1.21, 1.36, 0.44, 0.44, SNOW)
+		box("Fin", 0, 2.06, -1.2, 0.76, 0.4, 0.5, WHITE)
+		santaHat(0, 4.2, -0.22, 1.32)
+		-- one paw waves, the other one holds the sack over the shoulder
+		box("Fin", 1.42, 2.75, -0.2, 0.66, 1.1, 0.7, RED, 0, 0, -38)
+		box("Fin", 1.82, 3.26, -0.2, 0.78, 0.3, 0.8, WHITE, 0, 0, -38)
+		box("Fin", 2.02, 3.52, -0.2, 0.62, 0.5, 0.66, b, 0, 0, -38)
+		box("Body", -1.42, 2.5, -0.35, 0.66, 1.2, 0.7, RED, 38, 0, -20)
+		box("Body", -1.6, 2.98, -0.78, 0.78, 0.28, 0.8, WHITE, 38, 0, -20)
+		box("Body", -1.62, 3.2, -0.98, 0.6, 0.5, 0.62, b, 38, 0, -20)
+		local s = "#B98246"
+		box("Body", -1.5, 3.42, -0.3, 0.42, 0.42, 1.2, s, -10)
+		chunk(-1.1, 2.75, 1.45, 2.1, 2.2, 1.7, s)
+		box("Body", -1.35, 3.72, 0.95, 0.9, 0.34, 0.9, GOLD)
+		box("Body", -1.35, 4.02, 0.98, 0.72, 0.5, 0.72, s, 0, 20)
+		box("Body", -2.17, 2.8, 1.45, 0.1, 0.8, 0.7, GREEN)
+		tail(0.95, 1.25, 0.9, b, m)
+	end
+
+	function MODELS.EggNutcrackerLion()
+		local c, g, f = "#2457D6", "#FFD23F", "#F7CF8A"
+		local mane, mane2 = "#E0840F", "#FFB92E"
+		-- boots, white trousers, soldier's coat
+		pair("Fin", 0.48, 0.42, -0.08, 0.76, 0.84, 1.0, INK)
+		pair("Fin", 0.48, 0.92, -0.04, 0.82, 0.24, 0.98, g)
+		pair("Body", 0.46, 1.25, 0, 0.7, 0.6, 0.76, WHITE)
+		box("Body", 0, 2.35, 0, 1.8, 1.8, 1.26, c)
+		box("Body", 0, 1.66, 0.04, 2.0, 0.54, 1.5, c)
+		box("Fin", 0, 2.0, 0, 1.94, 0.3, 1.46, WHITE)
+		box("Eye", 0, 1.98, -0.72, 0.46, 0.42, 0.12, g)
+		box("Fin", 0, 2.68, -0.65, 0.6, 1.0, 0.08, RED)
+		for i = 0, 2 do
+			box("Eye", 0, 2.36 + i * 0.26, -0.7, 1.24, 0.11, 0.08, g)
+		end
+		-- epaulettes with a fringe, arms, white gloves; one paw holds a candy cane like a sabre
+		pair("Fin", 1.16, 3.1, -0.02, 0.94, 0.28, 1.16, g, 0, 0, -8)
+		pair("Fin", 1.5, 2.86, 0, 0.26, 0.4, 0.98, "#E8A400")
+		box("Fin", -1.24, 2.35, -0.1, 0.56, 1.3, 0.64, c, 0, 0, -10)
+		box("Fin", -1.36, 1.66, -0.1, 0.64, 0.24, 0.72, g, 0, 0, -10)
+		box("Fin", -1.4, 1.4, -0.1, 0.52, 0.4, 0.58, WHITE, 0, 0, -10)
+		box("Fin", 1.24, 2.5, -0.4, 0.56, 0.64, 1.1, c, 12)
+		box("Fin", 1.24, 2.4, -0.94, 0.64, 0.72, 0.24, g, 12)
+		box("Fin", 1.24, 2.36, -1.22, 0.56, 0.56, 0.46, WHITE, 12)
+		for i = 0, 4 do
+			box("Fin", 1.24, 1.5 + i * 0.66, -1.24, 0.3, 0.66, 0.3, if i % 2 == 0 then RED else WHITE)
+		end
+		box("Fin", 1.62, 4.62, -1.24, 1.06, 0.3, 0.32, RED)
+		box("Fin", 2.0, 4.3, -1.24, 0.26, 0.4, 0.28, WHITE)
+		-- the mane: a big golden sunburst around the face
+		box("Body", 0, 4.1, -0.36, 2.9, 2.7, 0.62, mane)
+		box("Body", 0, 4.1, -0.26, 2.6, 2.6, 0.56, mane2, 0, 0, 45)
+		box("Body", 0, 4.0, 0.28, 1.9, 1.9, 0.8, mane)
+		box("Body", 0, 4.05, -0.52, 2.2, 2.2, 0.5, mane2)
+		chunk(0, 4.05, -0.8, 1.6, 1.5, 1.0, f)
+		face(0.44, 4.22, -1.3, { eye = 0.38, brow = "#A85F0C" })
+		box("Eye", 0, 3.98, -1.42, 0.38, 0.26, 0.26, "#7A3B1E")
+		pair("Fin", 0.36, 3.76, -1.4, 0.7, 0.24, 0.22, WHITE, 0, 0, 10)
+		box("Eye", 0, 3.48, -1.32, 0.76, 0.34, 0.12, WHITE)
+		box("Eye", 0, 3.48, -1.35, 0.8, 0.07, 0.12, INK)
+		-- crown
+		box("Fin", 0, 5.32, -0.35, 1.3, 0.5, 1.1, RED)
+		box("Glow", 0, 5.2, -0.35, 1.5, 0.32, 1.3, "#FFE27A")
+		for i = -1, 1 do
+			box(
+				"Glow",
+				i * 0.6,
+				5.55 + (1 - math.abs(i)) * 0.16,
+				-0.94,
+				0.3,
+				0.6 + (1 - math.abs(i)) * 0.3,
+				0.2,
+				"#FFE27A"
+			)
+		end
+		box("Eye", 0, 5.24, -1.02, 0.3, 0.3, 0.1, "#4FA3FF", 0, 0, 45)
+		tail(1.55, 1.1, 1.05, mane2, RED, f)
+	end
+
+	function MODELS.EggGingerbreadGriffin()
+		local b, d = "#D08A45", "#A35C26"
+		local gum = { "#FF4B6B", "#3DDC6B", "#B05CFF", "#FFD23F" }
+		local hy, hz, fz = quad({
+			body = b,
+			belly = d,
+			hoof = WHITE,
+			fin = b,
+			tip = WHITE,
+			w = 1.6,
+			h = 1.4,
+			l = 2.6,
+			leg = 1.0,
+			head = 1.7,
+			neck = 0.8,
+		})
+		-- head: beak, dripping icing cap with a gumdrop, icing collar and a red bow
+		face(0.46, hy + 0.14, fz, { eye = 0.4 })
+		box("Eye", 0, hy - 0.16, fz - 0.28, 0.66, 0.46, 0.7, "#FFB52E")
+		box("Eye", 0, hy - 0.46, fz - 0.5, 0.44, 0.4, 0.3, "#F08A12")
+		box("Fin", 0, hy + 0.82, hz, 1.5, 0.26, 1.5, WHITE)
+		pair("Fin", 0.4, hy + 0.66, hz - 0.72, 0.34, 0.5, 0.26, WHITE)
+		pair("Fin", 0.76, hy + 0.6, hz + 0.1, 0.24, 0.56, 0.4, WHITE)
+		box("Eye", 0, hy + 1.1, hz, 0.44, 0.42, 0.44, gum[1])
+		box("Fin", 0, hy - 0.94, hz + 0.24, 1.44, 0.32, 1.3, WHITE, 8)
+		pair("Fin", 0.4, hy - 1.22, fz + 0.34, 0.62, 0.46, 0.26, RED, 0, 0, 14)
+		box("Fin", 0, hy - 1.22, fz + 0.3, 0.32, 0.34, 0.3, DARK_RED)
+		-- gumdrops on the chest and the back
+		box("Eye", 0, 1.72, -1.16, 0.36, 0.34, 0.24, gum[3])
+		for i = 0, 1 do
+			box("Eye", 0, 2.5, -0.1 + i * 0.52, 0.4, 0.34, 0.36, gum[i + 1])
+		end
+		-- icing lines on the sides
+		for i = 0, 2 do
+			pair("Eye", 0.81, 1.62, -0.35 + i * 0.5, 0.08, 0.16, 0.62, WHITE, if i % 2 == 0 then 34 else -34)
+		end
+		-- raised cookie wings: every feather has an icing tip
+		for i = 0, 3 do
+			local x, y, z, h = 1.2 + i * 0.6, 3.15 + i * 0.34, 0.45 + i * 0.13, 2.3 - i * 0.2
+			pair("Fin", x, y, z, 0.68, h, 0.36, if i % 2 == 0 then b else d, 14, 0, -20)
+			pair("Fin", x + h * 0.19, y + h * 0.5, z + h * 0.14, 0.76, 0.42, 0.52, WHITE, 14, 0, -20)
+		end
+		pair("Fin", 1.45, 3.3, 0.22, 0.4, 0.4, 0.26, gum[1], 14, 0, -20)
+		pair("Fin", 2.1, 3.7, 0.3, 0.4, 0.4, 0.26, gum[2], 14, 0, -20)
+	end
+
+	function MODELS.EggFrostPanther()
+		local b, l, ice = "#1B2878", "#3E5BD6", "#8CF3FF"
+		local hy, hz, fz = quad({
+			body = b,
+			belly = l,
+			hoof = ice,
+			muzzle = l,
+			fin = ice,
+			tip = "#B98CFF",
+			w = 1.5,
+			h = 1.25,
+			l = 3.2,
+			leg = 0.95,
+			head = 1.6,
+			neck = 0.25,
+		})
+		-- glowing eyes, cat ears, ice fangs, forehead crystal
+		face(0.44, hy + 0.12, fz, { eye = 0.4, cheek = false, color = "#4DFFD2", brow = "#10194F" })
+		box("Eye", 0, hy - 0.14, fz - 0.4, 0.36, 0.24, 0.14, INK)
+		pair("Eye", 0.3, hy - 0.62, fz - 0.22, 0.16, 0.36, 0.16, WHITE)
+		pair("Body", 0.58, hy + 0.92, hz + 0.1, 0.56, 0.62, 0.36, b, 0, 0, -10)
+		pair("Eye", 0.58, hy + 0.9, hz - 0.1, 0.3, 0.38, 0.08, "#B98CFF", 0, 0, -10)
+		box("Glow", 0, hy + 0.72, fz + 0.06, 0.34, 0.34, 0.22, ice, 0, 0, 45)
+		pair("Body", 0.88, hy - 0.36, hz + 0.05, 0.3, 0.6, 0.6, l)
+		-- ice spikes: a ridge on the back, a crest on each shoulder
+		for i = 0, 3 do
+			local h = 1.5 - math.abs(i - 1) * 0.3
+			box("Fin", 0, 2.1 + h * 0.36, -0.7 + i * 0.7, 0.42, h * 0.7, 0.42, "#4FB8FF", 30, 45)
+			box("Glow", 0, 2.1 + h * 0.78, -0.46 + i * 0.7, 0.24, h * 0.7, 0.24, ice, 30, 45)
+		end
+		pair("Body", 0.92, 2.25, -0.6, 0.36, 1.1, 0.36, "#4FB8FF", 20, 0, -42)
+		pair("Glow", 1.3, 2.62, -0.5, 0.22, 0.7, 0.22, ice, 20, 0, -42)
+		-- stars on the coat
+		for i, p in
+			{ { 1.85, -0.75, 0.24 }, { 1.4, -0.2, 0.16 }, { 1.8, 0.35, 0.2 }, { 1.35, 0.8, 0.24 }, { 1.85, 1.3, 0.16 } }
+		do
+			pair("Glow", 0.75, p[1], p[2], 0.08, p[3], p[3], if i % 2 == 0 then WHITE else "#FFF1A8", 45)
+		end
+		-- aurora tail that sweeps up over the back
+		local y, z = { 2.0, 2.6, 3.3, 4.0, 4.55 }, { 2.05, 2.5, 2.62, 2.4, 1.95 }
+		for i, c in { "#4F6BFF", "#8A5CFF", "#D95CE8", "#35B8F0", "#2FE39A" } do
+			box("Glow", 0, y[i], z[i], 0.44 + (i % 4) * 0.08, 0.9, 0.7 - math.abs(i - 3) * 0.06, c, 62 - i * 23)
+		end
+	end
+
+	function MODELS.EggHollyDragon()
+		local r, d, g = "#E8222F", "#C01824", "#FFC021"
+		local leaf, leaf2, berry = "#27B457", "#15803C", "#FF4B55"
+		-- sits upright: haunches, chest, long neck
+		chunk(0, 1.35, 1.0, 2.1, 1.8, 2.1, r)
+		box("Body", 0, 2.35, 0.2, 1.7, 2.3, 1.5, r, 16)
+		box("Body", 0, 3.75, -0.35, 1.1, 1.6, 1.0, r, 14)
+		for i = 0, 1 do
+			box("Body", 0, 1.7 + i * 0.74, -0.6, 1.2 - i * 0.12, 0.64, 0.5, if i == 1 then WHITE else SNOW, 16)
+		end
+		-- white mane down the neck and a ruff with a glowing star
+		box("Fin", 0, 3.28, -0.4, 1.9, 0.7, 1.6, WHITE, 10)
+		box("Fin", 0, 4.15, 0.36, 0.7, 1.7, 0.6, WHITE, 20)
+		box("Fin", 0, 5.3, 0.16, 0.6, 1.3, 0.62, SNOW, 6)
+		star(0, 3.1, -1.34, 0.72, "#FFD84A")
+		-- legs with gold claws
+		pair("Body", 1.0, 0.95, 0.72, 0.66, 1.4, 1.3, d)
+		pair("Fin", 1.02, 0.2, -0.05, 0.8, 0.4, 1.0, g)
+		pair("Body", 0.62, 1.2, -0.72, 0.6, 1.8, 0.62, r)
+		pair("Fin", 0.62, 0.18, -0.84, 0.72, 0.36, 0.9, g)
+		-- head: long snout, white beard, great golden horns, holly ears
+		chunk(0, 5.1, -1.05, 2.1, 1.6, 1.8, r)
+		box("Body", 0, 4.76, -2.1, 1.4, 0.72, 0.9, WHITE)
+		box("Body", 0, 5.16, -2.12, 1.06, 0.24, 0.9, r)
+		pair("Eye", 0.32, 5.14, -2.58, 0.2, 0.18, 0.08, INK)
+		face(0.59, 5.4, -1.95, { eye = 0.46, cheek = false, brow = g })
+		box("Fin", 0, 4.24, -1.8, 0.8, 0.5, 0.6, SNOW)
+		pair("Fin", 0.66, 6.05, -0.85, 0.5, 0.8, 0.5, g, 20, 0, -34)
+		pair("Fin", 1.06, 6.62, -0.6, 0.4, 0.8, 0.4, g, 24, 0, -22)
+		pair("Glow", 1.16, 7.22, -0.3, 0.28, 0.7, 0.28, "#FFE27A", 28, 0, 8)
+		pair("Body", 1.36, 5.1, -0.6, 0.9, 0.5, 0.22, leaf, 0, 28, 20)
+		-- wings: a holly leaf hangs from each golden arm, spiny points below, berries on the wrist
+		pair("Fin", 2.5, 4.98, 0.7, 3.6, 0.32, 0.5, g, 0, 0, 38)
+		for i = 0, 3 do
+			local x, y, h = 1.65 + i * 0.7, 3.6 + i * 0.52, 2.5 - math.abs(i - 1) * 0.3
+			local c = if i % 2 == 0 then leaf else leaf2
+			pair("Fin", x, y, 0.7 + (i % 2) * 0.06, if i == 0 then 1.1 else 0.84, h, 0.24, c, 0, 0, -12)
+			pair("Fin", x - h * 0.1, y - h * 0.5, 0.69 + (i % 2) * 0.06, 0.74, 0.74, 0.2, c, 0, 0, 33)
+		end
+		pair("Fin", 3.95, 6.15, 0.7, 0.52, 0.52, 0.6, berry)
+		-- candy striped tail that curls forward round the haunch, with a holly fluke
+		for i, p in
+			{
+				{ -0.1, 0.72, 2.35, 1.2, 0 },
+				{ -0.85, 0.62, 2.85, 1.08, 50 },
+				{ -1.75, 0.56, 2.85, 0.96, 105 },
+				{ -2.4, 0.5, 2.25, 0.84, 150 },
+			}
+		do
+			box("Body", p[1], p[2], p[3], p[4], p[4], 0.85, if i % 2 == 0 then r else WHITE, 0, -p[5])
+		end
+		box("Body", -3.1, 0.66, 1.45, 0.8, 0.3, 1.5, leaf, 0, 42)
+		box("Body", -2.22, 0.7, 1.3, 0.8, 0.32, 1.5, leaf2, 0, -18)
+		box("Glow", -2.52, 0.92, 1.8, 0.56, 0.56, 0.56, berry)
+	end
+
 	-- The catch that swims by in any region and stands on the tank floor.
 	function MODELS.ChristmasTree()
 		box("Body", 0, 0.45, 0, 0.7, 0.9, 0.7, BROWN)

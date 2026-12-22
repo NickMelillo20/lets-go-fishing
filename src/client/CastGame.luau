@@ -7,6 +7,7 @@
 -- Prismatic Eggs (Robux): bought = the server fires PrismaticEggs; as soon as nothing else is playing you are put
 -- on the dock and they hatch one after another (OPEN NEXT EGG / LATER in between), then home with the best one,
 -- the others in the bag. The HATCH EGG button on the dock starts the same row for eggs left for later.
+-- Christmas Eggs (Robux, ChristmasEggs / HatchChristmasEgg) run the same row; eggs left over still hatch after the event.
 -- A Cover hides every change of scene. The server rolls everything (FishStart -> FishCast -> FishDive, FishSwim... ->
 -- FishPick(id) -> FishResult).
 
@@ -35,7 +36,7 @@ local NO_REPLY = 3 -- s to wait for the server's FishDive before giving up the c
 -- s the tapped fish waits on the hook for the server's answer. After that it reads "got away", and for as long again
 -- no other pick is sent, so a late answer is never taken for another fish.
 local PICK_REPLY = 10
-local EGG_CAP = 30 -- s an egg row waits for one HatchPrismaticEgg answer ("Hatching..."); a later answer still gets its reveal
+local EGG_CAP = 30 -- s an egg row waits for one egg answer ("Hatching..."); a later answer still gets its reveal
 local COVER = Color3.fromHex("#06203A")
 local CAST_DISTANCE = 30 -- studs from the dock end to where the bobber lands
 
@@ -45,8 +46,26 @@ local castRemote = remotes:WaitForChild("FishCast") :: RemoteEvent
 local zoneRemote = remotes:WaitForChild("FishZone") :: RemoteEvent
 local pickRemote = remotes:WaitForChild("FishPick") :: RemoteEvent
 local superRemote = remotes:WaitForChild("UseSuperCast") :: RemoteEvent
-local prismaticRemote = remotes:WaitForChild("HatchPrismaticEgg") :: RemoteEvent
-local eggsBought = remotes:WaitForChild("PrismaticEggs") :: RemoteEvent
+
+-- The two kinds of bought eggs that hatch in a row on the dock. count = the save field with the eggs left.
+type EggKind = { id: string, count: string, icon: string, color: Color3, hatch: RemoteEvent, bought: RemoteEvent }
+local PRISMATIC: EggKind = {
+	id = "prismaticEgg", -- the flag on this kind's FishResult
+	count = "prismaticEggs",
+	icon = "🌈",
+	color = Color3.fromHex("#C04DFF"),
+	hatch = remotes:WaitForChild("HatchPrismaticEgg") :: RemoteEvent,
+	bought = remotes:WaitForChild("PrismaticEggs") :: RemoteEvent,
+}
+local CHRISTMAS: EggKind = {
+	id = "christmasEgg",
+	count = "christmasEggs",
+	icon = "🎄",
+	color = Color3.fromHex("#D92B3A"),
+	hatch = remotes:WaitForChild("HatchChristmasEgg") :: RemoteEvent,
+	bought = remotes:WaitForChild("ChristmasEggs") :: RemoteEvent,
+}
+local EGG_KINDS = { PRISMATIC, CHRISTMAS }
 
 local player = Players.LocalPlayer
 local camera = Workspace.CurrentCamera
@@ -72,8 +91,8 @@ local pendingResult: any = nil -- the last FishResult of a cast (a pick's answer
 -- HatchStage has played. The cast or the egg row that asked for it plays it; one that comes too late for them is
 -- played by the idle loop below as soon as nothing else is playing. Only leaving the game drops one.
 local unshown: { any } = {}
-local eggReply: any = nil -- the last answer to a HatchPrismaticEgg: a hatch or a refusal
-local eggAskedAt: number? = nil -- a HatchPrismaticEgg is out and not answered yet: no second one before EGG_CAP
+local eggReply: any = nil -- the last answer to an egg remote: a hatch or a refusal
+local eggAskedAt: number? = nil -- an egg remote is out and not answered yet: no second one before EGG_CAP
 
 -- The dock buttons live in one bottom-centre frame that shrinks with the screen (Ui.scaleFactor, never over 1), so
 -- on a phone the stack stays in the lower third. A button cannot take Ui.fit itself: pop() owns its UIScale.
@@ -141,9 +160,9 @@ task.spawn(function()
 end)
 
 -- Prismatic Egg: hatch them on the dock (server HatchPrismaticEgg -> FishResult with prismaticEgg). Shown only while you own one.
-local hatchEggs: (boolean) -> () -- defined after the cast state it shares
+local hatchEggs: (EggKind?) -> () -- defined after the cast state it shares
 local prismaticButton = Ui.button("🌈 PRISMATIC EGG", Color3.fromHex("#FFB020"), function()
-	task.spawn(hatchEggs, true)
+	task.spawn(hatchEggs, PRISMATIC)
 end, {
 	AnchorPoint = Vector2.new(0.5, 1),
 	Position = UDim2.new(0.5, 0, 1, -208), -- stacked above the super button, still clear of the corners
@@ -170,17 +189,28 @@ if not Ui.calm() then
 		{ Rotation = 360 }
 	):Play()
 end
+-- Christmas Eggs: same place and rules. It reads only how many you own, so it stays after the event has ended.
+local christmasButton = Ui.button("", CHRISTMAS.color, function()
+	task.spawn(hatchEggs, CHRISTMAS)
+end, {
+	AnchorPoint = Vector2.new(0.5, 1),
+	Visible = false,
+	Parent = dockUi,
+})
+Ui.stroke(Color3.fromHex("#FFD23F"), 3).Parent = christmasButton
 local layoutDock: () -> () -- defined under the last dock button
-local function refreshPrismatic()
-	local count = State.data and State.data.prismaticEggs or 0
-	prismaticButton.Text = `🌈 HATCH EGG x{count}`
-	prismaticButton.Visible = castButton.Visible and count > 0
+local function refreshEggs()
+	for _, b in { { prismaticButton, PRISMATIC }, { christmasButton, CHRISTMAS } } :: { any } do
+		local count = State.data and State.data[b[2].count] or 0
+		b[1].Text = `{b[2].icon} HATCH EGG x{count}`
+		b[1].Visible = castButton.Visible and count > 0
+	end
 	layoutDock()
 end
 task.spawn(function()
 	while true do
 		if castButton.Visible then
-			refreshPrismatic()
+			refreshEggs()
 		end
 		task.wait(0.5)
 	end
@@ -238,14 +268,27 @@ layoutDock = function()
 	local base = if small then -14 else -24 -- bottom edge of the lowest row
 	local castH = if small then 76 else 86
 	local row = base - castH - 8 -- short screens: the SUPER / HATCH EGG row, right over CAST
-	local beside = small and prismaticButton.Visible
+	local prismatic, christmas = prismaticButton.Visible, christmasButton.Visible
+	local both = prismatic and christmas
+	local beside = small and (prismatic or christmas)
 	castButton.Position = UDim2.new(0.5, 0, 1, base)
 	castButton.Size = UDim2.fromOffset(260, castH)
 	keyHint.Position = UDim2.new(0.5, 0, 1, if small then row - h - 4 else -112)
-	superButton.Position = UDim2.new(0.5, if beside then -120 else 0, 1, if small then row else -142)
+	superButton.Position =
+		UDim2.new(0.5, if small and both then -200 elseif beside then -120 else 0, 1, if small then row else -142)
 	superButton.Size = UDim2.fromOffset(170, h)
-	prismaticButton.Position = UDim2.new(0.5, if small then 90 else 0, 1, if small then row else -152 - h)
-	prismaticButton.Size = UDim2.fromOffset(230, h)
+	-- the two egg buttons share one slot; owning both, they stack (short screens: narrower, side by side)
+	local eggSize = UDim2.fromOffset(if small and both then 190 else 230, h)
+	prismaticButton.Position =
+		UDim2.new(0.5, if small then (if both then -10 else 90) else 0, 1, if small then row else -152 - h)
+	prismaticButton.Size = eggSize
+	christmasButton.Position = UDim2.new(
+		0.5,
+		if small then (if both then 190 else 90) else 0,
+		1,
+		if small then row elseif both then -162 - 2 * h else -152 - h
+	)
+	christmasButton.Size = eggSize
 	nextButton.Position = UDim2.new(0.5, if small then -80 else 0, 1, if small then base else -36 - h)
 	laterButton.Position = UDim2.new(0.5, if small then 180 else 0, 1, base)
 	laterButton.Size = UDim2.fromOffset(150, if small then 88 else h)
@@ -260,7 +303,7 @@ local function showButton(visible: boolean)
 	if visible then
 		refreshSuper()
 	end
-	refreshPrismatic()
+	refreshEggs()
 end
 
 -- ---------------------------------------------------------------- helpers
@@ -645,14 +688,15 @@ local function cast()
 end
 
 -- A row of reveals on the dock, outside a cast: first every answered catch whose reveal has not played (unshown),
--- then, with wantEggs, the Prismatic Eggs one after another. You are put on the dock (the server checks it for
--- every egg), each egg is its own HatchPrismaticEgg, and after the row you go home carrying the best one; the
+-- then, with a kind, the bought eggs of that kind one after another. You are put on the dock (the server checks it for
+-- every egg), each egg is its own remote call, and after the row you go home carrying the best one; the
 -- others wait in the bag. Stopping (LATER) loses nothing: unopened eggs stay in the save.
-local eggsQueued = false -- eggs bought while something else was playing: the row starts when that ends
+local eggsQueued: { [EggKind]: boolean } = {} -- eggs bought while something else was playing: the row starts when that ends
 
-local function askNext(left: number): boolean
-	local text = `OPEN NEXT EGG ({left} left)`
-	nextButton.Text = Ui.prompt(`🌈 {text}  [E]`, `🌈 {text}  (X)`, `🌈 {text}`)
+local function askNext(kind: EggKind, left: number): boolean
+	local text = `{kind.icon} OPEN NEXT EGG ({left} left)`
+	nextButton.Text = Ui.prompt(`{text}  [E]`, `{text}  (X)`, text)
+	nextButton.BackgroundColor3 = kind.color
 	laterButton.Text = Ui.prompt("LATER", "LATER  (B)", "LATER")
 	layoutDock()
 	nextButton.Visible, laterButton.Visible = true, true
@@ -667,7 +711,9 @@ local function standsOnDock(dock: BasePart, hrp: BasePart): boolean
 	return math.abs(p.X) <= half.X + 1 and math.abs(p.Z) <= half.Z + 1 and p.Y > -2 and p.Y < 12
 end
 
-local function revealRow(wantEggs: boolean)
+local function revealRow(wanted: EggKind?)
+	local kind = wanted -- nil: only reveals still owed; the kind of an egg among them then sets it
+	local wantEggs = wanted ~= nil
 	Ui.closePanel() -- the shop
 	local map = Workspace:WaitForChild("Map", 5)
 	local dock = map and map:WaitForChild("Dock", 5) :: BasePart?
@@ -695,21 +741,26 @@ local function revealRow(wantEggs: boolean)
 			if best == nil or AnimalStats.income(res.result.animal) > AnimalStats.income(best.animal) then
 				best = res.result
 			end
-			if res.prismaticEgg then
-				eggs += 1
-				left = res.left or 0
+			for _, k in EGG_KINDS do
+				if res[k.id] then
+					kind = kind or k
+					if k == kind then -- the other kind keeps its own count and its own button
+						eggs += 1
+						left = res.left or 0
+					end
+				end
 			end
 		end
 	end
 	playAll()
 	-- an egg whose answer was owed just hatched: the next one is the player's choice, like between any two
-	if eggs > 0 then
-		wantEggs = left > 0 and askNext(left)
+	if kind and eggs > 0 then
+		wantEggs = left > 0 and askNext(kind, left)
 	end
 	local problem: string? = nil
 	local retried = false
 	local asked = -math.huge
-	while wantEggs and player.Character == character do
+	while kind and wantEggs and player.Character == character do
 		if eggAskedAt and os.clock() - eggAskedAt >= EGG_CAP then
 			eggAskedAt = nil -- given up on (its reveal still plays if it ever comes): the player may ask again
 		end
@@ -721,7 +772,7 @@ local function revealRow(wantEggs: boolean)
 			end
 			asked = os.clock()
 			eggReply, eggAskedAt = nil, asked
-			prismaticRemote:FireServer()
+			kind.hatch:FireServer()
 		end
 		-- Its answer, however late: the server answers every call (a hatch, or { refused, reason, left }), and no
 		-- second egg is asked for while this one is out. Slow = the Cover lifts and "Hatching..." shows.
@@ -734,6 +785,7 @@ local function revealRow(wantEggs: boolean)
 		do
 			if not hatching.Visible and os.clock() - waited > 1 then
 				Cover.hide(0.35)
+				hatching.Text = `{kind.icon} Hatching...`
 				hatching.Visible = true
 			end
 			task.wait()
@@ -750,6 +802,9 @@ local function revealRow(wantEggs: boolean)
 		if reply.refused then
 			-- Asked again only after the server said in so many words that it hatched nothing, once: not on the
 			-- dock yet = stand there again; busy = its short pause after a cast.
+			if (kind == CHRISTMAS) ~= (reply.christmasEgg == true) then
+				continue -- a late refusal of the other kind of egg
+			end
 			if not retried and (reply.reason == "notOnDock" or reply.reason == "busy") then
 				retried = true
 				Cover.show(COVER, 0.2)
@@ -767,15 +822,20 @@ local function revealRow(wantEggs: boolean)
 			break
 		end
 		retried = false
+		local before = eggs
 		playAll() -- this egg (and any other answer that came meanwhile)
-		if left <= 0 or not askNext(left) then
+		if not reply[kind.id] and eggs == before then
+			continue -- a late answer to the other kind of egg: this row has not opened its own yet
+		end
+		if left <= 0 or not askNext(kind, left) then
 			break
 		end
 	end
 	if problem then
 		Toasts.show("bad", problem)
 	end
-	if eggs > 1 and left == 0 then
+	if kind and eggs > 1 and left == 0 then
+		allHatched.Text = `{kind.icon} ALL HATCHED!`
 		allHatched.Visible = true
 		Sfx.play("milestone")
 		task.wait(1.4)
@@ -784,20 +844,27 @@ local function revealRow(wantEggs: boolean)
 	return best
 end
 
-hatchEggs = function(wantEggs: boolean)
+hatchEggs = function(kind: EggKind?)
 	if busy or HatchStage.busy() then
-		eggsQueued = eggsQueued or wantEggs -- mid-cast, mid-dive or mid-hatch: the row starts when that is over
+		if kind then
+			eggsQueued[kind] = true -- mid-cast, mid-dive or mid-hatch: the row starts when that is over
+		end
 		return
 	end
-	eggsQueued = false
+	if kind then
+		eggsQueued[kind] = nil
+	end
 	busy = true
 	player:SetAttribute("Casting", true)
 	showButton(false)
-	local ok, best = pcall(revealRow, wantEggs)
+	local ok, best = pcall(revealRow, kind)
 	if not ok then
 		warn("[CastGame] reveal row failed: " .. tostring(best))
 	end
 	nextButton.Visible, laterButton.Visible, allHatched.Visible, hatching.Visible = false, false, false, false
+	if kind then
+		eggsQueued[kind] = nil -- eggs bought during this row were in it, or the player chose LATER
+	end
 	busy = false
 	player:SetAttribute("Casting", nil)
 	showButton(onDock)
@@ -806,14 +873,17 @@ hatchEggs = function(wantEggs: boolean)
 	end
 end
 
-eggsBought.OnClientEvent:Connect(function()
-	eggsQueued = true
-end)
+for _, kind in EGG_KINDS do
+	kind.bought.OnClientEvent:Connect(function()
+		eggsQueued[kind] = true
+	end)
+end
 -- Idle = no cast, dive or hatch playing: start the bought eggs, and play every reveal that is still owed.
 task.spawn(function()
 	while true do
-		if (eggsQueued or #unshown > 0) and not busy and not HatchStage.busy() and player.Character then
-			hatchEggs(eggsQueued)
+		local queued = next(eggsQueued)
+		if (queued or #unshown > 0) and not busy and not HatchStage.busy() and player.Character then
+			hatchEggs(queued)
 		end
 		task.wait(0.25)
 	end
@@ -884,7 +954,7 @@ function CastGame.result(res: any)
 	if res.result then
 		table.insert(unshown, res)
 	end
-	if res.prismaticEgg or res.refused then
+	if res.prismaticEgg or res.christmasEgg or res.refused then
 		eggReply, eggAskedAt = res, nil
 	else
 		pendingResult = res

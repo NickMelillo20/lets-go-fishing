@@ -4,6 +4,7 @@
 -- egg:idle(now, shake, calm) bobs, sways, spins and squashes it; egg:crack(0..1) shows the cracks;
 -- egg:setQuality(shine) dresses it for the egg's quality roll (plain / gold Shiny / rainbow Prismatic).
 -- EggModel.new(color, { galaxy = true }) is the bought Prismatic Egg: a dark space shell with a nebula arm, stars and a rainbow rim.
+-- EggModel.new(color, { christmas = true }) is the bought Christmas Egg (Visual/ChristmasEgg), with its own fixed colors.
 -- egg:pop(layer, power, calm) hides it and throws shell shards out (callers add flash/rings/sound).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,6 +14,7 @@ local ContentProvider = game:GetService("ContentProvider")
 
 local Ui = require(script.Parent.Ui)
 local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
+local ChristmasEgg = require(ReplicatedStorage.Shared.Visual.ChristmasEgg)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 
 local INK = Color3.fromRGB(40, 30, 50)
@@ -50,7 +52,8 @@ export type Egg = {
 	core: Part, -- the light inside
 	cracks: { Part },
 	seed: number,
-	galaxy: boolean, -- the Prismatic Egg look: setColor / setQuality leave the shell alone
+	galaxy: boolean, -- a bought egg's own look: setColor / setQuality leave the shell alone
+	christmas: boolean,
 }
 
 task.spawn(function() -- the first egg must not pop in piece by piece
@@ -149,12 +152,31 @@ local function galaxy(self: any, model: Model)
 	end)
 end
 
+-- The Christmas Egg in place of the sculpted shell: same height, same middle, front toward the camera.
+local function christmas(self: any, model: Model)
+	self.galaxy, self.christmas = true, true
+	self.color = Color3.fromHex("#E8313A") -- shards and shockwave
+	local egg = ChristmasEgg.build(2.75)
+	for _, child in egg:GetChildren() do
+		local p = child :: BasePart
+		p.CFrame += Vector3.new(0, 0.375, 0)
+		if p.Position.Y > 0.5 then -- above the seam: lifts off when it opens
+			table.insert(self.top, p)
+		end
+		p.Parent = model
+	end
+	egg:Destroy()
+	self.core.Size = Vector3.one * 1.2 -- inside the narrower shell
+	self.core.Color = Color3.fromHex("#FFE27A")
+	self.shell = { self.core } -- the hatch hangs its light and sparkles here
+end
+
 -- holderProps: AnchorPoint/Position/Size/ZIndex/Parent of the (transparent) holder frame,
--- plus galaxy = true for the Prismatic Egg look.
+-- plus galaxy = true for the Prismatic Egg look, or christmas = true for the Christmas Egg.
 function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 	local holder = Ui.make("Frame", { BackgroundTransparency = 1 })
 	for k, v in holderProps do
-		if k ~= "galaxy" then
+		if k ~= "galaxy" and k ~= "christmas" then
 			(holder :: any)[k] = v
 		end
 	end
@@ -183,9 +205,11 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 		cracks = {},
 		seed = math.random() * 10,
 		galaxy = false,
+		christmas = false,
 	}, EggModel) :: any
 
-	for _, part in (ReplicatedStorage:WaitForChild("AnimalModels"):WaitForChild("Egg") :: Model):GetChildren() do
+	local sculpt = ReplicatedStorage:WaitForChild("AnimalModels"):WaitForChild("Egg") :: Model
+	for _, part in if holderProps.christmas then {} else sculpt:GetChildren() do
 		local p = part:Clone() :: BasePart
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
 		p.Material = Enum.Material.SmoothPlastic
@@ -228,6 +252,8 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 	self:setColor(color)
 	if holderProps.galaxy then
 		galaxy(self, model)
+	elseif holderProps.christmas then
+		christmas(self, model)
 	end
 
 	local cam = Ui.make("Camera", { FieldOfView = 30, Parent = vp })
@@ -285,9 +311,10 @@ end
 -- Turns the crack ring into two glowing jagged cracks that climb the front from the bottom (world hatch).
 function EggModel.veins(self: Egg, color: Color3)
 	local half = #self.cracks // 2
+	local flat = if self.christmas then Vector3.new(0.85, 1, 0.85) else Vector3.one -- its shell is flatter in front
 	local function point(side: number, step: number): Vector3
 		local zig = if step % 2 == 0 then 0.17 else -0.17
-		return onSurface(side * 0.42 + zig, -0.85 + step * 0.3, 0.02).Position
+		return onSurface(side * 0.42 + zig, -0.85 + step * 0.3, 0.02).Position * flat
 	end
 	for i, seg in self.cracks do
 		local side = if i <= half then 1 else -1

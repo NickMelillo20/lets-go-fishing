@@ -2,13 +2,15 @@
 -- Collection Index. Tabs pick the variant (Normal, Shiny, Prismatic). Left: one block per ocean region, its
 -- 8 animals as cards in their rarity color (black silhouette and "???" until caught) over a progress bar.
 -- Right: the selected animal, big, and the region's completion reward with its claim button. Undiscovered
--- Secrets never show their silhouette.
+-- Secrets never show their silhouette. Under the regions of the Normal tab: the six animals of the paid Christmas Egg, in
+-- a block of their own that counts for no total, luck or reward.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Species = require(ReplicatedStorage.Shared.Config.Species)
 local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
@@ -18,6 +20,7 @@ local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sfx)
 local AnimalPreview = require(script.Parent.AnimalPreview)
 local EggModel = require(script.Parent.EggModel)
+local ChristmasEggView = require(script.Parent.ChristmasEggView)
 
 local claimAchievement = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimAchievement") :: RemoteEvent
 
@@ -49,6 +52,13 @@ for _, egg in AnimalStats.eggs do
 		return AnimalStats.rarity[a.rarity].order < AnimalStats.rarity[b.rarity].order
 	end)
 	byRegion[egg.id] = list
+end
+local XMAS = { id = "ChristmasEgg", name = "Christmas Egg", color = "#FF6A70", water = "#2F6FE0", deep = "#0C2A7A" }
+local eggAnimals: { [string]: any } = {} -- species id -> { chance, percent } (Config/Christmas.egg)
+byRegion[XMAS.id] = {}
+for _, e in Christmas.egg.animals do
+	eggAnimals[e.species] = e
+	table.insert(byRegion[XMAS.id], AnimalStats.species[e.species])
 end
 selected = byRegion[AnimalStats.eggs[1].id][1].id
 
@@ -150,7 +160,11 @@ local function card(parent: Instance, data: any, s: any, order: number)
 			ZIndex = 3,
 			Parent = b,
 		}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-		label(`+{NumberFormat.short(AnimalStats.indexIncome(data, s.id, variant))}/s`, {
+		-- an egg animal's coins depend on when it hatched: its share of your best fish is the same for all
+		local coins = if eggAnimals[s.id]
+			then `{eggAnimals[s.id].percent}%`
+			else `+{NumberFormat.short(AnimalStats.indexIncome(data, s.id, variant))}/s`
+		label(coins, {
 			Size = UDim2.fromScale(1, 1),
 			TextColor3 = Ui.colors.money,
 			ZIndex = 3,
@@ -202,12 +216,17 @@ local function regionBlock(list: Instance, data: any, egg: any, y: number)
 		ZIndex = 2,
 		Parent = side,
 	})
-	EggModel.new(color, {
+	local picture = {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.95, 0.48),
 		Parent = side,
-	})
+	}
+	if egg == XMAS then
+		ChristmasEggView(picture)
+	else
+		EggModel.new(color, picture)
+	end
 	label(`({math.floor(n / of * 100)}%)`, {
 		Position = UDim2.fromScale(0.05, 0.8),
 		Size = UDim2.fromScale(0.9, 0.15),
@@ -289,6 +308,24 @@ function details(parent: Instance, data: any)
 		Size = UDim2.fromScale(0.92, if tiny then 0.18 elseif small then 0.17 else 0.12),
 		Parent = top,
 	})
+	local fromEgg = eggAnimals[s.id]
+	if fromEgg then -- no region, no luck, no reward: the chance is the egg's own
+		label(`{XMAS.name}  {fromEgg.chance}%`, {
+			Position = UDim2.fromScale(0.04, if tiny then 0.8 elseif small then 0.65 else 0.765),
+			Size = UDim2.fromScale(0.92, if tiny then 0.17 elseif small then 0.16 else 0.1),
+			TextColor3 = color,
+			Parent = top,
+		})
+		if not tiny then
+			label(`{fromEgg.percent}% of your best fish's coins`, {
+				Position = UDim2.fromScale(0.04, if small then 0.81 else 0.87),
+				Size = UDim2.fromScale(0.92, if small then 0.16 else 0.09),
+				TextColor3 = Ui.colors.money,
+				Parent = top,
+			})
+		end
+		return
+	end
 	-- your real share of catches in this region at 1x luck: fish missing from the index are more common (indexBoost)
 	local entries, weights = Genetics.indexBoost(
 		egg.species,
@@ -401,7 +438,11 @@ function render(force: boolean?)
 	for _ in data.achievements do
 		claims += 1
 	end
-	local sig = `{variant}|{AnimalStats.discoveries(data)}|{claims}`
+	local eggFound = 0 -- not in discoveries()
+	for id in eggAnimals do
+		eggFound += if data.discovered[AnimalStats.discoveryKey(id, "None")] then 1 else 0
+	end
+	local sig = `{variant}|{AnimalStats.discoveries(data)}|{eggFound}|{claims}`
 	if not force and (sig == lastSig or Ui.scrolling(content, render)) then
 		return
 	end
@@ -424,6 +465,9 @@ function render(force: boolean?)
 			if small then t.label else `{t.icon} {t.label}`,
 			if on then t.color else Color3.fromHex("#6E7488"),
 			function()
+				if t.id ~= "None" and eggAnimals[selected] then
+					selected = byRegion[AnimalStats.eggs[1].id][1].id -- the egg animals have only the Normal tab
+				end
 				variant = t.id -- same layout per variant: the scroll stays on the region you were looking at
 				render(true)
 			end,
@@ -491,11 +535,15 @@ function render(force: boolean?)
 		Parent = content,
 	}, { Ui.corner(12), Ui.stroke(Ui.colors.ink, 3) })
 	local blockH = (if small then 84 else 112) * 2 + 8 + 44
+	local blocks = table.clone(AnimalStats.eggs) :: { any }
+	if variant == "None" then
+		table.insert(blocks, XMAS)
+	end
 	local list = Ui.make("ScrollingFrame", {
 		Position = UDim2.fromOffset(6, 6),
 		Size = UDim2.new(1, -10, 1, -12),
 		BackgroundTransparency = 1,
-		CanvasSize = UDim2.fromOffset(0, #AnimalStats.eggs * (blockH + 14)),
+		CanvasSize = UDim2.fromOffset(0, #blocks * (blockH + 14)),
 		ScrollBarThickness = 8,
 		Parent = holder,
 	})
@@ -510,10 +558,10 @@ function render(force: boolean?)
 	task.spawn(function()
 		while drawing == mine and list.Parent ~= nil do
 			local y, step = list.CanvasPosition.Y, blockH + 14
-			for i = math.max(1, y // step), math.min(#AnimalStats.eggs, (y + list.AbsoluteSize.Y) // step + 2) do
+			for i = math.max(1, y // step), math.min(#blocks, (y + list.AbsoluteSize.Y) // step + 2) do
 				if not built[i] then
 					built[i] = true
-					regionBlock(list, data, AnimalStats.eggs[i], (i - 1) * step)
+					regionBlock(list, data, blocks[i], (i - 1) * step)
 					break
 				end
 			end

@@ -21,6 +21,18 @@ local function fish(egg: string, id: string, name: string, baseIncome: number): 
 	}
 end
 
+-- An animal of the paid Christmas Egg (Christmas.egg): no region, so it never swims by and counts for no reward.
+-- baseIncome 1: its income is all in the animal's `bonus`, set when the egg hatches.
+local function eggAnimal(id: string, name: string): EventSpecies
+	return {
+		id = id,
+		name = name,
+		rarity = RARITY,
+		baseIncome = 1,
+		look = { plan = "blocks", body = "#E8313A", accent = "#FFFFFF", fin = "#1E9E4A" },
+	}
+end
+
 local Christmas = {
 	startsAt = 1797897600, -- 2026-12-22 00:00 UTC
 	endsAt = 1798286400, -- 2026-12-26 12:00 UTC: December 25 is over everywhere on Earth
@@ -32,6 +44,20 @@ local Christmas = {
 	tree = "ChristmasTree",
 	treePrismatic = 2, -- x Prismatic (and Celestial / Cosmic) chance while a tree stands in your tank; no stacking
 	reward = { luck = 2, coins = 2 }, -- forever, for all 32 fish (the tree is not needed)
+	-- Christmas Egg (Robux, user 2026-12-22; Shop section "christmasEgg", sold until endsAt, hatched any time).
+	-- chance = % of the eggs (adds up to 100; no luck, no lures). percent = its income, in % of your best fish without a
+	-- `bonus` when it hatches (Util/Christmas.eggIncome); that best fish counts as at least `floor` coins/s.
+	egg = {
+		animals = {
+			{ species = "EggElfFox", chance = 40, percent = 100 },
+			{ species = "EggSantaBear", chance = 27, percent = 150 },
+			{ species = "EggNutcrackerLion", chance = 18, percent = 200 },
+			{ species = "EggGingerbreadGriffin", chance = 10, percent = 300 },
+			{ species = "EggFrostPanther", chance = 4, percent = 500 },
+			{ species = "EggHollyDragon", chance = 1, percent = 1000 },
+		},
+		floor = 100,
+	},
 	species = {
 		fish("CoralCove", "SantaClownfish", "Santa Clownfish", 150),
 		fish("CoralCove", "GingerbreadCrab", "Gingerbread Crab", 200),
@@ -72,6 +98,12 @@ local Christmas = {
 			baseIncome = 100, -- it is for the Prismatic luck, not the coins
 			look = { plan = "tree", body = "#1E9E4A", accent = "#FFD23F", fin = "#E8313A", glow = true },
 		},
+		eggAnimal("EggElfFox", "Elf Fox"),
+		eggAnimal("EggSantaBear", "Santa Bear"),
+		eggAnimal("EggNutcrackerLion", "Nutcracker Lion"),
+		eggAnimal("EggGingerbreadGriffin", "Gingerbread Griffin"),
+		eggAnimal("EggFrostPanther", "Frost Panther"),
+		eggAnimal("EggHollyDragon", "Holly Dragon"),
 	} :: { EventSpecies },
 }
 

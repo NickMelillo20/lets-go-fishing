@@ -10,6 +10,7 @@ local Shop = require(Shared.Config.Shop)
 local LureConfig = require(Shared.Config.Lures)
 local Christmas = require(Shared.Config.Christmas)
 local Rarities = require(Shared.Config.Rarities)
+local ChristmasRules = require(Shared.Util.Christmas)
 local Formulas = require(Shared.Util.Formulas)
 local Genetics = require(Shared.Util.Genetics)
 local Lures = require(Shared.Util.Lures)
@@ -160,13 +161,35 @@ function Progress.prismaticEggEntries(data: any, luckBonus: number): (any, { Gen
 	return egg, Genetics.premiumEntries(Rarities, egg.rarityWeights, luck, cfg.topTiers, cfg.minTiers), luck
 end
 
+-- Christmas Egg: its animals in display order, with the income each would have if it hatched right now. One source for
+-- the server's roll (HatchService.christmasCandidate) and the odds the shop shows. chance and percent in %.
+export type EggEntry = { species: string, name: string, chance: number, percent: number, income: number }
+function Progress.christmasEggEntries(data: any): { EggEntry }
+	local best, out = AnimalStats.bestPlainIncome(data), {}
+	for _, e in Christmas.egg.animals do
+		table.insert(out, {
+			species = e.species,
+			name = AnimalStats.speciesName(e.species),
+			chance = e.chance,
+			percent = e.percent,
+			income = ChristmasRules.eggIncome(Christmas.egg, best, e.percent),
+		})
+	end
+	return out
+end
+
+-- May this shop item be offered now? False only for the Christmas section outside the event.
+function Progress.onSale(item: any, now: number): boolean
+	return item.section ~= "christmasEgg" or ChristmasRules.active(Christmas, now)
+end
+
 -- Adds each granted boost's seconds on top of any time left.
 function Progress.grant(data: any, grants: { [string]: number }, now: number)
 	for id, n in grants do
 		if id == "superCast" then
 			data.superCasts = (data.superCasts or 0) + n -- tokens, not seconds
-		elseif id == "prismaticEggs" then
-			data.prismaticEggs = (data.prismaticEggs or 0) + n -- tokens, not seconds
+		elseif id == "prismaticEggs" or id == "christmasEggs" then
+			data[id] = (data[id] or 0) + n -- tokens, not seconds
 		else
 			data.boosts[id] = math.max(data.boosts[id] or 0, now) + n
 		end
@@ -199,8 +222,8 @@ end
 local function excessSet(data: any, pick: any, extra: any?, extraUid: string?): { [string]: boolean }
 	local fish = {}
 	local function add(uid: string, a: any)
-		if a.species == Christmas.tree then
-			return -- low income, but never "extra": it doubles the Prismatic chance
+		if AnimalStats.keepsake(a.species) then
+			return -- never "extra"
 		end
 		table.insert(fish, {
 			uid = uid,
@@ -251,6 +274,9 @@ function Progress.describeGrants(grants: { [string]: number }, sep: string?): st
 	end
 	if grants.prismaticEggs then
 		table.insert(parts, `🥚 {grants.prismaticEggs} Prismatic Eggs`)
+	end
+	if grants.christmasEggs then
+		table.insert(parts, `🎄 {grants.christmasEggs} Christmas Egg{if grants.christmasEggs == 1 then "" else "s"}`)
 	end
 	return table.concat(parts, sep or " + ")
 end

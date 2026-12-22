@@ -42,8 +42,8 @@ Funnel.EVENTS = {
 	fish_picked = 112, -- region x rarity
 	fish_got_away = 16,
 	dive_closed = 32,
-	hatch = 126, -- source x rarity x shine
-	new_index_entry = 112,
+	hatch = 133, -- source x rarity x shine (Christmas: only cast x shine and christmas_egg)
+	new_index_entry = 128, -- region x rarity
 	catch_outcome = 4,
 	super_cast = 3,
 	free_item_claimed = 4,
@@ -67,9 +67,9 @@ Funnel.EVENTS = {
 	boost_started = 4,
 	-- menus and Robux
 	panel_opened = 12,
-	shop_item_viewed = 20,
-	buy_cancelled = 20,
-	robux_purchase = 20,
+	shop_item_viewed = 30, -- Config/Shop items
+	buy_cancelled = 30,
+	robux_purchase = 30,
 	setting_changed = 10,
 	plot_visit = 1,
 	-- session

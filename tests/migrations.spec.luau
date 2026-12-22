@@ -193,6 +193,15 @@ return function(test)
 		end
 	end)
 
+	test("10 -> 11: Christmas Egg tokens start at 0, nothing else changes", function()
+		local animal = { species = "SantaClownfish", bonus = 5 }
+		local save = { schemaVersion = 10, prismaticEggs = 3, coins = 7, animals = { a = animal } }
+		local out = assert(Migrations.run(save))
+		assert(out.schemaVersion == Migrations.CURRENT and out.christmasEggs == 0)
+		assert(out.prismaticEggs == 3 and out.coins == 7 and out.animals.a.bonus == 5)
+		assert(assert(Migrations.run({ schemaVersion = 10, christmasEggs = 4 })).christmasEggs == 4)
+	end)
+
 	test("a new save starts at the current version with 0 m of Reach", function()
 		local Template = require("../src/server/Data/Template")
 		local out = Migrations.run(Template)
