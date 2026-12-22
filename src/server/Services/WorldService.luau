@@ -385,6 +385,37 @@ local function buildDock(map: Folder)
 		end
 	end
 
+	-- lanterns on the four dock corners, hanging outward over the water (the client swings them: AquariumLife)
+	for _, z in { LAKE_NEAR - 2, LAKE_NEAR - DOCK_LENGTH + 4 } do
+		for _, x in { -1, 1 } do
+			local function piece(name: string, size: Vector3, at: Vector3, color: string, parent: Instance): Part
+				return part({
+					Name = name,
+					Size = size,
+					Position = at,
+					Color = Color3.fromHex(color),
+					Material = Enum.Material.SmoothPlastic,
+					CanCollide = false, -- never in the way on the dock
+					CanQuery = false,
+					CastShadow = false,
+					Parent = parent,
+				})
+			end
+			piece("LampPost", Vector3.new(0.7, 6, 0.7), Vector3.new(x * 6.4, 4, z), "#B27D52", map)
+			piece("LampArm", Vector3.new(2.2, 0.5, 0.5), Vector3.new(x * 7.2, 6.8, z), "#B27D52", map)
+			local lantern = Instance.new("Model")
+			lantern.Name = "Lantern"
+			piece("Cap", Vector3.new(1.4, 0.4, 1.4), Vector3.new(x * 8, 6.2, z), "#FF6B5E", lantern)
+			local glow = piece("Glow", Vector3.new(1, 1.2, 1), Vector3.new(x * 8, 5.4, z), "#FFC75A", lantern)
+			glow.Material = Enum.Material.Neon
+			lantern.WorldPivot = CFrame.new(x * 8, 6.6, z) -- the hook
+			lantern:SetAttribute("Sway", 9)
+			lantern:AddTag("Lantern")
+			lantern.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			lantern.Parent = map
+		end
+	end
+
 	local sign = part({
 		Name = "DockSign",
 		Size = Vector3.new(1, 1, 1),

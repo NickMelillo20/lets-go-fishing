@@ -1,9 +1,11 @@
 --!strict
--- The hatch of one catch, staged on the fishing dock with the lake behind it: the egg bursts out of the planks in a
--- star of light with its odds over it, higher for a rarer fish. The fish's tag climbs once, a new color per tag: GOOD,
+-- The hatch of one catch, staged on the fishing dock with the lake behind it. First the luck roll (LuckRoll): what made you
+-- lucky on this catch, multiplied up to a total. Then the egg bursts out of the planks in a star of light with its odds
+-- over it (server numbers, result.climb), higher for a rarer fish. The fish's tag climbs once, a new color per tag: GOOD,
 -- GREAT, SUPER, ... up to the tag it really has (Config/Grades), so no color shows twice. Shiny or better, a mutation
--- and a size that is not Normal pop as extras under the tag. Each stage the egg trembles and swells, pops, gets larger
--- and the number counts up, until it stands on the real odds. Then it shakes itself to pieces and the fish jumps out.
+-- and a size that is not Normal pop as extras under the tag. Each stage the egg trembles and swells, pops, spins, gets
+-- larger, the camera moves in and the number counts up. A held tremble runs it to the full odds, then the egg bursts and
+-- the fish jumps out.
 -- The rarity of the fish is not announced: you picked the fish, so you know it.
 -- Everything here is local; the server result is already final.
 -- Timings: Economy.reveal (the server uses the same numbers through Progress.revealSeconds).
@@ -19,9 +21,6 @@ local Workspace = game:GetService("Workspace")
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local LuckWords = require(ReplicatedStorage.Shared.Config.LuckWords)
-local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
-local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
-local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
@@ -32,6 +31,7 @@ local Cover = require(script.Parent.Cover)
 local Toasts = require(script.Parent.Toasts)
 local EggModel = require(script.Parent.EggModel)
 local Fx = require(script.Parent.RevealFx)
+local LuckRoll = require(script.Parent.LuckRoll)
 
 local CFG = Economy.reveal
 local FISH_SIZE = 6.4 -- studs, longest side: every species fills the shot the same
@@ -41,14 +41,16 @@ local WHITE = Color3.new(1, 1, 1)
 -- on the dock's planks (WorldService buildDock), in front of where you cast; -Z is toward the camera
 local STAGE = CFrame.lookAlong(Vector3.new(0, 1, -63), Vector3.zAxis)
 
-local function chance(entries: { any }, id: string): number
-	for _, c in Genetics.chances(entries) do
-		if c.id == id then
-			return c.chance
-		end
-	end
-	return 1
-end
+-- by rarity order; Common and Uncommon share one, Rare and Epic too
+local REVEAL_SOUND = {
+	"reveal_common",
+	"reveal_common",
+	"reveal_rare",
+	"reveal_rare",
+	"reveal_legendary",
+	"reveal_mythic",
+	"reveal_secret",
+}
 
 local function oneInText(n: number): string
 	return `1 in {NumberFormat.odds(n)}`
@@ -104,6 +106,7 @@ end
 
 -- Loose pieces thrown outward from `at`; gravity does the rest.
 local function throw(parent: Instance, at: Vector3, colors: { Color3 }, count: number, size: number, force: number)
+	count = Fx.few(count)
 	local rng = Random.new()
 	for i = 1, count do
 		local a = i / count * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
@@ -148,6 +151,8 @@ local function vignette(screen: ScreenGui): Frame
 	return holder
 end
 
+local tickedAt = 0 -- os.clock() of the last count tick: at most 14 a second
+
 local HatchStage = {}
 local playing = 0
 
@@ -163,11 +168,10 @@ local function perform(result: any, undo: { () -> () })
 	local shineColor = if shine.color then Color3.fromHex(shine.color) else rarityColor
 	local gradeRank = AnimalStats.gradeRank(animal.grade)
 	local calm = Ui.calm()
-	-- the stages, in order; `mult` = how many times rarer each one makes the catch
+	-- the stages, in order; `odds` = the number each one counts up to
 	type Stage = {
 		name: string,
 		color: Color3,
-		mult: number,
 		quality: string?,
 		extra: boolean?, -- shown under the tag, not instead of it
 		recolor: boolean?, -- the egg takes the color
@@ -181,9 +185,8 @@ local function perform(result: any, undo: { () -> () })
 		table.insert(steps, {
 			name = g.id:upper(),
 			color = Color3.fromHex(g.color),
-			mult = if i == 1 then 1 else AnimalStats.grades[i - 1].weight / g.weight,
 			recolor = true,
-			grow = 0.05,
+			grow = 0.09,
 			seconds = if i == gradeRank then CFG.climb else CFG.charge, -- the real tag gets its moment
 			odds = 1,
 		})
@@ -192,7 +195,6 @@ local function perform(result: any, undo: { () -> () })
 		table.insert(steps, {
 			name = shine.name:upper(),
 			color = shineColor,
-			mult = if result.prismaticEgg then 1 else shine.oneIn, -- a Prismatic Egg: certain, not in its odds
 			quality = shineId, -- the egg takes its look
 			extra = true,
 			grow = 0.1,
@@ -204,7 +206,6 @@ local function perform(result: any, undo: { () -> () })
 		table.insert(steps, {
 			name = animal.mutation:upper(),
 			color = Color3.fromHex(AnimalStats.mutation[animal.mutation].color),
-			mult = chance(Mutations, "None") / chance(Mutations, animal.mutation),
 			extra = true,
 			grow = 0.08,
 			seconds = CFG.climb,
@@ -215,29 +216,19 @@ local function perform(result: any, undo: { () -> () })
 		table.insert(steps, {
 			name = animal.size:upper(),
 			color = Color3.fromHex("#8FE9FF"),
-			mult = chance(Sizes, "Normal") / chance(Sizes, animal.size),
 			extra = true,
 			grow = (AnimalStats.size[animal.size].scale - 1) * 0.35, -- a Tiny one shrinks the egg
 			seconds = CFG.climb,
 			odds = 1,
 		})
 	end
-	local total = 1
-	for _, step in steps do
-		total *= step.mult
-	end
-	-- the number over the egg: it starts part of the way to the fish's own chance, so a rarer fish starts higher. The
-	-- tags count up the rest of that and their own part, and the last stage lands on the server's odds.
+	-- the number over the egg: the server's own list, the odds at x1 luck (HatchService oddsClimb). It starts on the odds of the species, every
+	-- stage multiplies in the part it shows, and the tremble before the burst adds the plain parts: finalOdds.
 	local finalOdds: number? = result.oneIn -- nil for a gift: no odds to show
-	local baseOdds = math.max(1, (finalOdds or 1) / total)
-	local startOdds = baseOdds ^ 0.6
-	local reached = 1
+	local climb: { number } = result.climb or {}
+	local startOdds = climb[1] or 1
 	for i, step in steps do
-		reached *= step.mult
-		local share = if total > 1 then math.log(reached) / math.log(total) else 1
-		step.odds = startOdds
-			* (baseOdds / startOdds) ^ math.min(1, i / gradeRank)
-			* ((finalOdds or 1) / baseOdds) ^ share
+		step.odds = climb[i + 1] or 1
 	end
 	local shakeOn = not calm and (State.data == nil or State.data.settings.screenShake ~= false)
 
@@ -263,8 +254,16 @@ local function perform(result: any, undo: { () -> () })
 	camera.FieldOfView = 50
 	local eye = (origin * CFrame.new(-3, 4.6, -12.5)).Position
 	local home = CFrame.lookAt(eye, ground + Vector3.new(0, 3.4, 0))
-	local back = 1.3 -- the camera pulls away while the egg ranks up; it only drifts, never shakes
-	local backGoal = 1.3 -- room above the egg for the odds
+	-- the camera moves in with every stage while the egg grows; it only drifts, never shakes
+	local back, backGoal = 1.36, 1.36
+	local aim, aimGoal = 3.4, 3.4 -- studs over the planks
+	local function frameEgg(size: number, step: number)
+		local top = 2.75 * EGG_SCALE * size + 2.1 -- the crown and the number on it
+		local fill = math.min(0.76, 0.42 + 0.042 * step) -- share of the screen height, inside the black bars
+		backGoal = top / (fill * 2 * math.tan(math.rad(25))) / 12.9
+		aimGoal = top / 2
+	end
+	frameEgg(1, 0)
 	local pop, popShown = 0, 0 -- camera pop: a fast zoom in (degrees) that eases back out. Never sideways
 
 	local drift = 0
@@ -431,11 +430,7 @@ local function perform(result: any, undo: { () -> () })
 			word.Text = text
 		end
 		shimmer(word, color)
-		Sfx.play("tick", 1 + step * 0.16)
-		Sfx.play("pop", 0.9 + step * 0.08)
-		if step >= 3 then
-			Sfx.play("boom", 0.9 + step * 0.06)
-		end
+		Sfx.play("egg_rankup", 0.9 + step * 0.08)
 		pop = if shakeOn then 6 + step * 0.7 else 0
 		flash(color, 0.25 + step * 0.04)
 		if not calm then
@@ -479,6 +474,7 @@ local function perform(result: any, undo: { () -> () })
 		Parent = screen,
 	}).Activated
 		:Connect(press)
+	local luckFrame: ((number) -> ())? = nil -- the docked luck total's moving rainbow
 	local conns = {
 		UserInputService.InputBegan:Connect(function(input)
 			if input.KeyCode == Enum.KeyCode.ButtonA then
@@ -490,6 +486,10 @@ local function perform(result: any, undo: { () -> () })
 			popShown += (pop - popShown) * (1 - math.exp(-40 * dt))
 			local ease = 1 - math.exp(-5 * dt)
 			back += (backGoal - back) * ease
+			aim += (aimGoal - aim) * ease
+			if luckFrame then
+				luckFrame(os.clock())
+			end
 			drift += if calm then 0 else dt * 0.035 -- a slow walk around the egg
 			eye = (
 				origin
@@ -499,11 +499,20 @@ local function perform(result: any, undo: { () -> () })
 			for _, g in bands do
 				g.Offset = Vector2.new((os.clock() * 0.9) % 2 - 1, 0)
 			end
-			home = CFrame.lookAt(eye, ground + Vector3.new(0, 3.4, 0))
+			home = CFrame.lookAt(eye, ground + Vector3.new(0, aim, 0))
 			camera.CFrame = home
 			camera.FieldOfView = 50 - popShown
 		end),
 	}
+	-- the character died or was replaced: straight to the end, everything is put back
+	local function abort()
+		skipped, closed = true, true
+	end
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		table.insert(conns, humanoid.Died:Connect(abort))
+	end
+	table.insert(conns, player.CharacterRemoving:Connect(abort))
 	table.insert(undo, function()
 		closed = true
 		for _, c in conns do
@@ -552,6 +561,23 @@ local function perform(result: any, undo: { () -> () })
 
 	RunService.RenderStepped:Wait() -- one frame with the camera in place, then lift the cover
 	Cover.hide(0.2)
+
+	-- 0. the luck roll: what made this catch lucky (server list), then its total stays in the top bar
+	if result.luck then
+		luckFrame = LuckRoll.play({
+			screen = screen,
+			pieces = result.luck,
+			seconds = Progress.luckSeconds(animal, result.luck),
+			calm = calm,
+			run = run,
+			skipped = function()
+				return skipped
+			end,
+			kick = function(amount: number)
+				pop = if shakeOn then amount else 0
+			end,
+		})
+	end
 
 	-- 1. the egg drops in and slams into the ground
 	local eggColor = Color3.fromHex("#FFF1D6") -- plain, not the region color: that could be the color of a tag
@@ -623,8 +649,7 @@ local function perform(result: any, undo: { () -> () })
 		twinkle.Parent = lure.shell[1]
 
 		if not skipped and not calm then
-			throw(folder, ground, { WHITE, eggColor:Lerp(WHITE, 0.7), Color3.fromHex("#DDF4FF") }, 14, 1.5, 34)
-			Sfx.play("boom", 1.3)
+			throw(folder, ground, { WHITE, eggColor:Lerp(WHITE, 0.7), Color3.fromHex("#DDF4FF") }, 22, 2.1, 36)
 			pop = if shakeOn then 8 else 0
 		end
 		run(CFG.slam, function(k) -- up out of the ground, past its size, then down on it with a squash
@@ -635,12 +660,12 @@ local function perform(result: any, undo: { () -> () })
 				if calm then 1 else 1 + 0.25 * math.sin(k * math.pi),
 				0
 			)
-			glow.GroupTransparency = 1 - 0.45 * k
+			glow.GroupTransparency = 1 - 0.6 * k
 			spokes.Rotation = os.clock() * 40
 		end)
 		grow = 1
 		if not skipped then
-			Sfx.play("pop", 0.7)
+			Sfx.play("egg_slam", 1)
 			pop = if shakeOn then 5 else 0
 			if not calm then
 				Fx.shockwave(screen, middle(), WHITE, 900)
@@ -674,6 +699,17 @@ local function perform(result: any, undo: { () -> () })
 					* CFrame.new(0, 0.03, 1.8 + long / 2),
 				Ui.colors.ink
 			)
+		end
+
+		-- white flash of the shell on every rank-up
+		local function whiten()
+			local h = Instance.new("Highlight")
+			h.FillColor, h.FillTransparency, h.OutlineTransparency = WHITE, 0, 1
+			h.DepthMode = Enum.HighlightDepthMode.Occluded
+			h.Adornee = shell
+			h.Parent = folder
+			Fx.tween(h, 0.25, { FillTransparency = 1 })
+			Debris:AddItem(h, 0.3)
 		end
 
 		-- 2. it settles: one soft wobble
@@ -720,11 +756,12 @@ local function perform(result: any, undo: { () -> () })
 					light.Brightness = 0.5 + strength * 0.05 -- more burns the egg out to white
 					spokes:Destroy()
 					spokes = Fx.rays(glow, stage.color:Lerp(WHITE, 0.15), UDim2.fromScale(0.5, 0.5), 600)
-					backGoal = 1.3 + (size - 1) * 0.9
+					frameEgg(size, step)
 					if not skipped then
 						burst(stage.name, stage.color, strength, stage.extra)
 						punch(stage.color)
 						if not calm then
+							whiten()
 							oddsScale.Scale = 1.9
 							Fx.tween(oddsScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
 							Fx.stickers(screen, middle(), 4 + strength, 230 + strength * 25)
@@ -749,7 +786,9 @@ local function perform(result: any, undo: { () -> () })
 							then 0
 							else 0.4 * size * math.min(1, since / 0.08) * math.exp(-6 * math.max(0, since - 0.08))
 					)
-				turned = turnedFrom + side * 0.7 * out
+				-- a full spin for the parts that count, half of one for the tags on the way
+				local spin = if calm then 0 elseif stage.seconds >= CFG.climb then math.pi * 2 else math.pi
+				turned = turnedFrom + side * (0.7 + spin) * out
 				-- jelly: it hops, stretched tall, lands flat and wobbles out
 				local hop = math.min(1, e / 0.45)
 				local jelly = if e < 0.45
@@ -762,6 +801,10 @@ local function perform(result: any, undo: { () -> () })
 				end
 				local done = math.min(1, since / math.min(0.55, stage.seconds * 0.5))
 				count(if done >= 1 then to else from * (to / from) ^ done, stage.color)
+				if done < 1 and not skipped and os.clock() - tickedAt > 0.07 then
+					tickedAt = os.clock()
+					Sfx.play("count_tick", 0.9 + 0.5 * done)
+				end
 				spokes.Rotation = os.clock() * (40 + step * 20)
 			end)
 			grow = size
@@ -772,7 +815,7 @@ local function perform(result: any, undo: { () -> () })
 		for i = 1, last do
 			lure:crack(i / last)
 			if not skipped then
-				Sfx.play("tick", 0.6 + i * 0.15)
+				Sfx.play("egg_wobble", 0.8 + i * 0.15)
 				pop = if shakeOn then 2 + i else 0
 				local chips = { lure.color, Color3.fromHex("#FFE45C") }
 				throw(folder, ground + Vector3.new(0, 2.5, 0), chips, if calm then 0 else 4 + i * 2, 0.45, 14)
@@ -791,6 +834,21 @@ local function perform(result: any, undo: { () -> () })
 			end)
 		end
 
+		-- it holds still but for a tremble that tightens, while the number runs up to the full odds of this fish
+		if not skipped then
+			Sfx.play("egg_charge", 1)
+		end
+		local lastColor = steps[#steps].color -- never empty: every fish has a tag
+		run(CFG.tremble, function(k)
+			local shake = if calm then 0 else math.sin(os.clock() * 60) * (0.03 + 0.05 * k)
+			setEgg(0, if calm then 1 else 1 - 0.1 * k, shake)
+			if finalOdds then
+				count(if k >= 1 then finalOdds else shownOdds * (finalOdds / shownOdds) ^ k, lastColor)
+			end
+			light.Brightness = 0.7 + 0.5 * k
+			spokes.Rotation = os.clock() * 160
+		end)
+
 		-- a great one holds its breath: the lights go down, two heartbeats, then it goes off
 		if rarity.order >= 5 and not skipped then
 			Fx.tween(mood, 0.25, { Brightness = -0.22, Saturation = -0.3 })
@@ -799,7 +857,7 @@ local function perform(result: any, undo: { () -> () })
 				local beat = k * 3 % 1
 				if not skipped and beats < 3 and k * 3 >= beats then
 					beats += 1
-					Sfx.play("pop", 0.45 + beats * 0.1)
+					Sfx.play("egg_wobble", 0.5 + beats * 0.1)
 					pop = if shakeOn then 2 + beats * 2 else 0
 				end
 				local thump = if calm then 0 else math.exp(-6 * beat) * (1 + k)
@@ -815,8 +873,7 @@ local function perform(result: any, undo: { () -> () })
 			local shards = { lure.color, lure.color, lure.color:Lerp(WHITE, 0.5) }
 			throw(folder, ground + Vector3.new(0, 1.5, 0), shards, if calm then 8 else 40, 1.1, 34)
 			punch(WHITE)
-			Sfx.play("pop", 1)
-			Sfx.play("boom", 1)
+			Sfx.play("egg_burst", 1)
 			pop = if shakeOn then 11 else 0
 			flash(WHITE, 0.6, 0)
 			if not calm then
@@ -838,7 +895,6 @@ local function perform(result: any, undo: { () -> () })
 				lure.top[1].AssemblyAngularVelocity = Vector3.new(7, 3, -5)
 			end
 		end
-		backGoal = 1
 		shell:Destroy()
 		board:Destroy()
 		for _, c in folder:GetChildren() do
@@ -855,6 +911,7 @@ local function perform(result: any, undo: { () -> () })
 		anchor.CFrame = CFrame.new(ground + Vector3.new(0, 6.4 + bob + up, 0))
 	end
 	edges.Visible = true
+	backGoal, aimGoal = 1, 3.4
 	count(finalOdds or 1, if #steps > 0 then steps[#steps].color else WHITE)
 	odds.Rotation = 0
 	fish.model.Parent = folder
@@ -897,7 +954,7 @@ local function perform(result: any, undo: { () -> () })
 			shownBefore = shown
 			title.MaxVisibleGraphemes = shown
 			if not skipped then
-				Sfx.play("tick", 1.4)
+				Sfx.play("count_tick", 1.4)
 			end
 		end
 	end)
@@ -929,7 +986,16 @@ local function perform(result: any, undo: { () -> () })
 		and data ~= nil
 		and Progress.isExcess(data, animal, result.uid)
 	local lift = if choosing then -34 else 0 -- room for the KEEP / SELL row under the numbers
-	line(`+{NumberFormat.short(AnimalStats.income(animal))}/s`, 0.79, 0.07, Ui.colors.money, lift)
+	-- one after the other: the rarity with the name, then what it earns
+	local function popIn(label: TextLabel, wait: number)
+		if calm then
+			return
+		end
+		local s = Ui.make("UIScale", { Scale = 0, Parent = label })
+		task.delay(wait, Fx.tween, s, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	popIn(under, 0)
+	popIn(line(`+{NumberFormat.short(AnimalStats.income(animal))}/s`, 0.79, 0.07, Ui.colors.money, lift), 0.2)
 	if result.oneIn and result.oneIn > 1 then
 		line(oneInText(result.oneIn), 0.845, 0.04, Ui.colors.muted, lift)
 	end
@@ -946,7 +1012,7 @@ local function perform(result: any, undo: { () -> () })
 			Parent = screen,
 		})
 		local slam = Ui.make("UIScale", { Parent = word })
-		Sfx.play("boom", 1.2)
+		Sfx.play("luck_total", 1)
 		run(if calm then 0 else 0.3, function(k) -- slams in from big and settles
 			slam.Scale = 1 + 0.8 * (1 - k) ^ 3
 		end)
@@ -987,6 +1053,7 @@ local function perform(result: any, undo: { () -> () })
 				return
 			end
 			result.sold = true -- also blocks a second press while the server answers
+			Sfx.play("sell")
 			selling = true
 			row.Visible = false
 			ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SellFish"):FireServer(result.uid)
@@ -1009,8 +1076,6 @@ local function perform(result: any, undo: { () -> () })
 				closed = true
 				return
 			end
-			Sfx.play("pop", 1.5)
-			Sfx.play("tick", 1.8)
 			Fx.shockwave(screen, at, Ui.colors.money, 700)
 			Fx.sparks(screen, at, Ui.colors.money, 24, 300)
 			Ui.leadIcon(line(`SOLD  +{NumberFormat.short(price)}`, 1, 0.07, Ui.colors.money, -48), "moneybag")
@@ -1059,16 +1124,14 @@ local function perform(result: any, undo: { () -> () })
 	local shineLight = Instance.new("PointLight")
 	shineLight.Color, shineLight.Range, shineLight.Brightness = rarityColor, 18, if rarity.order <= 2 then 0.8 else 2
 	shineLight.Parent = base
-	Sfx.play("pop", 1.1)
-	if rarity.order >= 4 or gradeRank >= 5 or shineId ~= "None" then
-		Sfx.play("boom", 1)
-	end
+	Sfx.play(REVEAL_SOUND[rarity.order] or "reveal_common", 1)
 	pop = if shakeOn then 3 + rarity.order else 0
 	if not calm then
 		titleScale.Scale = 1.3
 		Fx.tween(titleScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 		Fx.shockwave(screen, middle(), rarityColor, 1100)
 		Fx.sparks(screen, middle(), rarityColor, 14 + rarity.order * 4, 260 + rarity.order * 30)
+		Sfx.play("confetti", 1)
 		for _ = 1, if rarity.order >= 5 then 3 else 1 do
 			Fx.confetti(screen, rarityColor)
 		end

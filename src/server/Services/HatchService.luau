@@ -22,23 +22,21 @@ local Net = require(script.Parent.Parent.Net)
 
 local rng = Random.new()
 
-local function chanceOf(entries: { Genetics.Entry }, id: string): number
-	for _, c in Genetics.chances(entries) do
-		if c.id == id then
-			return c.chance
-		end
-	end
-	return 1
-end
-
--- Odds of this exact rarity + mutation + size + tag at the egg's luck, shown as "1 in X" on the reveal.
--- c.entries: the tier odds it really rolled on (index boost or Prismatic Egg); c.sizes / c.grades: Prismatic Egg.
-local function oneIn(c: any, r: any): number
-	local p = chanceOf(c.entries or Genetics.rarityEntries(Rarities, c.egg.rarityWeights, c.luck, nil), r.rarity)
-		* chanceOf(Mutations, r.mutation)
-		* chanceOf(c.sizes or Sizes, r.size)
-		* chanceOf(c.grades or Grades, r.grade)
-	return math.max(1, math.floor(1 / p + 0.5))
+-- "1 in X" on the reveal = the odds of this exact fish AT X1 LUCK, as the numbers the hatch counts through
+-- (Genetics.oddsClimb). No luck, cast grade, index boost, pity or starter boost: the same fish has the same number for
+-- every player, like the chances in the Index. It is not the player's own chance, so no text may call it that.
+-- A Prismatic Egg is the exception: it uses its own tables, the ones on its shop card (c.entries, c.sizes, c.grades).
+local function oddsClimb(c: any, animal: any): { number }
+	return Genetics.oddsClimb({
+		tiers = c.entries or Genetics.rarityEntries(Rarities, c.egg.rarityWeights, 1, nil),
+		speciesWeights = c.egg.species,
+		speciesRarity = AnimalStats.speciesRarity,
+		grades = c.grades or Grades,
+		mutations = Mutations,
+		sizes = c.sizes or Sizes,
+		-- Prismatic Egg: the variant is certain, so it adds nothing
+		shine = if c.prismatic then 1 else Genetics.shineChance(Shines, animal.shine, 1),
+	}, animal)
 end
 
 local ANNOUNCE_SHARE = 0.05 -- a tier announces only where it is at most 1 in 20 of the region's catches
@@ -99,22 +97,12 @@ function HatchService.candidate(
 		perFound = Economy.fishing.indexBoost,
 		nextNumber = nextNumber,
 	})
-	local shownEntries = entries
-	if found then
-		shownEntries = Genetics.indexBoost(
-			egg.species,
-			AnimalStats.speciesRarity,
-			Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil),
-			found,
-			Economy.fishing.indexBoost
-		)
-	end
 	return {
 		animal = { species = r.species, rarity = r.rarity },
 		egg = egg,
 		luck = luck,
 		shineMult = shineMult or 1,
-		entries = shownEntries,
+		entries = entries, -- nil for a normal catch
 	}
 end
 
@@ -144,16 +132,13 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		grade = q.grade,
 		at = os.time(),
 	}
-	if c.prismatic then -- Prismatic Egg: the variant is certain, so it adds nothing to the "1 in X" shown
+	if c.prismatic then
 		animal.shine = "Prismatic"
 		animal.bonus = Economy.prismaticEgg.bonus
 		q.shine = "Prismatic"
 	end
-	local odds = oneIn(c, animal)
-	local shine = AnimalStats.shine[animal.shine]
-	if shine.oneIn > 1 and not c.prismatic then
-		odds = math.floor(odds * shine.oneIn / c.shineMult + 0.5)
-	end
+	local climb = oddsClimb(c, animal)
+	local odds = climb[#climb]
 	local uid = HttpService:GenerateGUID(false)
 	data.animals[uid] = animal
 	local order = AnimalStats.rarity[animal.rarity].order
@@ -199,7 +184,9 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 	return {
 		uid = uid,
 		animal = animal,
-		oneIn = odds,
+		oneIn = odds, -- odds at x1 luck (oddsClimb)
+		climb = climb, -- the numbers the hatch counts through, the last one is oneIn
+		luck = c.pieces, -- Progress.luckPieces of the roll, for the luck roll before the hatch
 		quality = { shine = q.shine, size = q.size, mutation = q.mutation, grade = q.grade },
 		newShine = new,
 		newDiscovery = new,

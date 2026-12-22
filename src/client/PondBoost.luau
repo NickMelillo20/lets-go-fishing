@@ -1,5 +1,6 @@
 --!strict
--- AFK pond pop-up: a round "2x REACH!" button at a random spot; claiming it doubles Reach for a few seconds.
+-- AFK pond pop-up: a round "2x REACH!" button, at a random spot near the middle (touch: a fixed
+-- spot at the bottom right, see place); claiming it doubles Reach for a few seconds.
 -- The server opens and closes offers and counts the boost down in the player's PondBoost attribute.
 
 local Players = game:GetService("Players")
@@ -35,7 +36,7 @@ local function claim()
 		return
 	end
 	hide()
-	Sfx.play("pop")
+	Sfx.play("pond_boost")
 	claimRemote:FireServer()
 end
 
@@ -79,6 +80,36 @@ local activeLabel = Ui.label("", {
 	Parent = screen,
 })
 
+-- Touch: the button (and the countdown that follows a claim) sit at the bottom right, above the hotbar and left of the
+-- HUD's x2 REACH card and boost timers. The jump button is hidden while pond fishing, but it is back when the player
+-- stands in the pond without fishing, so its widest layout in Roblox's TouchJump is kept clear too (left edge 136 px in
+-- on phones, 220 px on tablets). Without the card (2x Reach owned) the real corner is free.
+local function place()
+	local touch, portrait = Ui.input == "Touch", Ui.portrait()
+	if not touch then
+		activeLabel.AnchorPoint = Vector2.new(0.5, 0)
+		activeLabel.Position = UDim2.fromScale(0.5, 0.22)
+		activeLabel.Size = UDim2.new(0.5, 0, 0, 36)
+		return
+	end
+	local s = Ui.scaleFactor()
+	local view = workspace.CurrentCamera.ViewportSize
+	local right = math.max(14 + 220 * s, if math.min(view.X, view.Y) <= 500 then 140 else 224)
+	local bottom = if portrait then 172 else 16 + 78 * s -- over the LEAVE button / over the hotbar
+	if not portrait and player:GetAttribute("PondFishing") == true and player:GetAttribute("Reach2x") == true then
+		right, bottom = 14, 12
+	end
+	button.AnchorPoint = Vector2.new(1, 1)
+	button.Position = UDim2.new(1, -right, 1, -bottom - 22) -- 22: the timer bar under it
+	activeLabel.AnchorPoint = Vector2.new(1, 1)
+	activeLabel.Position = UDim2.new(1, -right, 1, -bottom)
+	activeLabel.Size = UDim2.fromOffset(130, 26)
+end
+Ui.onInput(place)
+screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+player:GetAttributeChangedSignal("PondFishing"):Connect(place)
+player:GetAttributeChangedSignal("Reach2x"):Connect(place)
+
 -- window = seconds the offer stays open, 0 = the server dropped it
 offerRemote.OnClientEvent:Connect(function(window: number)
 	hide()
@@ -87,7 +118,9 @@ offerRemote.OnClientEvent:Connect(function(window: number)
 	end
 	local size = math.max(72, 120 * Ui.scaleFactor())
 	button.Size = UDim2.fromOffset(size, size)
+	button.AnchorPoint = Vector2.new(0.5, 0.5)
 	button.Position = UDim2.fromScale(rng:NextNumber(0.42, 0.62), rng:NextNumber(0.4, 0.58))
+	place()
 	button.Visible = true
 	if Ui.calm() then
 		scale.Scale = 1

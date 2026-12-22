@@ -60,6 +60,54 @@ function Progress.luckBonus(data: any, now: number, passLuck: number, eventLuck:
 		* eventLuck
 end
 
+-- What multiplied your luck for one roll, for the luck roll before the hatch (client LuckRoll): { id, mult } in the order
+-- they are played, at most 2 decimals each, so the total shown is exactly their product. The rod counts with
+-- the luck shown on it (like the HUD); anything at x1 is left out. extras: the caller's own (cast grade, super cast, Prismatic Egg).
+export type LuckPiece = { id: string, mult: number }
+function Progress.luckPieces(
+	data: any,
+	depth: number,
+	now: number,
+	passLuck: number,
+	eventLuck: number,
+	extras: { LuckPiece }
+): { LuckPiece }
+	local rod = AnimalStats.rod(data)
+	local all: { LuckPiece } = {
+		{ id = "rod", mult = rod.luck },
+		{ id = "depth", mult = AnimalStats.castLuck(data, depth) / rod.real },
+		{ id = "rewards", mult = AnimalStats.collectionLuck(data) },
+		{ id = "plants", mult = AnimalStats.plantLuck(data) },
+		{ id = "charms", mult = passLuck },
+		{ id = "boost", mult = Progress.boostMult(data, "luck", now) },
+		{ id = "waters", mult = eventLuck },
+	}
+	table.move(extras, 1, #extras, #all + 1, all)
+	local out: { LuckPiece } = {}
+	for _, p in all do
+		local mult = math.floor(p.mult * 100 + 0.5) / 100
+		if p.id == "rod" or mult ~= 1 then
+			table.insert(out, { id = p.id, mult = mult })
+		end
+	end
+	return out
+end
+
+-- Seconds of the luck roll: full length only for a fish that is rare where it lives (or a Secret) with more than two pieces.
+-- It reads nothing the player cannot see yet: they picked the fish, its tag and variant are still hidden.
+function Progress.luckSeconds(animal: any, pieces: { LuckPiece }?): number
+	if pieces == nil then
+		return 0
+	end
+	local r = Economy.reveal.luck
+	local rare = animal.rarity == "Secret"
+		or (
+			AnimalStats.rarity[animal.rarity].order >= 3
+			and AnimalStats.tierShare(AnimalStats.speciesRegion[animal.species], animal.rarity) <= r.share
+		)
+	return if rare and #pieces > 2 then math.min(r.max, r.intro + r.piece * #pieces + r.outro) else r.short
+end
+
 -- Prismatic Egg: the region and tier table one hatch rolls on right now (your deepest region, your cast luck x
 -- luckBonus x Economy.prismaticEgg.luck). One source for the server's roll (HatchService.prismaticCandidate) and
 -- the odds on the shop card (ShopPanel). luckBonus = Progress.luckBonus(...).
@@ -171,17 +219,21 @@ function Progress.grade(value: number): any
 	return Economy.fishing.meter.grades[#Economy.fishing.meter.grades]
 end
 
--- Seconds from the start of the hatch to the name landing (Economy.reveal). HatchStage builds the same stages:
--- the tags below the real one are quick, then the real tag, Shiny, mutation and size.
-function Progress.revealSeconds(animal: any): number
+-- Seconds from the start of the hatch to the name landing (Economy.reveal); result = HatchService.commit's.
+-- HatchStage builds the same stages: the luck roll, then the tags below the real one are quick, then the real tag,
+-- Shiny, mutation and size.
+function Progress.revealSeconds(result: any): number
 	local r = Economy.reveal
+	local animal = result.animal
 	local order = AnimalStats.rarity[animal.rarity].order
 	local quick = AnimalStats.gradeRank(animal.grade) - 1
 	local long = #AnimalStats.tags(animal)
-	return r.slam
+	return Progress.luckSeconds(animal, result.luck)
+		+ r.slam
 		+ r.bounce * r.bounces
 		+ r.charge * quick
 		+ r.climb * long
+		+ r.tremble
 		+ (if order >= 5 then r.suspense else 0)
 		+ r.leap
 		+ r.name

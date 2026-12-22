@@ -17,6 +17,7 @@ local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
 local State = require(script.Parent.State)
+local Track = require(script.Parent.Track)
 local Ui = require(script.Parent.Ui)
 
 local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyItem") :: RemoteEvent
@@ -232,6 +233,7 @@ local function oddsPopup(item: any, owner: Instance)
 	if d == nil then
 		return
 	end
+	Track("item", item.id)
 	local cfg = Economy.prismaticEgg
 	local now = workspace:GetServerTimeNow()
 	local event = if (workspace:GetAttribute("LuckyUntil") or 0) > now then Economy.events.lucky.luck else 1

@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local Sfx = require(script.Parent.Sfx)
 local State = require(script.Parent.State)
 local Icons = require(script.Parent.Icons)
+local Track = require(script.Parent.Track)
 local Ui = {}
 
 -- Reduced motion: the Roblox accessibility setting or the in-game toggle.
@@ -238,7 +239,7 @@ local function pop(b: GuiButton, onClick: () -> (), glow: boolean?)
 			TweenService:Create(scale, TweenInfo.new(0.15, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 		end)
 		down:Play()
-		Sfx.play("tick", 1.05 + (math.random() - 0.5) * 0.1)
+		Sfx.play("ui_click")
 		onClick()
 	end)
 end
@@ -249,7 +250,7 @@ Ui.pressable = pop
 
 -- Failed action (can't afford): the button flashes red, wiggles and thuds low. No text.
 function Ui.deny(b: GuiObject)
-	Sfx.play("pop", 0.55)
+	Sfx.play("ui_deny")
 	local base = b:GetAttribute("BaseColor") or b.BackgroundColor3
 	b:SetAttribute("BaseColor", base)
 	b.BackgroundColor3 = Ui.colors.bad
@@ -663,6 +664,11 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 			closeCurrent = nil
 			openScreen = nil
 		end
+		task.defer(function()
+			if openScreen == nil then -- not when another panel takes its place
+				Sfx.play("ui_close")
+			end
+		end)
 		if onClose then
 			onClose()
 		end
@@ -695,6 +701,8 @@ function Ui.panel(screen: ScreenGui, title: string, onClose: (() -> ())?, color:
 	})
 	closeCurrent = close
 	openScreen = screen
+	Track("panel", screen.Name)
+	Sfx.play("ui_open")
 
 	-- One fluid pop: 0.7 -> overshoot -> 1 (Back Out, 0.3 s) with a quick fade. Driven by its own clock with a capped
 	-- step: a TweenService tween runs on wall time, so the slow first frame of a big panel (the shop builds dozens of

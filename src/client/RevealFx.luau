@@ -5,9 +5,15 @@ local TweenService = game:GetService("TweenService")
 
 local Ui = require(script.Parent.Ui)
 
+-- Phones get half the pieces.
+local function few(count: number): number
+	local view = workspace.CurrentCamera.ViewportSize
+	return if math.min(view.X, view.Y) < 500 then math.ceil(count / 2) else count
+end
+
 local function confetti(screen: ScreenGui, color: Color3)
 	local rng = Random.new()
-	for _ = 1, 50 do
+	for _ = 1, few(50) do
 		local piece = Ui.make("Frame", {
 			BackgroundColor3 = if rng:NextNumber() < 0.5 then color else Color3.fromHSV(rng:NextNumber(), 0.7, 1),
 			BorderSizePixel = 0,
@@ -125,6 +131,7 @@ end
 
 -- Sparks flying out from a point.
 local function sparks(parent: Instance, position: UDim2, color: Color3, count: number, reach: number)
+	count = few(count)
 	local rng = Random.new()
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.2, 0.2)
@@ -155,6 +162,7 @@ end
 -- Stickers (stars, sparkles) that burst out of a point, tumble and fall.
 local STICKERS = { "⭐", "✨", "💥", "🌟" }
 local function stickers(parent: Instance, position: UDim2, count: number, reach: number)
+	count = few(count)
 	local rng = Random.new()
 	for i = 1, count do
 		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
@@ -186,6 +194,7 @@ local function stickers(parent: Instance, position: UDim2, count: number, reach:
 end
 
 return {
+	few = few,
 	stickers = stickers,
 	confetti = confetti,
 	rays = rays,

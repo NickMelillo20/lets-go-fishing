@@ -1,12 +1,14 @@
 --!strict
 -- Makes every aquarium feel alive, client-side only: fish roam the whole tank (starting from the spot
 -- where the player placed them), gliding between random points with eased turns, bobbing, bending their
--- bodies (Visual/Swim) and facing where they swim; seaweed and upgrade plants sway.
+-- bodies (Visual/Swim), leaning into turns and facing where they swim, with a short rest now and then; seaweed
+-- and upgrade plants sway. Outside the tanks: the dock lanterns swing and fish shadows circle in the AFK pond.
 -- Size tags show in the tank (Config/Sizes tank / swim / breach): Gigantic fish tower out over the rim and
 -- glide slowly, Tiny ones dart about.
 -- Prismatic animals cycle their colors through the rainbow (only near the camera, to save mobile).
 -- Moving anchored parts locally is visual only; the server never reads these positions.
 
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -21,6 +23,8 @@ local MARGIN = 2.5 -- keep fish this far from the glass
 local FAR = 150 -- beyond this from the camera, keep simulating but skip PivotTo / sway
 local PLATE_HIDE = 10 -- a fish's nameplate hides when the camera is this close (inside the tank it filled a phone)
 local NEAR = 80 -- bodies bend and Prismatic colors cycle only this close to the camera
+local REST = 0.35 -- chance to hover for a moment on reaching a point
+local BANK, MAX_BANK = 0.3, math.rad(24) -- lean per radian/s of turning
 local MIN_LEN, MAX_LEN = 1.6, 20 -- longest side in the tank (studs): Tiny stays visible, Gigantic still turns
 local sizeByScale: { [number]: Sizes.Size } = {} -- AnimalBuilder tags each model with its size's `scale`
 local normalSize = Sizes[1]
@@ -47,6 +51,8 @@ type Swimmer = {
 	tempo: number, -- Config/Sizes swim: speed, steering and tail beat
 	dart: number, -- above 0: quick bursts of speed (small fish)
 	bob: number, -- bob height (studs)
+	rest: number, -- hovers until this os.clock()
+	roll: number, -- lean into the turn (radians)
 	plate: BillboardGui?, -- AquariumService's nameplate
 	hues: { { part: BasePart, h: number, s: number, v: number } },
 	band: { from: number, span: number }?, -- the colors the rainbow tiers cycle
@@ -144,6 +150,8 @@ local function addFish(model: Instance)
 			tempo = size.swim,
 			dart = math.max(size.swim - 1, 0),
 			bob = 0.3 * math.sqrt(size.tank),
+			rest = 0,
+			roll = 0,
 			plate = model:FindFirstChildOfClass("BillboardGui"),
 		}
 		s.target = pickTarget(s)
@@ -198,6 +206,92 @@ task.spawn(function()
 	end
 end)
 
+-- dock lanterns (WorldService): the pivot is the hook, so they swing like the plants sway
+local function addLantern(model: Instance)
+	local amp = model:GetAttribute("Sway")
+	if model:IsA("Model") and type(amp) == "number" then
+		plants[model] = { base = model:GetPivot(), phase = rng:NextNumber(0, 6), amp = math.rad(amp) }
+	end
+end
+CollectionService:GetInstanceAddedSignal("Lantern"):Connect(addLantern)
+CollectionService:GetInstanceRemovedSignal("Lantern"):Connect(function(model)
+	plants[model :: Model] = nil
+end)
+for _, model in CollectionService:GetTagged("Lantern") do
+	addLantern(model)
+end
+
+-- AFK pond: dark fish shapes circle just on the surface, and one of them leaves a ring every second or so
+type Shadow = { body: BasePart, tail: BasePart, radius: number, speed: number, phase: number }
+local shadows: { Shadow } = {}
+local pondCenter = Vector3.zero
+local ripple: ParticleEmitter? = nil
+local rippleAt, nextRipple = Instance.new("Attachment"), 0
+task.spawn(function()
+	local anchor = Workspace:WaitForChild("Map"):WaitForChild("TrainingPond"):WaitForChild("SignAnchor") :: BasePart
+	pondCenter = anchor.Position + Vector3.new(0, 0.58, 0) -- the water's top is 0.45 above the ground
+	local folder = Instance.new("Folder")
+	folder.Name = "PondShadows"
+	folder.Parent = Workspace
+	local function dark(size: Vector3): BasePart
+		local p = Instance.new("Part")
+		p.Size = size
+		p.Color = Color3.fromHex("#0B2A4A")
+		p.Material = Enum.Material.SmoothPlastic
+		p.Transparency = 0.5
+		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		p.Parent = folder
+		return p
+	end
+	for i = 1, 3 do
+		local size = 0.8 + i * 0.25
+		shadows[i] = {
+			body = dark(Vector3.new(0.8 * size, 0.06, 1.8 * size)),
+			tail = dark(Vector3.new(0.9 * size, 0.06, 0.5 * size)),
+			radius = 1.3 + i * 0.95,
+			speed = (if i % 2 == 0 then -1 else 1) * (0.75 - i * 0.12),
+			phase = i * 2.1,
+		}
+	end
+	rippleAt.Parent = Workspace.Terrain
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/explosion01_shockwave_main.dds"
+	e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Speed = NumberRange.new(0.02) -- only gives the ring its facing
+	e.SpreadAngle = Vector2.zero
+	e.Lifetime = NumberRange.new(1.6)
+	e.Size = NumberSequence.new(0.6, 4)
+	e.Transparency = NumberSequence.new(0.35, 1)
+	e.LightEmission = 0.4
+	e.Enabled = false
+	e.Parent = rippleAt
+	ripple = e
+end)
+
+local function swimPond(t: number)
+	for i, s in shadows do
+		local a = t * s.speed + s.phase
+		local r = s.radius + math.sin(t * 0.6 + s.phase) * 0.5
+		local at = pondCenter + Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+		local ahead = Vector3.new(-math.sin(a), 0, math.cos(a)) * math.sign(s.speed)
+		local cf = CFrame.lookAt(at, at + ahead) * CFrame.Angles(0, math.sin(t * 5 + i) * 0.12, 0)
+		s.body.CFrame = cf
+		s.tail.CFrame = cf
+			* CFrame.new(0, 0, s.body.Size.Z * 0.45)
+			* CFrame.Angles(0, math.sin(t * 5 + i - 1) * 0.5, 0)
+			* CFrame.new(0, 0, s.tail.Size.Z * 0.4)
+	end
+	if ripple and t >= nextRipple then
+		nextRipple = t + rng:NextNumber(0.8, 1.8)
+		rippleAt.WorldPosition = shadows[rng:NextInteger(1, #shadows)].body.Position + Vector3.new(0, 0.05, 0)
+		ripple:Emit(1)
+	end
+end
+
 local acc = 0
 RunService.Heartbeat:Connect(function(dt)
 	acc += dt
@@ -217,23 +311,32 @@ RunService.Heartbeat:Connect(function(dt)
 		local dist = to.Magnitude
 		if dist < 1.5 then
 			s.target = pickTarget(s)
+			if rng:NextNumber() < REST then
+				s.rest = t + rng:NextNumber(1, 2.5)
+			end
 			to = s.target - s.pos
 			dist = to.Magnitude
 		end
-		local turn = 1 - math.exp(-1.6 * s.tempo * step) -- eased steering: big fish turn slowly
+		local resting = t < s.rest -- hangs in place and slowly looks toward the next point
+		local turn = 1 - math.exp(-(if resting then 0.5 else 1.6) * s.tempo * step) -- eased steering: big fish turn slowly
 		local ease = 1 - math.exp(-1.2 * s.tempo * step) -- eased speed changes
 		local want = to / math.max(dist, 1e-3)
 		local dir = s.dir:Lerp(want, turn)
 		s.dir = if dir.Magnitude > 1e-3 then dir.Unit else s.face
 		-- slow down while arriving and while turning hard, cruise otherwise
 		local speed = s.cruise * math.clamp(dist / 5, 0.35, 1) * (0.55 + 0.45 * math.max(s.dir:Dot(want), 0))
-		s.speed += (speed - s.speed) * ease
-		local burst = 1 + s.dart * 3 * math.max(math.sin(t * 2.3 + s.phase), 0) ^ 6 -- small fish dart
+		s.speed += ((if resting then speed * 0.12 else speed) - s.speed) * ease
+		local burst = if resting then 1 else 1 + s.dart * 3 * math.max(math.sin(t * 2.3 + s.phase), 0) ^ 6 -- small fish dart
 		s.pos = (s.pos + s.dir * s.speed * burst * step):Max(s.lo):Min(s.hi)
 		local flat = Vector3.new(s.dir.X, 0, s.dir.Z)
+		local lean = 0
 		if flat.Magnitude > 0.2 then
-			s.face = flat.Unit
+			local face = flat.Unit
+			local yaw = math.asin(math.clamp(s.face:Cross(face).Y, -1, 1)) / step -- left turn = positive
+			lean = math.clamp(yaw * BANK, -MAX_BANK, MAX_BANK)
+			s.face = face
 		end
+		s.roll += (lean - s.roll) * (1 - math.exp(-4 * step))
 		local pos = s.pos + Vector3.new(0, math.sin(t * 1.7 + s.phase) * s.bob, 0)
 		local camDist = (pos - camPos).Magnitude
 		local plate = s.plate
@@ -246,7 +349,7 @@ RunService.Heartbeat:Connect(function(dt)
 		-- models face -Z; tilt gently with climbs and dives, wiggle the tail
 		local look = s.face + Vector3.new(0, math.clamp(s.dir.Y, -0.4, 0.4), 0)
 		local wiggle = if s.rig then 0 else math.sin(t * 9 + s.phase) * math.rad(7)
-		model:PivotTo(CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, wiggle, 0))
+		model:PivotTo(CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, wiggle, s.roll))
 		if camDist > NEAR then
 			continue
 		end
@@ -265,6 +368,9 @@ RunService.Heartbeat:Connect(function(dt)
 				p.part.Color = Color3.fromHSV(hue, p.s, p.v)
 			end
 		end
+	end
+	if (pondCenter - camPos).Magnitude < FAR then
+		swimPond(t)
 	end
 	for _, w in weeds do
 		local tilt = math.sin(t * 1.3 + w.phase) * math.rad(10)

@@ -83,7 +83,7 @@ RunService.Heartbeat:Connect(function()
 	local character = Players.LocalPlayer.Character
 	if character and (character:GetPivot().Position - FLOOR).Magnitude < Economy.pickup.radius then
 		asked = now
-		Sfx.play("pop", 1.2)
+		Sfx.play("luck_pop")
 		claimRemote:FireServer()
 	end
 end)

@@ -4,7 +4,7 @@
 -- MeshParts Body and Glow placed in rod space (tip toward -Z, origin mid-rod) and Vector3
 -- attributes Tip and Grip. Without them the rod is drawn from parts, as before.
 -- The result: Model "FishingRod", PrimaryPart "Handle" with Attachments "Tip" and "Grip",
--- every other part welded to the Handle, nothing collides. Effects come from Config/RodLooks.
+-- every other part welded to the Handle, nothing collides. Display rods get the effects in Config/RodLooks.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -164,7 +164,8 @@ local function addFx(handle: BasePart, tip: Attachment, look: RodLooks.RodLook)
 	end
 end
 
-function RodBuilder.build(level: number): Model
+-- bare: no effects. Held rods are bare: each client adds Config/RodFx itself (src/client/RodFx.luau).
+function RodBuilder.build(level: number, bare: boolean?): Model
 	level = math.clamp(level, 1, #RodLooks)
 	local look = RodLooks[level]
 	local model = Instance.new("Model")
@@ -212,7 +213,9 @@ function RodBuilder.build(level: number): Model
 	tip.CFrame = handle.CFrame:ToObjectSpace(CFrame.new(tipAt))
 	grip.CFrame = handle.CFrame:ToObjectSpace(CFrame.new(gripAt))
 	tip.Parent, grip.Parent = handle, handle
-	addFx(handle, tip, look)
+	if not bare then
+		addFx(handle, tip, look)
+	end
 	return model
 end
 

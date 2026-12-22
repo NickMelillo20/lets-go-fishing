@@ -11,6 +11,7 @@ local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local AnalyticsService = require(script.Parent.AnalyticsService)
 local DataService = require(script.Parent.DataService)
 local AquariumService = require(script.Parent.AquariumService)
 local Net = require(script.Parent.Parent.Net)
@@ -49,6 +50,7 @@ local function give(player: Player, data: any, reward: any, title: string)
 	if coins > 0 then
 		data.coins += coins
 		data.stats.coinsEarned += coins
+		AnalyticsService.source(player, "rewards", coins)
 		table.insert(parts, `{NumberFormat.short(coins)} coins`)
 	end
 	if reward.reach then
@@ -96,12 +98,14 @@ local function onClaimQuest(player: Player, id: string)
 	for _, q in Progress.dailyQuests(data.quests.day) do
 		if q.id == id and Progress.questClaimable(data, q) then
 			data.quests.claimed[id] = true
+			AnalyticsService.count(player, "quest_claimed", { a_kind = "daily", b_id = id })
 			give(player, data, q, "Quest complete")
 		end
 	end
 	for _, q in Progress.weeklyQuests(data.weekly.week) do
 		if q.id == id and Progress.questClaimable(data, q, data.weekly) then
 			data.weekly.claimed[id] = true
+			AnalyticsService.count(player, "quest_claimed", { a_kind = "weekly", b_id = id })
 			give(player, data, q, "Weekly quest complete")
 		end
 	end
@@ -114,6 +118,7 @@ local function onClaimAchievement(player: Player, id: string)
 		return
 	end
 	data.achievements[id] = true
+	AnalyticsService.count(player, "quest_claimed", { a_kind = "achievement", b_id = id })
 	give(player, data, q, "Achievement")
 	if q.decoration then
 		AquariumService.refresh(player)
@@ -129,6 +134,7 @@ local function onClaimMilestone(player: Player, k: number)
 	for _, m in AnimalStats.claimableMilestones(data) do
 		if k == 0 or m == k then
 			data.milestones[tostring(m)] = true
+			AnalyticsService.count(player, "milestone_claimed", { a_milestone = m })
 			local reward = AnimalStats.milestoneReward(m)
 			give(player, data, reward, `🏆 {AnimalStats.milestoneAt(m)} discoveries`)
 			if reward.decoration then
@@ -164,6 +170,7 @@ local function onEquip(player: Player, kind: string, id: string)
 	else
 		return
 	end
+	AnalyticsService.count(player, "cosmetic_equipped", { a_kind = kind, b_id = if id == "" then "none" else id })
 	DataService.markDirty(player)
 end
 
@@ -178,6 +185,7 @@ local function onClaimDaily(player: Player)
 		return
 	end
 	data.daily = { day = Progress.day(now), streak = n }
+	AnalyticsService.count(player, "daily_claimed", { a_day = if n >= 7 then "7+" else n })
 	give(player, data, Progress.dailyReward(n), `Day {n} reward`)
 end
 
@@ -188,6 +196,7 @@ local function onClaimPlaytime(player: Player, i: number)
 		return
 	end
 	data.playtime.claimed[tostring(i)] = true
+	AnalyticsService.count(player, "playtime_claimed", { a_gift = i })
 	give(player, data, Economy.playtime[i], "🎁 Playtime gift")
 end
 

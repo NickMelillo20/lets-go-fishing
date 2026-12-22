@@ -1,5 +1,8 @@
 --!strict
--- Pure helpers for the server AnalyticsService: the ordered onboarding steps, custom-field packing and a rate limiter.
+-- Pure helpers for the server AnalyticsService: event and funnel names, field packing, bands, batching, rate limiter.
+-- Roblox limits (create.roblox.com/docs/production/analytics/event-types, read 2026-12-22): 100 custom event names,
+-- 10 funnels, 100 steps per funnel, 3 custom fields, 8,000 field combinations in the whole game, and
+-- 120 + 20 x players calls per minute. tests/funnel.spec.luau checks the tables below against them.
 
 local Funnel = {}
 
@@ -26,6 +29,105 @@ Funnel.STEPS = {
 	"thirty_minutes_played",
 	"reached_region_8", -- about 58 min
 	"one_hour_played",
+}
+
+-- Every custom event -> how many field combinations it can make (the last three groups: an estimate of the real ones,
+-- because rod, pond, region and tank grow together). A name that is not here is refused and counted as dropped.
+Funnel.EVENTS = {
+	-- fishing
+	cast = 128, -- grade x region x super
+	cast_gap = 6,
+	loop_started = 2,
+	region_pick = 16,
+	fish_picked = 112, -- region x rarity
+	fish_got_away = 16,
+	dive_closed = 32,
+	hatch = 126, -- source x rarity x shine
+	new_index_entry = 112,
+	catch_outcome = 4,
+	super_cast = 3,
+	free_item_claimed = 4,
+	-- pond
+	pond_visit = 320, -- time band x region x boosts claimed
+	pond_reach = 16,
+	pond_boost = 3,
+	reach_hint_shown = 1,
+	-- tank, rods, upgrades (the buys themselves are Economy sinks and funnel steps)
+	tank_change = 32,
+	fish_sold = 3,
+	rod_equipped = 29,
+	upgrade_refused = 7,
+	-- rewards
+	quest_claimed = 100,
+	daily_claimed = 7,
+	playtime_claimed = 7,
+	milestone_claimed = 80,
+	cosmetic_equipped = 60,
+	region_completed = 32,
+	boost_started = 4,
+	-- menus and Robux
+	panel_opened = 12,
+	shop_item_viewed = 20,
+	buy_cancelled = 20,
+	robux_purchase = 20,
+	setting_changed = 10,
+	plot_visit = 1,
+	-- session
+	session_start = 32,
+	session_last_action = 200,
+	zone_seconds = 4,
+	analytics_dropped = 6,
+	session_end = 800,
+	progress_tick = 1500,
+	progress_wealth = 900,
+}
+
+-- Things that happen to the player: or come along with an action: never the "last action".
+Funnel.PASSIVE = {
+	reach_hint_shown = true,
+	boost_started = true,
+	zone_seconds = true,
+	loop_started = true,
+	cast_gap = true,
+	new_index_entry = true,
+	region_completed = true,
+}
+
+-- Recurring funnels with fixed steps: one funnel session per run. Roblox completes every skipped step by itself, so
+-- a step is only logged right after the one before it.
+Funnel.FUNNELS = {
+	FishingLoop = { "dock_arrived", "meter_started", "cast_done", "fish_picked", "hatch_revealed", "cast_again" },
+	PondVisit = { "entered_pond", "stayed_30s", "boost_offered", "boost_claimed" },
+	Shop = { "shop_opened", "buy_pressed", "purchased" },
+	RobuxPurchase = { "buy_pressed", "purchased" },
+}
+-- Funnels whose steps come from the config: Rods (28, one per rod bought), Upgrades (level_1..), Regions (16).
+Funnel.GROWING = { "Rods", "Upgrades", "Regions" }
+
+-- Economy.upgrades id -> its track in the Upgrades funnel (funnel session = the track, breakdown field = the track).
+Funnel.TRACKS = {
+	reel = "hook",
+	income = "aquarium_ads",
+	train = "pond",
+	pens = "tank_slots",
+	water = "water",
+	plants = "plants",
+}
+
+-- Panels the client may report as opened (their ScreenGui names).
+Funnel.PANELS = {
+	AquariumPanel = true,
+	FishPanel = true,
+	IndexPanel = true,
+	InventoryPanel = true,
+	PlaytimePanel = true,
+	ProfilePanel = true,
+	QuestPanel = true,
+	RewardsPanel = true,
+	RodPanel = true,
+	SettingsPanel = true,
+	ShopPanel = true,
+	UpgradePanel = true,
 }
 
 local INDEX: { [string]: number } = {}
@@ -58,6 +160,22 @@ function Funnel.timeBand(seconds: number): string
 		else "1h+"
 end
 
+-- Seconds between two casts.
+function Funnel.gapBand(seconds: number): string
+	return if seconds < 15
+		then "0-15s"
+		elseif seconds < 30 then "15-30s"
+		elseif seconds < 60 then "30-60s"
+		elseif seconds < 120 then "1-2m"
+		elseif seconds < 300 then "2-5m"
+		else "5m+"
+end
+
+-- Names and values may not hold commas, quotes or newlines (AnalyticsService reference).
+function Funnel.clean(s: string): string
+	return string.sub((string.gsub(s, "[,\"'\r\n]", "")), 1, 50)
+end
+
 -- Roblox charts break down by at most 3 string fields (CustomField01..03). Takes the first 3 keys in sorted order.
 function Funnel.fields(t: { [string]: any }?): { string }
 	local keys = {}
@@ -67,19 +185,59 @@ function Funnel.fields(t: { [string]: any }?): { string }
 	table.sort(keys)
 	local out = {}
 	for i = 1, math.min(3, #keys) do
-		out[i] = string.sub(tostring((t :: any)[keys[i]]), 1, 50)
+		out[i] = Funnel.clean(tostring((t :: any)[keys[i]]))
 	end
 	return out
 end
 
--- Token bucket: state = { tokens, at }. Returns true and spends one token if allowed.
-function Funnel.allow(state: { tokens: number, at: number }, now: number, perMinute: number, burst: number): boolean
-	state.tokens = math.min(burst, state.tokens + (now - state.at) * perMinute / 60)
+export type Tally = { [string]: { name: string, fields: { string }, value: number } }
+
+-- Adds to a batch: one entry per event name + field values, sent later as one call with the total as its value.
+function Funnel.tally(batch: Tally, name: string, fields: { [string]: any }?, n: number)
+	local list = Funnel.fields(fields)
+	local key = `{name},{table.concat(list, ",")}`
+	local entry = batch[key]
+	if entry then
+		entry.value += n
+	else
+		batch[key] = { name = name, fields = list, value = n }
+	end
+end
+
+-- Is the player in a zone, with a grace so a short step outside does not end the visit.
+-- state = { seen: time last inside, nil = outside }. Returns "enter", "leave" or nil.
+function Funnel.presence(state: { seen: number? }, here: boolean, now: number, grace: number): string?
+	if here then
+		local entered = state.seen == nil
+		state.seen = now
+		return if entered then "enter" else nil
+	elseif state.seen and now - state.seen >= grace then
+		state.seen = nil
+		return "leave"
+	end
+	return nil
+end
+
+-- The loop funnel costs 6 calls: log the first 3 loops of a session, then every 5th.
+function Funnel.sampled(n: number): boolean
+	return n <= 3 or n % 5 == 0
+end
+
+type Bucket = { tokens: number, at: number }
+
+-- Token bucket: refills it and takes one token, even below zero (a call that must go out now).
+function Funnel.spend(state: Bucket, now: number, perMinute: number, burst: number)
+	state.tokens = math.min(burst, state.tokens + (now - state.at) * perMinute / 60) - 1
 	state.at = now
-	if state.tokens < 1 then
+end
+
+-- Returns true and spends one token if one is left.
+function Funnel.allow(state: Bucket, now: number, perMinute: number, burst: number): boolean
+	Funnel.spend(state, now, perMinute, burst)
+	if state.tokens < 0 then
+		state.tokens += 1
 		return false
 	end
-	state.tokens -= 1
 	return true
 end
 

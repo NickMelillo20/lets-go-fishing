@@ -26,6 +26,8 @@ require("./luckwords.spec")(test)
 require("./board.spec")(test)
 require("./offers.spec")(test)
 require("./funnel.spec")(test)
+require("./sounds.spec")(test)
+require("./rodfx.spec")(test)
 require("./invariants.spec")(test)
 
 print(`{passed} passed, {failed} failed`)

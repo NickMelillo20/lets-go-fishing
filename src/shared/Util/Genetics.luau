@@ -353,4 +353,76 @@ function Genetics.rollQuality(
 	}
 end
 
+-- Chance of a variant when rollQuality rolls it: rarest first, each one 1 in oneIn / shineMult.
+function Genetics.shineChance(shines: { any }, id: string, shineMult: number): number
+	local missed = 1
+	for _, s in shines do
+		local p = if s.oneIn <= 1 then 1 else math.min(1, shineMult / s.oneIn)
+		if s.id == id then
+			return missed * p
+		end
+		missed *= 1 - p
+	end
+	return 1
+end
+
+export type OddsTables = {
+	tiers: { Entry }, -- rarity table
+	speciesWeights: { [string]: number },
+	speciesRarity: { [string]: string },
+	grades: { Entry }, -- lowest first
+	mutations: { Entry },
+	sizes: { Entry },
+	shine: number, -- chance of its variant (shineChance; 1 when it is certain)
+}
+
+-- "1 in X" of one exact fish on the tables given (HatchService passes the ones at x1 luck): species x tag x variant x mutation x size, every roll that made it. Returned as the numbers
+-- the hatch counts through, each true for what is on screen: { its species, then with each tag up to its own,
+-- then with its variant, mutation and size where those are special, and last everything (Normal parts included) }.
+function Genetics.oddsClimb(t: OddsTables, a: any): { number }
+	local function chanceOf(entries: { Entry }, id: string): number
+		for _, c in Genetics.chances(entries) do
+			if c.id == id then
+				return c.chance
+			end
+		end
+		return 1
+	end
+	local tier = t.speciesRarity[a.species]
+	local tierWeight = 0
+	for id, w in t.speciesWeights do
+		tierWeight += if t.speciesRarity[id] == tier then w else 0
+	end
+	local p = chanceOf(t.tiers, tier) * t.speciesWeights[a.species] / tierWeight
+	local out = {}
+	local function push(chance: number)
+		table.insert(out, math.max(1, math.floor(1 / chance + 0.5)))
+	end
+	push(p)
+	for _, g in t.grades do
+		push(p * chanceOf(t.grades, g.id))
+		if g.id == a.grade then
+			break
+		end
+	end
+	p *= chanceOf(t.grades, a.grade)
+	local plain = 1
+	for _, part in
+		{
+			{ chance = t.shine, special = a.shine ~= "None" },
+			{ chance = chanceOf(t.mutations, a.mutation), special = a.mutation ~= "None" },
+			{ chance = chanceOf(t.sizes, a.size), special = a.size ~= "Normal" },
+		}
+	do
+		if part.special then
+			p *= part.chance
+			push(p)
+		else
+			plain *= part.chance
+		end
+	end
+	push(p * plain)
+	return out
+end
+
 return Genetics

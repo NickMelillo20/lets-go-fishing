@@ -24,6 +24,7 @@ local function onBuy(player: Player, id: string)
 	end
 	AquariumService.accrue(player)
 	if data.coins < cost then
+		AnalyticsService.count(player, "upgrade_refused", { a_upgrade = id })
 		Net.fire(player, "Notify", { kind = "bad", text = `Need {NumberFormat.short(cost)} coins.` })
 		return
 	end
@@ -74,6 +75,7 @@ function EconomyService.start()
 			return -- only rods the player owns
 		end
 		data.rodEquipped = index
+		AnalyticsService.count(player, "rod_equipped", { a_rod = Economy.rods[index].name })
 		DataService.markDirty(player)
 	end)
 	-- The stand in front of each aquarium opens the client's Aquarium Upgrades panel, which buys

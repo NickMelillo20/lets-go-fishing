@@ -54,7 +54,7 @@ end
 -- Purchase landed: row pops, white flash, sparkles burst from the button, rising chime.
 local function celebrate(row: Frame, button: GuiButton, level: number)
 	local calm = State.data and State.data.settings.reducedMotion
-	Sfx.play("pop", math.min(1.6, 1 + level * 0.06))
+	Sfx.play("upgrade", math.min(1.25, 1 + level * 0.02))
 	local flash = Ui.make("Frame", {
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BackgroundTransparency = 0.3,

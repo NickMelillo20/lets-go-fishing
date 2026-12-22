@@ -81,7 +81,7 @@ local function show(msg: any)
 		Parent = banner,
 	})
 
-	Sfx.play("tick", 1.3)
+	Sfx.play("luck_pop")
 	if Ui.calm() then
 		banner.Position = UDim2.new(0.5, 0, 0, top)
 	else

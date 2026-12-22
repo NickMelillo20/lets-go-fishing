@@ -377,7 +377,7 @@ function details(parent: Instance, data: any)
 		if ready then Ui.colors.good else Color3.fromHex("#6E7488"),
 		function()
 			if ready then
-				Sfx.play("pop")
+				Sfx.play("quest_done")
 				claimAchievement:FireServer(reward.id)
 			end
 		end,

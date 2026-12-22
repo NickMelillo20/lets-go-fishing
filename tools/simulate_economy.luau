@@ -33,7 +33,7 @@ local NumberFormat = require("../src/shared/Util/NumberFormat")
 local EconModel = require("./EconModel")
 
 local GRADE = 1.5 -- timing meter: GREAT on average
-local CAST_OVERHEAD = 14 -- meter 2, cast + dive down 3, reveal 5, carry + place 4, walk back 3, less what overlaps
+local CAST_OVERHEAD = 18 -- meter 2, cast + dive down 3, reveal 9 (mean of all regions 8.7, luck roll included), carry + place 4, walk back 3, less what overlaps
 local TRAIN_SHARE = 0.4
 local BACKFILL_EVERY = 4
 local CHECKPOINTS = {
