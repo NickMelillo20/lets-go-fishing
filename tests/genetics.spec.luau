@@ -116,6 +116,32 @@ return function(test)
 		end
 	)
 
+	test("luck never lifts a rare tier over the one below it, and never lowers Lost Atlantis' Secrets", function()
+		for zone, egg in Eggs do
+			for _, luck in { 1, 3, 8, 15, 30, 200 } do
+				local below = math.huge
+				for _, e in Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil) do
+					local base = egg.rarityWeights[e.id] or 0
+					if base > 0 then
+						local top = e.id == "Secret" or e.id == "Mythic" -- a common top tier has its own x2 rule
+						assert(e.weight >= base and (top or e.weight <= math.max(base, below)), `{zone} {e.id} x{luck}`)
+						below = e.weight
+					end
+				end
+			end
+		end
+		local last = 0
+		for _, luck in { 1, 2, 8, 15, 30 } do
+			local sum, secret = 0, 0
+			for _, e in Genetics.rarityEntries(Rarities, Eggs[11].rarityWeights, luck, nil) do
+				sum += e.weight
+				secret += if e.id == "Secret" then e.weight else 0
+			end
+			assert(secret / sum >= last - 1e-9, `x{luck}: {secret / sum} under {last}`)
+			last = secret / sum
+		end
+	end)
+
 	test("a region without Common still feels luck on its rare tiers", function()
 		local w = Eggs[11].rarityWeights -- Lost Atlantis: Epic, Legendary, Mythic, Secret
 		assert((w.Common or 0) == 0 and w.Mythic == 14 and w.Secret == 24, "region 11 mix")
@@ -124,7 +150,7 @@ return function(test)
 		for _, x in e do
 			by[x.id] = x.weight
 		end
-		assert(by.Common == 0 and by.Epic == 34 and by.Mythic == 42, `{by.Epic} {by.Mythic}`)
+		assert(by.Common == 0 and by.Epic == 34 and by.Mythic == 28, `{by.Epic} {by.Mythic}`)
 		assert(by.Secret == 48, `common top tier: luck capped at x2, got {by.Secret}`)
 		-- region 16 is all Mythic and Secret: luck still reaches its Secrets, capped at x2
 		local deep = Genetics.rarityEntries(Rarities, Eggs[16].rarityWeights, 3, nil)

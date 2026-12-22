@@ -1,5 +1,5 @@
 --!strict
--- Feedback stand by the spawn: write to the owner of the game (the first message pays a Super Lucky Cast, the server
+-- Feedback stand: write to the owner of the game (the first message pays a Super Lucky Cast, the server
 -- decides). The owner (attribute CanReadFeedback, set by the server) also gets READ: every message, a week per page.
 
 local Players = game:GetService("Players")

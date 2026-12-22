@@ -1,5 +1,5 @@
 --!strict
--- Feedback spot by the spawn (user 2026-12-22): players write to the owner of the game. The first message pays one
+-- Feedback stand (user 2026-12-22): players write to the owner of the game. The first message pays one
 -- Super Lucky Cast; later ones are welcome but pay nothing, so nobody farms it. The owner reads everything in the
 -- same panel (attribute CanReadFeedback). Messages are stored per UTC day, one list per key, filtered by Roblox.
 
@@ -150,12 +150,12 @@ local function once(player: Player, fn: () -> ())
 	end
 end
 
--- Letter box across the path from the sell stand, front to the path.
+-- Letter box at the west end of the lawn, off every walking route, front to the spawn.
 local function buildStand()
 	local part = WorldService.part
 	local model = Instance.new("Model")
 	model.Name = "FeedbackStand"
-	local origin = CFrame.new(-14, 0, 1) * CFrame.Angles(0, math.rad(-90), 0)
+	local origin = CFrame.lookAt(Vector3.new(-66.65, 0, 1), Vector3.new(0, 0, 1)) -- its posts touch the west fence, between two fence posts
 	local function block(name: string, size: Vector3, x: number, y: number, z: number, color: string): Part
 		return part({
 			Name = name,
@@ -203,8 +203,8 @@ local function buildStand()
 		UDim2.fromScale(12, 2.8)
 	)
 	sign.TextColor3 = Color3.fromHex("#FFD23F");
-	(sign.Parent :: BillboardGui).MaxDistance = 60
-	WorldService.walkZone(model, origin * CFrame.new(0, 0, -5), 9, 5, "feedback")
+	(sign.Parent :: BillboardGui).MaxDistance = 120
+	WorldService.walkZone(model, origin * CFrame.new(0, 0, -3.5), 5, 3, "feedback") -- only right at the box
 	model.Parent = Workspace:WaitForChild("Map")
 end
 

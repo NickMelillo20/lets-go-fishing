@@ -39,6 +39,8 @@ Selling: `SellFish(uid)` and `SellExcess()` go client -> server; the result come
 ## Animal models
 Each species in `Config/Species.luau` has a `look` (body plan, colors, flags). `Shared/Visual/AnimalBuilder.luau` builds the animal from Roblox primitives. Parts weld to an anchored Root, so one CFrame write moves an animal. `Visual/Decorations` builds the aquarium decorations. A mesh pass can swap primitives later.
 
+Each animal also has a cube egg: colors and words in `Shared/Config/EggLooks.luau`, drawn as boxes by `Shared/Visual/Blocks/EggKit.luau` (pure, so Lune runs it), shown by `client/EggModel`. `tests/eggs.spec.luau` checks every egg; `tools/export_eggs.luau` writes them as JSON for `tools/blender/block_sheet.py`.
+
 ## Client
 - `CastGame`: dock cast and timing meter, then `DiveScene` (one still page per region, fish cross it, tap to catch), then `HatchStage` (on the dock). `Cover` hides every change of scene. `SeaItem`: the hourly free item on the lake floor. `CatchFx` (catch whip, flash, hit-stop, burst, "HOOKED!"; the 2D hook art lives in `Icons`: hook, hookGold, hookGlow, catchBurst, sparkle; gold hook on a Super Lucky Cast) plays on the hook; `FishingFx` (rod, bobber, splash) is shared with `PondFishing` (local AFK loop, visual only).
 - `HatchStage`: the egg reveal in the world; `RevealFx`: its screen effects.
@@ -47,3 +49,9 @@ Each species in `Config/Species.luau` has a `look` (body plan, colors, flags). `
 - `AquariumLife` swims placed animals and sways seaweed locally. It scales each fish by its size tag (`Config/Sizes` `tank`, `swim`, `breach`: a Gigantic fish is about 4x a Normal one and breaks the surface) and hides the nameplate when the camera is inside the tank.
 - Panels: `InventoryPanel` (inventory), `IndexPanel`, `RewardsPanel`, `QuestPanel`, `ShopPanel`, `UpgradePanel` and `AquariumPanel` (tall upgrade cards in a row from `UpgradeCard`, the Rod Shop layout; My Aquarium also opens with E / gamepad Y in your own tank when there is nothing to place), `SettingsPanel`, `FishPanel` (My Fish: tank fish, bag fish with SELL each, SELL n EXTRA). `SoldPopup` shows the "SOLD n FISH +coins" card on `SoldFish`. `TitleTags` shows equipped titles. `Hud` has the badges (they bob until claimed), the gold "extra fish" pill on My Fish, the milestone bar and luck stat. On phones the dock buttons scale with `Ui.scaleFactor()`, the rod banner waits while you are on the dock on small screens, toasts sit below the banner (`Toasts.below`), and the menu goes 2x2 under 300 px of safe height and the stats sit beside it, clear of the thumbstick.
 - `Sfx` plays the sounds of `Config/Sounds` (volume, group, uploaded asset `ids`; an id of 0 or a failed load plays a built-in stand-in). The files come from `tools/sfx/make_sounds.py` (`assets/sounds/`).
+- `Music`: background music from `Sounds.music` with a 4 s crossfade, ducked during a dive and a hatch, scaled by the Music setting. The `christmas` playlist plays only while the event is on; `normal` is empty.
+- `WorldHints`: a bouncing yellow ball over a stand while something it sells is affordable. The Rod Shop has this ball and no guide arrow.
+
+## Map
+- Christmas: while the event is on at server start, the ground is snow and `ChristmasWorld.road` builds a road in place of the dirt meshes. Servers started after the event build the old map by themselves.
+- The feedback stand (built by `FeedbackService`) is at the west end of the lawn, front to the spawn.

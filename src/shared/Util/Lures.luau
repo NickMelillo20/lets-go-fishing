@@ -56,6 +56,21 @@ function Lures.product(rolled: { Rolled }): number
 	return total
 end
 
+-- Every total these lures can roll -> its chance.
+function Lures.totals(types: { any }, ids: { string }): { [number]: number }
+	local all: { [number]: number } = { [1] = 1 }
+	for _, id in ids do
+		local chances, next = Lures.chances(types, id), {} :: { [number]: number }
+		for total, p in all do
+			for _, c in chances do
+				next[total * c.mult] = (next[total * c.mult] or 0) + p * c.chance
+			end
+		end
+		all = next
+	end
+	return all
+end
+
 -- Highest total these lures can roll.
 function Lures.best(types: { any }, ids: { string }): number
 	local total = 1
@@ -83,6 +98,11 @@ end
 -- A total as luck for the quality roll (Genetics.rollQuality). rodIds = the ROD's lures only, without the paid ones.
 -- q = Config/Lures.quality.
 function Lures.quality(types: { any }, rodIds: { string }, total: number, q: any): number
+	return Lures.qualityOf(types, rodIds, q)(total)
+end
+
+-- The same for many totals on one rod.
+function Lures.qualityOf(types: { any }, rodIds: { string }, q: any): (total: number) -> number
 	local average = 1 -- of total ^ exponent over this rod's rolls
 	for _, id in rodIds do
 		local sum = 0
@@ -92,7 +112,9 @@ function Lures.quality(types: { any }, rodIds: { string }, total: number, q: any
 		average *= sum
 	end
 	local base = q.center * Lures.typical(types, rodIds) ^ q.drift
-	return math.clamp(base * total ^ q.exponent / average, q.min, q.max)
+	return function(total)
+		return math.clamp(base * total ^ q.exponent / average, q.min, q.max)
+	end
 end
 
 return Lures

@@ -26,6 +26,8 @@ export type Rig = {
 	length: number?, -- studs from the middle to the tail tip
 	updown: boolean?, -- whales and birds beat up and down
 }
+-- Every part of a model whose parts are all anchored: `now` is its last pose, both relative to the root
+export type Body = { { part: BasePart, rest: CFrame, now: CFrame, block: Block? } }
 
 local SIDE, UPDOWN = Vector3.yAxis, Vector3.xAxis
 
@@ -210,6 +212,28 @@ function Swim.attach(model: Model, plan: string): Rig?
 	return if #joints > 0 then { joints = joints, rate = RATE[plan] or 5 } else attachBlocks(model, root, plan)
 end
 
+-- One box of a block animal at `phase` radians of the swim beat, relative to the root
+local function bend(rig: Rig, b: Block, length: number, phase: number, power: number): CFrame
+	local cf = b.rest
+	if b.side ~= 0 then -- side fins and wings flap around their inner end
+		local flap = CFrame.Angles(0, 0, b.side * math.rad(12) * math.sin(phase) * power)
+		cf = CFrame.new(b.hinge) * flap * CFrame.new(-b.hinge) * cf
+	end
+	if b.t > 0 then -- a wave runs to the tail: each box shifts and turns along it
+		local wave = phase - 2 * b.t
+		local reach = 0.16 * length * power
+		local shift = reach * b.t ^ 2 * math.sin(wave)
+		local slope = 0.16 * power * (2 * b.t * math.sin(wave) - 2 * b.t ^ 2 * math.cos(wave))
+		local z = b.rest.Position.Z
+		local turn = if rig.updown
+			then CFrame.Angles(-math.atan(slope), 0, 0)
+			else CFrame.Angles(0, math.atan(slope), 0)
+		local move = if rig.updown then Vector3.new(0, shift, z) else Vector3.new(shift, 0, z)
+		cf = CFrame.new(move) * turn * CFrame.new(0, 0, -z) * cf
+	end
+	return cf
+end
+
 -- Poses the model at `phase` radians of its swim beat. power scales the size of the bends.
 function Swim.pose(rig: Rig, phase: number, power: number)
 	for _, j in rig.joints do
@@ -223,25 +247,54 @@ function Swim.pose(rig: Rig, phase: number, power: number)
 	end
 	local at = root.CFrame
 	for _, b in rig.blocks or {} do
-		local cf = b.rest
-		if b.side ~= 0 then -- side fins and wings flap around their inner end
-			local flap = CFrame.Angles(0, 0, b.side * math.rad(12) * math.sin(phase) * power)
-			cf = CFrame.new(b.hinge) * flap * CFrame.new(-b.hinge) * cf
-		end
-		if b.t > 0 then -- a wave runs to the tail: each box shifts and turns along it
-			local wave = phase - 2 * b.t
-			local reach = 0.16 * length * power
-			local shift = reach * b.t ^ 2 * math.sin(wave)
-			local slope = 0.16 * power * (2 * b.t * math.sin(wave) - 2 * b.t ^ 2 * math.cos(wave))
-			local z = b.rest.Position.Z
-			local turn = if rig.updown
-				then CFrame.Angles(-math.atan(slope), 0, 0)
-				else CFrame.Angles(0, math.atan(slope), 0)
-			local move = if rig.updown then Vector3.new(0, shift, z) else Vector3.new(shift, 0, z)
-			cf = CFrame.new(move) * turn * CFrame.new(0, 0, -z) * cf
-		end
-		b.part.CFrame = at * cf
+		b.part.CFrame = at * bend(rig, b, length, phase, power)
 	end
+end
+
+-- For many animals at once (AquariumLife): the parts of a model in its rest pose, root included.
+function Swim.body(model: Model, root: BasePart, rig: Rig?): Body
+	local blocks: { [BasePart]: Block } = {}
+	for _, b in rig and rig.blocks or {} do
+		blocks[b.part] = b
+	end
+	local body: Body = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local rest = root.CFrame:ToObjectSpace(d.CFrame)
+			table.insert(body, { part = d, rest = rest, now = rest, block = blocks[d] })
+		end
+	end
+	return body
+end
+
+-- Bends the boxes of a body like Swim.pose does, but moves nothing yet: Swim.place does.
+function Swim.flex(body: Body, rig: Rig, phase: number, power: number)
+	local length = rig.length
+	if length == nil then
+		return
+	end
+	for _, e in body do
+		if e.block then
+			e.now = bend(rig, e.block, length, phase, power)
+		end
+	end
+end
+
+-- Adds every part of a body, with the root at `at`, to the lists for Workspace:BulkMoveTo.
+function Swim.place(body: Body, at: CFrame, parts: { BasePart }, frames: { CFrame })
+	for _, e in body do
+		table.insert(parts, e.part)
+		table.insert(frames, at * e.now)
+	end
+end
+
+-- Whether a ball touches the camera's view. p: its center in camera space; wide, high: tangents of the half angles.
+-- Not WorldToViewportPoint: a Gigantic fish can fill the screen while its center is behind the camera.
+function Swim.inView(p: Vector3, radius: number, wide: number, high: number): boolean
+	local depth = -p.Z
+	return depth > -radius
+		and math.abs(p.X) <= depth * wide + radius * math.sqrt(1 + wide * wide)
+		and math.abs(p.Y) <= depth * high + radius * math.sqrt(1 + high * high)
 end
 
 return Swim

@@ -78,10 +78,12 @@ local function hex(c: Color3): string
 end
 
 -- A model posed by hand every frame (anchored, no welds), so it can squash, stretch and grow freely.
-type Rig = { model: Model, scale: number, parts: { { part: BasePart, rel: CFrame, size: Vector3 } } }
+-- wide, tall: the stretch its Size was last written for.
+type RigPart = { part: BasePart, rel: CFrame, size: Vector3, wide: number?, tall: number? }
+type Rig = { model: Model, scale: number, parts: { RigPart } }
 
 local function rig(model: Model, pivot: CFrame): Rig
-	local parts = {}
+	local parts: { RigPart } = {}
 	for _, d in model:GetDescendants() do
 		if d:IsA("WeldConstraint") then
 			d:Destroy()
@@ -99,15 +101,27 @@ local function show(r: Rig, cf: CFrame, scale: number)
 	r.model:PivotTo(cf)
 end
 
-local function pose(r: Rig, cf: CFrame, wide: number, tall: number)
+-- lid + open: these parts are moved on by `open` (world space). One bulk move, and Size only when the stretch changed: an egg
+-- has up to 185 parts and is posed every frame.
+local function pose(r: Rig, cf: CFrame, wide: number, tall: number, lid: { [BasePart]: boolean }, open: CFrame?)
+	local parts, frames = {}, {}
 	for _, p in r.parts do
+		if p.part.Parent == nil then
+			continue
+		end
 		local at = p.rel.Position
-		p.part.CFrame = cf * CFrame.new(at.X * wide, at.Y * tall, at.Z * wide) * p.rel.Rotation
-		-- upright parts stretch exactly; tilted ones (speckles, cracks) scale evenly
-		p.part.Size = if p.rel.UpVector.Y > 0.999
-			then p.size * Vector3.new(wide, tall, wide)
-			else p.size * ((wide * 2 + tall) / 3)
+		local to = cf * CFrame.new(at.X * wide, at.Y * tall, at.Z * wide) * p.rel.Rotation
+		table.insert(parts, p.part)
+		table.insert(frames, if open and lid[p.part] then open * to else to)
+		if p.wide ~= wide or p.tall ~= tall then
+			p.wide, p.tall = wide, tall
+			-- upright parts stretch exactly; tilted ones (speckles, cracks) scale evenly
+			p.part.Size = if p.rel.UpVector.Y > 0.999
+				then p.size * Vector3.new(wide, tall, wide)
+				else p.size * ((wide * 2 + tall) / 3)
+		end
 	end
+	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function block(parent: Instance, size: Vector3, cf: CFrame, color: Color3, material: Enum.Material?): Part
@@ -286,9 +300,9 @@ local function perform(result: any, undo: { () -> () })
 	local eggTall = 2.75 -- studs with its ears, horns or hat, set when the egg is made
 	local function frameEgg(size: number, step: number)
 		local top = eggTall * EGG_SCALE * size + 2.1 -- the crown and the number on it
-		local fill = math.min(0.76, 0.42 + 0.042 * step) -- share of the screen height, inside the black bars
+		local fill = math.min(0.66, 0.42 + 0.042 * step) -- share of the screen height, between the luck text and the bottom bar
 		backGoal = top / (fill * 2 * math.tan(math.rad(25))) / 12.9
-		aimGoal = top / 2
+		aimGoal = top / 2 + 0.055 * top / fill -- a little below the middle: the luck text stands over the number
 	end
 	frameEgg(1, 0)
 	local pop, popShown = 0, 0 -- camera pop: a fast zoom in (degrees) that eases back out. Never sideways
@@ -339,7 +353,7 @@ local function perform(result: any, undo: { () -> () })
 	hint.Text = if canSkip then Ui.prompt("click to skip", "A to skip", "tap to skip") else ""
 	local title = Ui.label("", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.175, 18), -- +18 px: clear of the Roblox top bar on phones (edge-to-edge gui)
+		Position = UDim2.new(0.5, 0, 0.2, 18), -- +18 px: clear of the Roblox top bar on phones (edge-to-edge gui)
 		Size = UDim2.fromScale(0.56, 0.1),
 		RichText = true,
 		ZIndex = 4,
@@ -348,7 +362,7 @@ local function perform(result: any, undo: { () -> () })
 	local titleScale = Ui.make("UIScale", { Parent = title })
 	local under = Ui.label("", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0.25, 18),
+		Position = UDim2.new(0.5, 0, 0.27, 18),
 		Size = UDim2.fromScale(0.5, 0.05),
 		RichText = true,
 		ZIndex = 4,
@@ -501,7 +515,8 @@ local function perform(result: any, undo: { () -> () })
 		Parent = screen,
 	}).Activated
 		:Connect(press)
-	local luckFrame: ((number) -> ())? = nil -- the docked luck total's moving rainbow
+	local luckFrame: ((number, boolean) -> ())? = nil -- keeps the docked luck total hopping
+	local named = false -- the name card is on
 	local conns = {
 		UserInputService.InputBegan:Connect(function(input)
 			if input.KeyCode == Enum.KeyCode.ButtonA then
@@ -515,7 +530,7 @@ local function perform(result: any, undo: { () -> () })
 			back += (backGoal - back) * ease
 			aim += (aimGoal - aim) * ease
 			if luckFrame then
-				luckFrame(os.clock())
+				luckFrame(os.clock(), named)
 			end
 			drift += if calm then 0 else dt * 0.035 -- a slow walk around the egg
 			eye = (
@@ -581,6 +596,16 @@ local function perform(result: any, undo: { () -> () })
 	})
 	local odds = Ui.label("", { Size = UDim2.fromScale(1, 1), Parent = tag })
 	local oddsScale = Ui.make("UIScale", { Parent = odds })
+	-- the number goes where the egg or fish takes it, but never up into the docked luck text
+	local function seat(at: Vector3)
+		local up, view = camera.CFrame.UpVector, camera.ViewportSize.Y
+		local top = camera:WorldToViewportPoint(at + up * 0.95) -- half its height and what its lean adds
+		local over = view * LuckRoll.DOCK_Y + 4 - top.Y
+		if over > 0 then
+			at -= up * over * 2 * top.Z * math.tan(math.rad(camera.FieldOfView / 2)) / view
+		end
+		anchor.CFrame = CFrame.new(at)
+	end
 	local function count(n: number, color: Color3)
 		if xmas then -- runs down from 100% to its exact chance, in the tremble before the burst
 			odds.Text = if n > 1
@@ -595,7 +620,7 @@ local function perform(result: any, undo: { () -> () })
 	RunService.RenderStepped:Wait() -- one frame with the camera in place, then lift the cover
 	Cover.hide(0.2)
 
-	-- 0. the luck roll: the lures and what else made this catch lucky (server lists), then the total stays in the top bar
+	-- 0. the luck roll: the lures and what else made this catch lucky (server lists), then the total stays under the top bar
 	local luckSeconds, luckPace = Progress.luckSeconds(animal, result.luck, result.lures)
 	if luckSeconds > 0 then
 		luckFrame = LuckRoll.play({
@@ -631,6 +656,11 @@ local function perform(result: any, undo: { () -> () })
 		lure.holder:Destroy()
 		lure:veins(Color3.fromHex("#E9FFF4"))
 		local eggRig = rig(shell, shell:GetPivot() * CFrame.new(0, -1, 0)) -- posed from its bottom
+		local lid: { [BasePart]: boolean } = {}
+		for _, p in lure.top do
+			lid[p] = true
+		end
+		local paintedAt = 0
 		local eggAt = CFrame.new(0, 0.35, 0)
 		local grow = 1 -- the egg gets bigger with every tier
 		local turned = 0 -- and turns a little further each time
@@ -641,18 +671,17 @@ local function perform(result: any, undo: { () -> () })
 				* CFrame.new(0, y, 0)
 				* CFrame.Angles(0, 0, lean)
 				* CFrame.Angles(0, turned + (spin or 0), 0)
-			pose(eggRig, at, EGG_SCALE * grow / math.sqrt(tall), EGG_SCALE * grow * tall)
-			-- the number sits on the crown, so it bobs and leans with the egg
-			anchor.CFrame = CFrame.new((at * CFrame.new(0, eggTall * EGG_SCALE * grow * tall + 0.8, 0)).Position)
-			odds.Rotation = math.deg(lean) * -0.5
+			local open: CFrame? = nil
 			if gap > 0 then -- the top tips open around the back of the seam
 				local hinge = at * CFrame.new(0, 1.5 * EGG_SCALE * grow * tall, EGG_SCALE * grow * 0.9)
-				local open = hinge * CFrame.Angles(-gap * 0.35, 0, 0) * CFrame.new(0, gap * 0.3, 0) * hinge:Inverse()
-				for _, p in lure.top do
-					p.CFrame = open * p.CFrame
-				end
+				open = hinge * CFrame.Angles(-gap * 0.35, 0, 0) * CFrame.new(0, gap * 0.3, 0) * hinge:Inverse()
 			end
-			if lure.quality == "Prismatic" then
+			pose(eggRig, at, EGG_SCALE * grow / math.sqrt(tall), EGG_SCALE * grow * tall, lid, open)
+			-- the number sits on the crown, so it bobs and leans with the egg
+			seat((at * CFrame.new(0, eggTall * EGG_SCALE * grow * tall + 0.8, 0)).Position)
+			odds.Rotation = math.deg(lean) * -0.5
+			if lure.quality == "Prismatic" and os.clock() - paintedAt >= 0.1 then -- 10 colors a second look the same
+				paintedAt = os.clock()
 				lure:rainbow(lure:hue(os.clock()))
 			end
 		end
@@ -953,10 +982,10 @@ local function perform(result: any, undo: { () -> () })
 	local function setFish(scale: number, yaw: number, up: number)
 		local bob = if calm then 0 else math.sin(os.clock() * 2.2) * 0.12
 		show(fish, origin * CFrame.new(0, 3 + bob + up, 0) * CFrame.Angles(0, yaw, 0), scale)
-		anchor.CFrame = CFrame.new(ground + Vector3.new(0, 6.4 + bob + up, 0))
+		seat(ground + Vector3.new(0, 6.4 + bob + up, 0))
 	end
 	edges.Visible = true
-	backGoal, aimGoal = 1, 3.4
+	backGoal, aimGoal = 1, 4.4 -- room over the number
 	count(finalOdds or 1, if #steps > 0 then steps[#steps].color else WHITE)
 	odds.Rotation = 0
 	fish.model.Parent = folder
@@ -977,6 +1006,7 @@ local function perform(result: any, undo: { () -> () })
 
 	tierWord.Text, extraWord.Text = "", ""
 	tag:Destroy()
+	aimGoal, named = 3.4, true
 
 	-- 6. the name types itself, letter by letter
 	local full = ""
@@ -1019,7 +1049,7 @@ local function perform(result: any, undo: { () -> () })
 		})
 	end
 	if result.newDiscovery then
-		line("📖 NEW IN INDEX!", 0.305, 0.045, Color3.fromHex("#7CFFB0"), 18)
+		line("📖 NEW IN INDEX!", 0.32, 0.045, Color3.fromHex("#7CFFB0"), 18)
 	end
 	-- an excess catch (a duplicate, or worse than every fish in a full tank): SELL it here, next to KEEP (the old OK). A sold fish
 	-- does not go home (HoldFish.start skips result.sold): the player stays on the dock, ready to cast again.

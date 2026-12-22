@@ -1,5 +1,5 @@
 --!strict
--- Settings: ambience and effects volume, reduced motion, screen shake, fast reveal. Saved on the server.
+-- Settings: music (with ambience) and effects volume, reduced motion, screen shake, fast reveal. Saved on the server.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -80,7 +80,7 @@ local function render(force: boolean?)
 	end
 
 	volume("sfx", "🔊 Effects")
-	volume("music", "🌊 Ambience")
+	volume("music", "🎵 Music")
 	toggle("screenShake", "📳 Screen shake")
 	toggle("reducedMotion", "🧘 Reduced motion")
 	if Players.LocalPlayer:GetAttribute("FastReveal") then

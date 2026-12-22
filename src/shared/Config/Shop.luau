@@ -295,7 +295,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			reach = { share = 0.12, floor = 100 },
 			desc = "Reach right away",
 			robux = 39,
-			productId = 0,
+			productId = 3750107571,
 		},
 		{
 			id = "reachPack2",
@@ -306,7 +306,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			reach = { share = 0.4, floor = 300 },
 			desc = "Reach right away",
 			robux = 99,
-			productId = 0,
+			productId = 3750108224,
 			tag = "GOOD VALUE",
 		},
 		{
@@ -318,7 +318,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			reach = { share = 0.9, floor = 750 },
 			desc = "Reach right away",
 			robux = 179,
-			productId = 0,
+			productId = 3750108226,
 			tag = "MOST VALUE",
 		},
 		-- Christmas Egg (Config/Christmas.egg): a paid random item, its odds are shown before buying. Hidden after the event
@@ -332,7 +332,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = { christmasEggs = 1 },
 			desc = "Hatches one of 6 exclusive Christmas animals",
 			robux = 99,
-			productId = 0,
+			productId = 3750109370,
 		},
 		{
 			id = "christmasEggs3",
@@ -344,7 +344,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = { christmasEggs = 3 },
 			desc = "Hatches one of 6 exclusive Christmas animals",
 			robux = 249,
-			productId = 0,
+			productId = 3750109371,
 		},
 		{
 			id = "christmasEggs10",
@@ -356,7 +356,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = { christmasEggs = 10 },
 			desc = "Hatches one of 6 exclusive Christmas animals",
 			robux = 799,
-			productId = 0,
+			productId = 3750109372,
 		},
 		{
 			id = "christmasEggs50",
@@ -368,7 +368,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = { christmasEggs = 50 },
 			desc = "Hatches one of 6 exclusive Christmas animals",
 			robux = 3499,
-			productId = 0,
+			productId = 3750109388,
 			tag = "BEST VALUE",
 		},
 		-- lure upgrades: permanent, one extra lure on every rod (Config/Lures.paid). Rolled on each catch, so they are paid
@@ -383,7 +383,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = {},
 			desc = "One more lure on every catch, on every rod, forever",
 			robux = 69,
-			productId = 0,
+			productId = 3750107146,
 			tag = "FOREVER",
 		},
 		{
@@ -396,7 +396,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = {},
 			desc = "One more lure on every catch, on every rod, forever",
 			robux = 299,
-			productId = 0,
+			productId = 3750107566,
 			tag = "FOREVER",
 		},
 		{
@@ -409,7 +409,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = {},
 			desc = "One more lure on every catch, on every rod, forever",
 			robux = 499,
-			productId = 0,
+			productId = 3750107570,
 			tag = "FOREVER",
 		},
 	},

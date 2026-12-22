@@ -107,46 +107,46 @@ The user's price sheet (2026-12-21) merged 100 levels of +5% into 43 bigger step
 | 4 | 10K | +20% |
 | 5 | 25K | +25% |
 | 6 | 100K | +30% |
-| 7 | 500K | +35% |
-| 8 | 1M | +40% |
-| 9 | 5M | +50% |
-| 10 | 15M | +60% |
-| 11 | 30M | +75% |
-| 12 | 50M | +100% |
-| 13 | 100M | +135% |
-| 14 | 250M | +145% |
-| 15 | 500M | +150% |
-| 16 | 750M | +160% |
-| 17 | 1B | +170% |
-| 18 | 5B | +190% |
-| 19 | 10B | +215% |
-| 20 | 25B | +225% |
-| 21 | 50B | +250% |
-| 22 | 100B | +270% |
-| 23 | 500B | +275% |
-| 24 | 1T | +290% |
-| 25 | 5T | +315% |
-| 26 | 15T | +330% |
-| 27 | 25T | +335% |
-| 28 | 50T | +345% |
-| 29 | 150T | +360% |
-| 30 | 250T | +375% |
-| 31 | 500T | +395% |
-| 32 | 1Qa | +400% |
-| 33 | 2Qa | +405% |
-| 34 | 3.5Qa | +410% |
-| 35 | 5Qa | +415% |
-| 36 | 7.5Qa | +420% |
-| 37 | 15Qa | +425% |
-| 38 | 50Qa | +435% |
-| 39 | 150Qa | +445% |
-| 40 | 500Qa | +450% |
-| 41 | 1Qi | +460% |
-| 42 | 25Qi | +465% |
-| 43 | 50Qi | +475% |
-| 44 | 95Qi | +480% |
-| 45 | 100Qi | +485% |
-| 46 | 500Qi | +490% |
+| 7 | 500K | +45% |
+| 8 | 1M | +55% |
+| 9 | 5M | +70% |
+| 10 | 15M | +85% |
+| 11 | 30M | +100% |
+| 12 | 50M | +120% |
+| 13 | 100M | +145% |
+| 14 | 250M | +155% |
+| 15 | 500M | +170% |
+| 16 | 750M | +185% |
+| 17 | 1B | +215% |
+| 18 | 5B | +235% |
+| 19 | 10B | +250% |
+| 20 | 25B | +265% |
+| 21 | 50B | +285% |
+| 22 | 100B | +320% |
+| 23 | 500B | +330% |
+| 24 | 1T | +345% |
+| 25 | 5T | +360% |
+| 26 | 15T | +370% |
+| 27 | 25T | +380% |
+| 28 | 50T | +390% |
+| 29 | 150T | +400% |
+| 30 | 250T | +410% |
+| 31 | 500T | +420% |
+| 32 | 1Qa | +425% |
+| 33 | 2Qa | +430% |
+| 34 | 3.5Qa | +435% |
+| 35 | 5Qa | +440% |
+| 36 | 7.5Qa | +445% |
+| 37 | 15Qa | +450% |
+| 38 | 50Qa | +455% |
+| 39 | 150Qa | +460% |
+| 40 | 500Qa | +465% |
+| 41 | 1Qi | +470% |
+| 42 | 25Qi | +475% |
+| 43 | 50Qi | +480% |
+| 44 | 95Qi | +485% |
+| 45 | 100Qi | +490% |
+| 46 | 500Qi | +495% |
 | 47 | 1Sx | +500% |
 
 The display uses suffixes (K M B T Qa Qi Sx Sp Oc No Dc).
@@ -186,18 +186,18 @@ Rods no longer give Reach (2026-12-20): the pond level does. Level n is the pond
 | 1 | 500 | 5 |
 | 2 | 1K | 10 |
 | 3 | 10K | 15 |
-| 4 | 50K | 20 |
-| 5 | 100K | 25 |
-| 6 | 1M | 30 |
-| 7 | 5M | 35 |
-| 8 | 10M | 40 |
-| 9 | 50M | 45 |
-| 10 | 100M | 50 |
+| 4 | 50K | 25 |
+| 5 | 100K | 30 |
+| 6 | 1M | 35 |
+| 7 | 5M | 40 |
+| 8 | 10M | 45 |
+| 9 | 50M | 50 |
+| 10 | 100M | 60 |
 | 11 | 1B | 75 |
 | 12 | 15B | 150 |
 | 13 | 150B | 500 |
-| 14 | 1.5T | 2500 |
-| 15 | 15T | 8000 |
+| 14 | 1.5T | 3000 |
+| 15 | 15T | 10000 |
 
 ### Water and plants
 The user's price sheet (2026-12-21).
@@ -242,7 +242,7 @@ Each region has 8 animals; the counts are the user's chart (totals C 6, U 8, R 1
 | 15 StarfallRift | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 36 / 28 / 36 | StarPegasus 15.6% (1 in 6), GalaxyWhale 12% (1 in 8), Ryujin 8.4% (1 in 12) |
 | 16 DreamingVoid | 0 | 0 | 0 | 0 | 0 | 4 | 4 | - / - / - / - / - / 52 / 48 | VoidWatcher 15.6% (1 in 6), ElderKraken 13.2% (1 in 8), Leviathan 10.8% (1 in 9), TheDreamer 8.4% (1 in 12) |
 
-Luck (`Genetics.rarityEntries`): a tier that is at most 15% of a region's catches gets the full luck multiplier; the region's top tier always gets luck, but at most x2 once it is more than 15% (deep Secrets). Bulk tiers get none, so Common never vanishes. A tier is announced to the server only where it is at most 5% of the region's catches (`HatchService`), so deep Secrets (10-40%) are not announced. Regions 1-7 have no Secret: their completion needs their top animal (0.1% in regions 1-3 and 5-7), and they give no Secret award. The first Secret found in a region pays the Secret award once. The odds panel reads the same table.
+Luck (`Genetics.rarityEntries`): a tier that is at most 15% of a region's catches gets the luck multiplier, but at most up to the weight of the tier right below it (2026-12-22, a playtest saw 43% Rares and 7% Uncommons at x15 luck; the Prismatic Egg has no such limit); the region's top tier always gets luck, but at most x2 once it is more than 15% (deep Secrets). Bulk tiers get none, so Common never vanishes. A tier is announced to the server only where it is at most 5% of the region's catches (`HatchService`), so deep Secrets (10-40%) are not announced. Regions 1-7 have no Secret: their completion needs their top animal (0.1% in regions 1-3 and 5-7), and they give no Secret award. The first Secret found in a region pays the Secret award once. The odds panel reads the same table.
 
 ## Formulas
 | Name | Formula | Constants |

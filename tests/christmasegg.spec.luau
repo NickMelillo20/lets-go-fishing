@@ -215,13 +215,18 @@ return function(test)
 		assert(n == 4)
 	end)
 
-	test("prismatic egg: as before (Prismatic, x5, its own odds, no pity)", function()
+	test("prismatic egg: Prismatic, x5, rolls the lures, no pity", function()
 		local data = copy(Template)
 		random = 0.5
 		local c = HatchService.prismaticCandidate(data, 1)
 		local res = HatchService.commit(data, c, c.quality)
 		assert(res.animal.shine == "Prismatic" and res.quality.shine == "Prismatic" and res.animal.bonus == 5)
-		assert(res.lures == nil and next(data.pity) == nil and data.stats.discoveries == 1)
+		local own = Progress.prismaticQuality(1)
+		assert(
+			#c.sizes == #own.sizes and c.grades[2].weight == own.grades[2].weight,
+			"1 in X uses the egg's own tables"
+		)
+		assert(res.lures ~= nil and next(data.pity) == nil and data.stats.discoveries == 1)
 		local normal = HatchService.commit(data, HatchService.candidate(data, "CoralCove", 1))
 		assert(normal.animal.bonus == nil and normal.lures ~= nil)
 	end)

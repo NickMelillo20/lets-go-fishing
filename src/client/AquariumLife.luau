@@ -7,10 +7,12 @@
 -- glide slowly, Tiny ones dart about.
 -- Prismatic animals cycle their colors through the rainbow (only near the camera, to save mobile).
 -- Moving anchored parts locally is visual only; the server never reads these positions.
+-- A tank fish is up to 70 boxes: its welds are cut on this client and all fish move in one BulkMoveTo per step.
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
@@ -20,9 +22,10 @@ local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local STEP = 1 / 30 -- update rate (s)
 local TANK_TOP = 12 -- fallback swim ceiling above the sand if the tank's Water part is missing
 local MARGIN = 2.5 -- keep fish this far from the glass
-local FAR = 150 -- beyond this from the camera, keep simulating but skip PivotTo / sway
+local FAR = 150 -- beyond this from the camera, keep simulating but skip moving / swaying them
 local PLATE_HIDE = 10 -- a fish's nameplate hides when the camera is this close (inside the tank it filled a phone)
-local NEAR = 80 -- bodies bend and Prismatic colors cycle only this close to the camera
+-- bodies bend and Prismatic colors cycle only this close to the camera
+local NEAR = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then 40 else 80
 local REST = 0.35 -- chance to hover for a moment on reaching a point
 local BANK, MAX_BANK = 0.3, math.rad(24) -- lean per radian/s of turning
 local MIN_LEN, MAX_LEN = 2, 25 -- longest side in the tank (studs): Tiny stays visible, Gigantic still turns
@@ -46,7 +49,10 @@ type Swimmer = {
 	cruise: number,
 	target: Vector3,
 	phase: number,
-	rig: Swim.Rig?, -- nil = a model without bones
+	rig: Swim.Rig?, -- nil = nothing on this model bends
+	body: Swim.Body,
+	radius: number, -- from the pivot, around the animal and its nameplate
+	hidden: boolean, -- off screen (or new): its parts are not where `pos` is
 	beat: number, -- where the swim cycle is (radians)
 	tempo: number, -- Config/Sizes swim: speed, steering and tail beat
 	dart: number, -- above 0: quick bursts of speed (small fish)
@@ -58,7 +64,11 @@ type Swimmer = {
 	band: { from: number, span: number }?, -- the colors the rainbow tiers cycle
 }
 local swimmers: { [Model]: Swimmer } = {}
-local weeds: { { part: BasePart, base: CFrame, phase: number, len: number } } = {}
+-- What addFish did to a model, so release can hand it back as the server sent it
+type Taken = { root: BasePart, home: CFrame, grow: number, body: Swim.Body?, links: { RBXScriptConnection } }
+local taken: { [Model]: Taken } = {}
+local moved: { BasePart }, frames: { CFrame } = {}, {} -- this step's BulkMoveTo
+local weeds: { [BasePart]: { base: CFrame, phase: number, len: number } } = {}
 local plants: { [Model]: { base: CFrame, phase: number, amp: number } } = {}
 local rng = Random.new()
 
@@ -76,13 +86,42 @@ local function pickTarget(s: Swimmer): Vector3
 	return randomPoint(s)
 end
 
-local function addFish(model: Instance)
+-- Forgets a model and undoes addFish: streaming can bring the same instance back, and it would grow twice.
+-- resized: the server just sent new sizes and places, keep those.
+local function release(model: Model, resized: boolean?)
+	local k = taken[model]
+	if k == nil then
+		return
+	end
+	taken[model], swimmers[model] = nil, nil
+	for _, link in k.links do
+		link:Disconnect()
+	end
+	if k.root.Parent ~= model then
+		return -- destroyed
+	end
+	if resized then
+		k.root.CFrame = k.home -- the server's root never moved, so its place was not sent again
+		return
+	end
+	if k.body then
+		for _, e in k.body do
+			e.part.CFrame = k.home * e.rest
+		end
+	else
+		model:PivotTo(k.home)
+	end
+	model:ScaleTo(model:GetScale() / k.grow)
+end
+
+local function takeFish(model: Instance, old: Swimmer?)
 	if not model:IsA("Model") then
 		return
 	end
 	-- wait a frame so the server's PivotTo has replicated
 	task.defer(function()
-		if model.Parent == nil or swimmers[model] then
+		local root = model.PrimaryPart
+		if model.Parent == nil or root == nil or taken[model] then
 			return -- a second call would scale it twice
 		end
 		local plot = model.Parent.Parent
@@ -106,7 +145,10 @@ local function addFish(model: Instance)
 		local ext0 = model:GetExtentsSize()
 		local longest = math.max(ext0.X, ext0.Y, ext0.Z) * size.tank / size.scale
 		local grow = math.clamp(longest, MIN_LEN, MAX_LEN) / math.max(ext0.X, ext0.Y, ext0.Z, 1e-3)
+		local k: Taken = { root = root, home = root.CFrame, grow = 1, links = {} }
+		taken[model] = k
 		if math.abs(grow - 1) > 1e-3 then
+			k.grow = grow
 			model:ScaleTo(model:GetScale() * grow) -- bones too (never Size)
 			local gui = model:FindFirstChildOfClass("BillboardGui")
 			if gui then -- same rule as AquariumService: 1.8 studs over the top
@@ -117,6 +159,16 @@ local function addFish(model: Instance)
 			local at = model:GetPivot().Position
 			model:PivotTo(CFrame.new(at.X, base.Position.Y + base.Size.Y / 2, at.Z))
 			return
+		end
+		for _, d in model:GetDescendants() do -- anchor all of it before the first weld goes
+			if d:IsA("BasePart") then
+				d.Anchored = true
+			end
+		end
+		for _, d in model:GetDescendants() do
+			if d:IsA("WeldConstraint") then
+				d:Destroy()
+			end
 		end
 		-- swim box: the floor minus a margin (wider for big fish), from the sand to just under the surface.
 		-- The pivot sits at the belly, so measure how far the model reaches below and above it.
@@ -137,6 +189,10 @@ local function addFish(model: Instance)
 		local start = model:GetPivot() -- the server-placed spot is just the start point
 		local look = start.LookVector
 		local flat = Vector3.new(look.X, 0, look.Z)
+		local rig = Swim.attach(model, tostring(model:GetAttribute("Plan")))
+		local body = Swim.body(model, root, rig)
+		k.body = body
+		local size0 = root.Size.X
 		local s: Swimmer = {
 			hues = hues,
 			band = band,
@@ -150,7 +206,11 @@ local function addFish(model: Instance)
 			cruise = rng:NextNumber(2.5, 4.5) * size.swim,
 			target = Vector3.zero,
 			phase = rng:NextNumber(0, math.pi * 2),
-			rig = Swim.attach(model, tostring(model:GetAttribute("Plan"))),
+			rig = rig,
+			body = body,
+			-- 1.2: the tail beats out of the resting box; 6.2: the nameplate over it
+			radius = math.max(((box.Position - start.Position).Magnitude + ext.Magnitude / 2) * 1.2, ext.Y + 6.2),
+			hidden = true,
 			beat = rng:NextNumber(0, math.pi * 2),
 			tempo = size.swim,
 			dart = math.max(size.swim - 1, 0),
@@ -159,9 +219,38 @@ local function addFish(model: Instance)
 			roll = 0,
 			plate = model:FindFirstChildOfClass("BillboardGui"),
 		}
+		if old then -- taken again after a server change: swim on from the same spot
+			s.pos, s.dir, s.face, s.speed = old.pos:Max(lo):Min(hi), old.dir, old.face, old.speed
+		end
 		s.target = pickTarget(s)
 		swimmers[model] = s
+		-- anything the server changes later (a part that arrives late, a new size or look): start over with it
+		local function again(resized: boolean?)
+			if swimmers[model] == s then
+				release(model, resized)
+				takeFish(model, s)
+			end
+		end
+		k.links = {
+			model.DescendantAdded:Connect(function(d)
+				if d:IsA("BasePart") or d:IsA("WeldConstraint") then
+					again()
+				end
+			end),
+			root:GetPropertyChangedSignal("Size"):Connect(function()
+				if math.abs(root.Size.X - size0) > 1e-3 then -- not our own ScaleTo, whose event may come late
+					again(true)
+				end
+			end),
+			model:GetAttributeChangedSignal("Shine"):Connect(function()
+				again()
+			end),
+		}
 	end)
+end
+
+local function addFish(model: Instance)
+	takeFish(model)
 end
 
 local function watchPlot(plot: Instance)
@@ -169,7 +258,7 @@ local function watchPlot(plot: Instance)
 	if animals then
 		animals.ChildAdded:Connect(addFish)
 		animals.ChildRemoved:Connect(function(child)
-			swimmers[child :: Model] = nil
+			release(child :: Model)
 		end)
 		for _, child in animals:GetChildren() do
 			addFish(child)
@@ -177,10 +266,17 @@ local function watchPlot(plot: Instance)
 	end
 	local function addWeed(child: Instance)
 		if child:IsA("BasePart") and child.Name == "Seaweed" then
-			table.insert(weeds, { part = child, base = child.CFrame, phase = rng:NextNumber(0, 6), len = child.Size.X })
+			weeds[child] = { base = child.CFrame, phase = rng:NextNumber(0, 6), len = child.Size.X }
 		end
 	end
 	plot.ChildAdded:Connect(addWeed)
+	plot.ChildRemoved:Connect(function(child) -- streamed out: upright again, or it comes back with a crooked base
+		local w = weeds[child :: BasePart]
+		if w then
+			weeds[child :: BasePart] = nil;
+			(child :: BasePart).CFrame = w.base
+		end
+	end)
 	for _, child in plot:GetChildren() do
 		addWeed(child)
 	end
@@ -297,6 +393,48 @@ local function swimPond(t: number)
 	end
 end
 
+-- Queues all parts of a fish at the spot where it swims now. Models face -Z; tilt gently with climbs and dives.
+local function placeFish(s: Swimmer, pos: Vector3, t: number)
+	local look = s.face + Vector3.new(0, math.clamp(s.dir.Y, -0.4, 0.4), 0)
+	local wiggle = if s.rig then 0 else math.sin(t * 9 + s.phase) * math.rad(7)
+	Swim.place(s.body, CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, wiggle, s.roll), moved, frames)
+end
+
+local function moveAll()
+	if #moved > 0 then
+		Workspace:BulkMoveTo(moved, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		table.clear(moved)
+		table.clear(frames)
+	end
+end
+
+local function bobbed(s: Swimmer, t: number): Vector3
+	return s.pos + Vector3.new(0, math.sin(t * 1.7 + s.phase) * s.bob, 0)
+end
+
+-- Camera and the tangents of its half angles, for Swim.inView
+local function view(): (CFrame, number, number)
+	local camera = Workspace.CurrentCamera
+	local high = math.tan(math.rad(camera.FieldOfView) / 2)
+	return camera.CFrame, high * camera.ViewportSize.X / math.max(camera.ViewportSize.Y, 1), high
+end
+
+-- The camera turns between two steps: put a fish in its place in the very frame it comes into view
+RunService:BindToRenderStep("TankFishInView", Enum.RenderPriority.Last.Value, function()
+	local t = os.clock()
+	local cam, wide, high = view()
+	for _, s in swimmers do
+		if s.hidden then
+			local pos = bobbed(s, t)
+			if Swim.inView(cam:PointToObjectSpace(pos), s.radius, wide, high) then
+				s.hidden = false
+				placeFish(s, pos, t)
+			end
+		end
+	end
+	moveAll()
+end)
+
 local acc = 0
 local frame = 0
 RunService.Heartbeat:Connect(function(dt)
@@ -308,10 +446,11 @@ RunService.Heartbeat:Connect(function(dt)
 	acc = 0
 	frame += 1
 	local t = os.clock()
-	local camPos = Workspace.CurrentCamera.CFrame.Position
+	local cam, wide, high = view()
+	local camPos = cam.Position
 	for model, s in swimmers do
 		if model.Parent == nil then
-			swimmers[model] = nil
+			release(model)
 			continue
 		end
 		local to = s.target - s.pos
@@ -344,28 +483,34 @@ RunService.Heartbeat:Connect(function(dt)
 			s.face = face
 		end
 		s.roll += (lean - s.roll) * (1 - math.exp(-4 * step))
-		local pos = s.pos + Vector3.new(0, math.sin(t * 1.7 + s.phase) * s.bob, 0)
+		local pos = bobbed(s, t)
 		local camDist = (pos - camPos).Magnitude
 		local plate = s.plate
 		if plate and plate.Enabled ~= (camDist > PLATE_HIDE) then -- write only on change
 			plate.Enabled = camDist > PLATE_HIDE
 		end
-		-- block animals are 20-70 parts each: the ones in far tanks move every third step only
+		-- block animals are 20-70 parts each: far ones move every third step only and keep their last bend
 		local third = (frame + math.floor(s.phase * 100)) % 3 == 0
-		if camDist > FAR or camDist > NEAR and not third then
+		if camDist > FAR then
 			continue
 		end
-		-- models face -Z; tilt gently with climbs and dives, wiggle the tail
-		local look = s.face + Vector3.new(0, math.clamp(s.dir.Y, -0.4, 0.4), 0)
-		local wiggle = if s.rig then 0 else math.sin(t * 9 + s.phase) * math.rad(7)
-		model:PivotTo(CFrame.lookAt(pos, pos + look) * CFrame.Angles(0, wiggle, s.roll))
-		if camDist > NEAR then
+		local back = s.hidden
+		s.hidden = not Swim.inView(cam:PointToObjectSpace(pos), s.radius, wide, high)
+		if s.hidden or camDist > NEAR and not third and not back then
 			continue
 		end
-		if s.rig then -- faster fish beat faster and bend a little more
+		if camDist <= NEAR and s.rig then -- faster fish beat faster and bend a little more
 			local effort = s.speed / s.cruise
 			s.beat += step * s.rig.rate * s.tempo * (0.5 + 0.5 * effort)
-			Swim.pose(s.rig, s.beat, 0.7 + 0.4 * effort)
+			if #s.rig.joints > 0 then
+				Swim.pose(s.rig, s.beat, 0.7 + 0.4 * effort)
+			else
+				Swim.flex(s.body, s.rig, s.beat, 0.7 + 0.4 * effort)
+			end
+		end
+		placeFish(s, pos, t)
+		if camDist > NEAR then
+			continue
 		end
 		local band = s.band
 		if band and third then -- 10 color changes a second look the same as 30
@@ -378,14 +523,18 @@ RunService.Heartbeat:Connect(function(dt)
 			end
 		end
 	end
+	moveAll()
 	if (pondCenter - camPos).Magnitude < FAR then
 		swimPond(t)
 	end
-	for _, w in weeds do
+	for part, w in weeds do
+		if (w.base.Position - camPos).Magnitude > FAR then
+			continue
+		end
 		local tilt = math.sin(t * 1.3 + w.phase) * math.rad(10)
 		-- rotate around the stalk's base (cylinder runs along its X axis, base at -X)
 		local pivot = w.base * CFrame.new(-w.len / 2, 0, 0)
-		w.part.CFrame = pivot * CFrame.Angles(0, 0, tilt) * CFrame.new(w.len / 2, 0, 0)
+		part.CFrame = pivot * CFrame.Angles(0, 0, tilt) * CFrame.new(w.len / 2, 0, 0)
 	end
 	for model, p in plants do
 		if (p.base.Position - camPos).Magnitude < FAR then

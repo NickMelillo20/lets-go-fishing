@@ -1,7 +1,7 @@
 --!strict
 -- Rod shop: a horizontal, swipeable row of tall rod cards. Each card shows the real rod model (tilted,
 -- in a ViewportFrame) over an animated effect cloud from Config/RodLooks, the rod's tier word and tint,
--- its lures with their usual and best total, and one button (EQUIPPED / EQUIP / buy / locked).
+-- its lures, and one button (EQUIPPED / EQUIP / buy / locked).
 -- Rods are bought in order (BuyUpgrade "rod"; buying equips it). Any owned rod can be held again (EquipRod).
 
 local GuiService = game:GetService("GuiService")
@@ -17,7 +17,6 @@ local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local RodFx = require(ReplicatedStorage.Shared.Config.RodFx)
 local RodLooks = require(ReplicatedStorage.Shared.Config.RodLooks)
 local RodBuilder = require(ReplicatedStorage.Shared.Visual.RodBuilder)
-local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local LureTile = require(script.Parent.LureTile)
 local State = require(script.Parent.State)
 local Sfx = require(script.Parent.Sfx)
@@ -505,7 +504,7 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 	local animate = effects(area, look, if held and held.tip then held.tip.color else look.glow, locked)
 	rodView(area, i, locked)
 
-	-- stat strip: the rod's lures (tiles by watchLures) over their totals
+	-- stat strip: the rod's lures (tiles by watchLures)
 	local small = Ui.small()
 	local strip = Ui.make("Frame", {
 		BackgroundColor3 = Ui.colors.ink,
@@ -519,19 +518,10 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 		Name = "Lures",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromScale(0.02, 0.05),
-		Size = UDim2.fromScale(0.96, if small then 0.68 else 0.55),
+		Size = UDim2.fromScale(0.96, 0.9),
 		ZIndex = 4,
 		Parent = strip,
 	})
-	local typical, best = Progress.lureLuck(LureConfig.sets[rod.id])
-	local usual, top = NumberFormat.short(typical), NumberFormat.short(best)
-	text(
-		strip,
-		if small then `~x{usual}, max x{top}` else `Usually x{usual}, best x{top}`,
-		UDim2.fromScale(0.03, if small then 0.74 else 0.62),
-		UDim2.fromScale(0.94, if small then 0.25 else 0.34),
-		{ TextColor3 = Ui.colors.money }
-	)
 
 	local bottom = {
 		AnchorPoint = Vector2.new(0.5, 1),

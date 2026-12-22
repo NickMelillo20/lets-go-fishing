@@ -1,9 +1,10 @@
 --!strict
 -- Sound effects (list, volumes and uploaded ids: Shared/Config/Sounds), split into SoundGroups
--- (UI, Catch, Reward, Ambience) so Settings can scale them. Ambience is ONE looping channel that
+-- (UI, Catch, Reward, Ambience, Music) so Settings can scale them. Ambience is ONE looping channel that
 -- crossfades: underwater only during a dive, a soft aquarium hum only inside your own aquarium, and
 -- nothing anywhere else (panels and the shop never play water sounds).
--- shortcut: ambience is still a built-in sound and there is no music; add loops when we have them.
+-- Music itself is played by Music.luau.
+-- shortcut: ambience is still a built-in sound; add loops when we have them.
 
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,12 +22,13 @@ local AMBIENCE: { [string]: Def } = {
 }
 
 local groups: { [string]: SoundGroup } = {}
-for _, name in { "UI", "Catch", "Reward", "Ambience" } do
+for _, name in { "UI", "Catch", "Reward", "Ambience", "Music" } do
 	local g = Instance.new("SoundGroup")
 	g.Name = name
 	g.Parent = SoundService
 	groups[name] = g
 end
+groups.Music.Volume = 0 -- silent until the saved setting arrives (setVolumes)
 
 local templates: { [string]: Sound } = {}
 local function template(name: string, group: string): Sound
@@ -88,7 +90,7 @@ local lastPlayed: { [string]: number } = {}
 local ambient: Sound? = nil
 local ambientName: string? = nil
 
-local Sfx = {}
+local Sfx = { musicGroup = groups.Music }
 
 function Sfx.play(name: string, pitch: number?)
 	local base = templates[name]
@@ -144,12 +146,13 @@ function Sfx.ambienceName(): string?
 	return ambientName
 end
 
--- Settings: sfx scales effects, music scales ambience.
+-- Settings: sfx scales effects, music scales music and ambience.
 function Sfx.setVolumes(music: number, sfx: number)
 	groups.UI.Volume = sfx
 	groups.Catch.Volume = sfx
 	groups.Reward.Volume = sfx
 	groups.Ambience.Volume = music
+	groups.Music.Volume = music
 end
 
 return Sfx

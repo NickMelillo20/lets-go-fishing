@@ -11,6 +11,8 @@ export type Def = {
 	likePitch: number?, -- pitch of the stand-in, times the pitch of the call
 }
 
+export type Track = { id: number, name: string }
+
 local Sounds = {}
 
 Sounds.ids = {
@@ -107,5 +109,22 @@ Sounds.builtIn = {
 	pop = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.7, group = "Reward" },
 	boom = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.35, group = "Reward" },
 } :: { [string]: { id: string, volume: number, group: string } }
+
+-- Background music (client/Music): free Creator Store tracks, played in this order from a random start.
+-- An empty list is silence. `volume` is before the player's Music setting.
+Sounds.music = {
+	volume = 0.7,
+	-- only while the event runs (Config/Christmas startsAt / endsAt)
+	christmas = {
+		{ id = 124240216710502, name = "Christmas Moonlight Winter Calm" },
+		{ id = 100034989050519, name = "Calm Christmas Evening" },
+		{ id = 75473366681983, name = "Winter Christmas Candle Melody" },
+		{ id = 74212633384127, name = "Music in Snow Crystals" },
+		{ id = 90826071764573, name = "Christmas Music of Snow Lanterns" },
+		{ id = 122482306714358, name = "Calm Christmas Reading Time" },
+	} :: { Track },
+	-- the rest of the year
+	normal = {} :: { Track },
+}
 
 return Sounds

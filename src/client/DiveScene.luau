@@ -25,6 +25,7 @@ local AnimalPreview = require(script.Parent.AnimalPreview)
 local CatchFx = require(script.Parent.CatchFx)
 local Cover = require(script.Parent.Cover)
 local HookModel = require(script.Parent.HookModel)
+local IndexPanel = require(script.Parent.IndexPanel)
 local Icons = require(script.Parent.Icons)
 local Fx = require(script.Parent.RevealFx)
 local Sfx = require(script.Parent.Sfx)
@@ -184,6 +185,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 	local current = table.find(eggs, AnimalStats.egg[dive.egg]) :: number
 	deepest = math.max(deepest, current)
 
+	IndexPanel.startFishing()
 	local gui = Ui.screen("Dive", 12)
 	gui.ScreenInsets = Enum.ScreenInsets.None -- edge to edge, so nothing of the dock shows
 	local root = Ui.make("Frame", {
@@ -357,6 +359,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 		local touch = Ui.input == "Touch" and not plunging
 		up.Visible, down.Visible = touch and current > 1, touch and current < deepest
 		hint.Visible = not plunging
+		IndexPanel.side(egg.id)
 	end
 	showZone()
 
@@ -378,6 +381,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 			Size = UDim2.fromScale(0.31, 0.31),
 			SizeConstraint = Enum.SizeConstraint.RelativeYY,
 			BackgroundTransparency = 1,
+			Visible = false, -- the frame loop shows it, posed, when its region is in view
 			ZIndex = 4,
 			Parent = sea,
 		})
@@ -566,6 +570,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 	end
 	local function hideButtons()
 		hint.Visible, up.Visible, down.Visible, stop.Visible = false, false, false, false
+		IndexPanel.side(nil) -- the catch and the hatch have the whole screen
 	end
 
 	local answer: any = nil -- the server's reply to the running catch
@@ -707,7 +712,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 
 	-- ---------------------------------------------------------------- input
 	local function onButton(point: Vector2): boolean
-		for _, b in { up, down, stop } do
+		for _, b in { up, down, stop, table.unpack(IndexPanel.sideParts()) } :: { GuiObject } do
 			local p, s = b.AbsolutePosition, b.AbsoluteSize
 			if b.Visible and point.X >= p.X and point.X <= p.X + s.X and point.Y >= p.Y and point.Y <= p.Y + s.Y then
 				return true
@@ -742,7 +747,9 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 				go(1)
 			elseif key == Enum.KeyCode.ButtonA then
 				local point = reticle.AbsolutePosition + reticle.AbsoluteSize / 2
-				take(fishAt(point))
+				if not onButton(point) then
+					take(fishAt(point))
+				end
 			elseif key == Enum.KeyCode.ButtonB and not busy then
 				done = true
 			end
@@ -757,6 +764,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 		elseif dive.newZone then math.max(1.6, math.min(0.9 + pages * 0.55, 3 + pages * 0.1))
 		else 0.7 -- 16 zones: 4.5 s, each zone name still readable
 	local passed = math.floor(pos)
+	local poseAt = 0 -- touch: next time the fish are posed
 	local sunk = 0 -- repeat dives: 0 -> 1 ease-out, drives the number from 0 m
 	Sfx.ambience("underwater")
 	table.insert(
@@ -878,6 +886,11 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 				-- the cast's first fish (msg.k) are already k of the way across when the plunge lands
 				spawn(q.msg, if q.msg.k then math.max(now, startAt + plunge - 0.4) - q.msg.k * CROSS else q.at)
 			end
+			-- phones pose at 30 Hz (a little under 1/30 s, so 60 fps frames land on every second one); they glide every frame
+			local posing = Ui.input ~= "Touch" or now >= poseAt
+			if posing then
+				poseAt = now + 1 / 40
+			end
 			for index = #fishes, 1, -1 do
 				local f = fishes[index]
 				local k = (now - f.at) / CROSS
@@ -893,10 +906,16 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 					(if f.dir > 0 then x else 1 - x) + (if flee then flee.X * dart else 0),
 					f.page - 1 + f.lane + math.sin(now * 1.4 + f.beat) * 0.018 + (if flee then flee.Y * dart else 0)
 				)
-				local yaw = if f.dir > 0 then YAW_RIGHT else YAW_LEFT
-				f.model:PivotTo(CFrame.Angles(0, yaw + math.sin(now * 2 + f.beat) * 0.12, 0))
-				if f.rig then
-					Swim.pose(f.rig, now * f.rig.rate + f.beat, 1)
+				-- another region, out of view: not drawn or posed, but it swims on, so scrolling there finds it in place
+				local shown = math.abs(f.page - pos) < 1
+				local appears = shown and not f.holder.Visible
+				f.holder.Visible = shown
+				if shown and (posing or appears) then
+					local yaw = if f.dir > 0 then YAW_RIGHT else YAW_LEFT
+					f.model:PivotTo(CFrame.Angles(0, yaw + math.sin(now * 2 + f.beat) * 0.12, 0))
+					if f.rig then
+						Swim.pose(f.rig, now * f.rig.rate + f.beat, 1)
+					end
 				end
 			end
 			local h = hooked
@@ -965,6 +984,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 	for _, c in conns do
 		c:Disconnect()
 	end
+	IndexPanel.side(nil)
 	Sfx.ambience(nil)
 	gui:Destroy()
 	return outcome

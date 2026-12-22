@@ -132,7 +132,8 @@ end
 
 -- Rarity entries for an egg after luck. minOrder (from pity) drops lower tiers.
 -- Luck boosts the tiers that are rare in this region (base share <= LUCK_SHARE), never its bulk tiers, so Common
--- never vanishes. The region's top tier always feels luck: in full while rare, at most xTOP_LUCK_CAP once it is
+-- never vanishes, and at most up to the weight of the tier right below: rare tiers never swamp the Uncommons (playtest
+-- 2026-12-22). `premium` (Prismatic Egg) lifts that limit. The region's top tier always feels luck: in full while rare, at most xTOP_LUCK_CAP once it is
 -- common (deep regions: Secrets are 10-40% of catches), so luck still matters there without flooding it.
 Genetics.LUCK_SHARE = 0.15
 Genetics.TOP_LUCK_CAP = 2
@@ -141,7 +142,8 @@ function Genetics.rarityEntries(
 	rarities: { any },
 	weights: { [string]: number },
 	luck: number,
-	minOrder: number?
+	minOrder: number?,
+	premium: boolean?
 ): { Entry }
 	local sum, top = 0, 0
 	for _, r in rarities do
@@ -152,15 +154,19 @@ function Genetics.rarityEntries(
 		end
 	end
 	local out: { Entry } = {}
+	local below = math.huge
 	for _, r in rarities do
 		if minOrder == nil or r.order >= minOrder then
 			local w = weights[r.id] or 0
 			if w <= Genetics.LUCK_SHARE * sum then
-				w *= luck
+				w = if premium then w * luck else math.max(w, math.min(w * luck, below))
 			elseif r.order == top then
 				w *= math.min(luck, Genetics.TOP_LUCK_CAP)
 			end
 			table.insert(out, { id = r.id, weight = w })
+			if w > 0 then
+				below = w
+			end
 		end
 	end
 	return out
@@ -192,7 +198,7 @@ function Genetics.premiumEntries(
 	floor = math.max(floor, bulk + 1)
 	floor = math.min(floor, orders[math.max(1, #orders - minTiers + 1)] or 0)
 	local out: { Entry } = {}
-	for _, e in Genetics.rarityEntries(rarities, weights, luck, floor) do
+	for _, e in Genetics.rarityEntries(rarities, weights, luck, floor, true) do
 		if e.weight > 0 then
 			table.insert(out, e)
 		end

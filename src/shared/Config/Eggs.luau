@@ -7,7 +7,7 @@
 -- chance in %, rarityWeights = the sum per tier. Rare tiers must be seen (user playtest 2026-12-21): Legendary 3% in
 -- region 1 rising to 34%, Mythic 4% from region 5, Secrets 12% per Secret species. No tier is more common than the
 -- one below it (Secrets excepted). Fish missing from the player's index get more common: Genetics.indexBoost.
--- Luck: Genetics.rarityEntries (tiers <= 15% in full, the top tier at most x2).
+-- Luck: Genetics.rarityEntries (tiers <= 15%, up to the tier below them; the top tier at most x2).
 -- water/deep: dive background colors (surface -> bottom). id stays stable: saves store it.
 -- Regions 1-8: the user's depths. 9-16 (roster v5, 2026-12-20): x2 to x2.5 deeper each, built from 5s and 10s.
 
@@ -63,8 +63,8 @@ local Eggs: { Egg } = {
 		species = {
 			Garibaldi = 31.1,
 			Moofish = 20.9,
-			MorayEel = 17.9,
-			LeafySeaDragon = 10.1,
+			MorayEel = 14.5,
+			LeafySeaDragon = 13.5,
 			Baaracuda = 6.8,
 			GiantOctopus = 4.2,
 			Kelpie = 5,

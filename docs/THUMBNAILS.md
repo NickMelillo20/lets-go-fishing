@@ -106,3 +106,26 @@ If the economy changes, check 07, 08, 10, 12 and 22 again.
 - Add no "2x launch luck" text until the game has that boost.
 
 Font: Luckiest Guy (Apache License 2.0), in `tools/blender/fonts/`.
+
+## Christmas event pictures (2026-12-22)
+All five are in `assets/thumbnails/2026-12-22-christmas/`, with `contact_sheet.png`.
+Take them down when the event ends: December 26, 12:00 UTC. The Christmas Egg costs Robux, so never write FREE on it.
+
+| File | Idea | Why it is true in the game |
+|---|---|---|
+| xmas_01_christmas_egg | CHRISTMAS EGG!: a dragon bursts out of the egg he just opened | Holly Dragon, one of the 6 egg animals (`Config/Christmas`) |
+| xmas_02_santa_clownfish | ENDS DEC 26!: he fights a giant fish with a Santa hat | Santa Clownfish, region 1 event fish; `endsAt` |
+| xmas_03_32_fish | 32 CHRISTMAS FISH: a golden tank full of them | 32 event fish, 8 of them shown |
+| xmas_icon_01_holly_dragon | Icon: scream and dragon | Same as picture 1 |
+| xmas_icon_02_santa_clownfish | Icon: one big funny fish | Same as picture 2 |
+
+Made from the game's own block models. Only for the picture: open mouths, spread wings, the broken egg, the golden tank frame and the size of the animals.
+
+```
+lune run tools/blender/xmas_dump.luau out/xmas_thumbs/models.json
+python tools/blender/xmas_finish.py art
+"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python tools/blender/xmas_thumbs.py -- egg lake tank icon_dragon icon_clown
+python tools/blender/xmas_finish.py egg lake tank icon_dragon icon_clown sheet
+```
+Blender renders each scene in layers (`--draft` is fast, `--layer man` does one layer). The Python script adds the sky, glow, black outlines, lights, snow and words.
+The last step, `sheet`, writes the finals to `assets/thumbnails/` over the old ones.

@@ -3,12 +3,19 @@
 Older entries are in the git history.
 
 ## Unreleased (2026-12-22)
+- Lures are real dice now: every rod lure can hit x25, x100 or x1,000 (5% together), and Prismatic Eggs roll the lures too (before, their luck was the same number every time). Average income per catch stays within 5%. The luck animation jumps about half as much. The arrow from the spawn to the aquarium is gone.
+- Balance (playtest): luck raises a rare tier at most to the share of the tier below it, so Uncommons keep showing up and more luck never means fewer Secrets; Leafy Sea Dragon is more common; Aquarium Ads levels 7-46 give more (same prices, still +500% at the end); most pond levels from 4 up give more Reach per second.
+- New drawn icons for the luck roll, the lures, the Reach packs and the Christmas Egg packs (`Config/IconArt`, two sheets), instead of the 3D models. The 10 new Robux products exist on Roblox: 3 lures, 3 Reach packs, 4 Christmas Egg packs.
+- The feedback stand stands against the west fence, and the winter music is almost three times louder.
+- Index while fishing: an INDEX button (gamepad Y) opens a compact view at the left edge with the animals of the region you fish in, caught and missing, and a count like 5/8. It follows W / S, hides for the catch and the hatch and stays as you left it. A cast now closes any open panel; an open Index goes on as the compact view.
+- Christmas road (icy cobbles, candy stripe curb), softer snow light, candy canes no longer flicker, the yellow ball replaces the arrow at the Rod Shop.
+- Calm Christmas background music while the event runs (6 Creator Store tracks, `Sounds.music`), quieter during the dive and the egg hatch. The Ambience setting is now called Music and scales both.
 - Christmas event until 2026-12-26 12:00 UTC: snowy map with lights, candy canes, snowmen and a big tree; 32 event fish (2 per region) with their own rarity, a fishable Christmas Tree (2x Prismatic chance in your tank), 2x luck and 2x gold forever for all 32.
 - Christmas Egg in the shop until the event ends: six egg-only animals with shown odds, 1 / 3 / 10 / 50 eggs. Not for sale until its Roblox products exist.
-- Feedback stand by the spawn: the first message pays 1 Super Lucky Cast. The owner of the game reads all messages with READ in the same panel (DataStore `Feedback_v1`, one key per UTC day).
+- Feedback stand, at the west end of the lawn facing the spawn (off every walking route, it opens only right at the box): the first message pays 1 Super Lucky Cast. The owner of the game reads all messages with READ in the same panel (DataStore `Feedback_v1`, one key per UTC day).
 - All 128 animals remade as block models (`Visual/Blocks`). They are larger in the tank and in your hands, Huge and Gigantic most.
 
-## 1.1.0 (2026-12-22, not published yet)
+## 1.1.0 (2026-12-22)
 - Egg hatch: a luck roll first (one bobber per real luck source, their exact product), then bigger rank-ups, a held tremble and a typed result. "1 in X" is now the odds of that exact fish at x1 luck (species, tag, variant, mutation, size), so numbers are higher and records compare fairly. Old LUCKIEST ANIMAL records are kept.
 - Playtest fixes (2026-12-22): a bouncing yellow ball over every stand where you can afford an upgrade; Quests and Rewards wiggle, glow and say CLAIM!; the tank's water color shows from every side (Glass walls hid it); selling a fish pays 60 s of its income (was 1.5 s).
 - Lures: every rod carries 1 to 8 fishing lures that flip and multiply before each hatch and drive tag, shiny, mutation and size (`Config/Lures`). The shown rod luck (x1 to x500) is gone.

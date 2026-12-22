@@ -25,6 +25,7 @@ local Cover = require(script.Parent.Cover)
 local DiveScene = require(script.Parent.DiveScene)
 local Sfx = require(script.Parent.Sfx)
 local HoldFish = require(script.Parent.HoldFish)
+local IndexPanel = require(script.Parent.IndexPanel)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
@@ -472,6 +473,7 @@ local function castInner()
 	pendingResult = nil
 	DiveScene.reset()
 	startRemote:FireServer()
+	IndexPanel.startFishing()
 
 	-- 1. slide to the dock end, swing the camera out over the water
 	local stand, water = castSpot(dock, hrp)
@@ -591,6 +593,7 @@ local function castInner()
 		return pendingDive
 	end, NO_REPLY)
 	local function cleanup()
+		IndexPanel.side(nil)
 		rod:Destroy()
 		if bobber then
 			bobber:Destroy()
@@ -674,6 +677,7 @@ local function cast()
 	local ok, err = pcall(castInner)
 	if not ok then
 		warn("[CastGame] cast failed: " .. tostring(err))
+		IndexPanel.side(nil)
 		if humanoid and humanoid.Parent and walkSpeed then
 			humanoid.WalkSpeed, humanoid.JumpPower, humanoid.JumpHeight = walkSpeed, jumpPower, jumpHeight
 			humanoid.AutoRotate = true

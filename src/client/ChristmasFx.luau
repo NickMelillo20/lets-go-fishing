@@ -61,7 +61,7 @@ RunService.Heartbeat:Connect(function()
 	local at = camera.CFrame.Position
 	-- ahead of the camera, so most flakes are on screen
 	cloud.CFrame = CFrame.new(at + camera.CFrame.LookVector * Vector3.new(25, 0, 25) + Vector3.new(0, 26, 0))
-	snow.Rate = if at.Y < 0 then 0 elseif Ui.calm() then 15 else 70 -- none under water
+	snow.Rate = if at.Y < 0 then 0 elseif Ui.calm() then 15 elseif Ui.input == "Touch" then 30 else 70 -- none under water
 end)
 
 task.spawn(function()

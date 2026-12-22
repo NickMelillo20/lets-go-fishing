@@ -12,11 +12,9 @@ local RunService = game:GetService("RunService")
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local IconArt = require(ReplicatedStorage.Shared.Config.IconArt)
 local LureConfig = require(ReplicatedStorage.Shared.Config.Lures)
-local Grades = require(ReplicatedStorage.Shared.Config.Grades)
-local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
-local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Lures = require(ReplicatedStorage.Shared.Util.Lures)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
@@ -188,33 +186,43 @@ local function buyButton(
 	return b, setDone
 end
 
--- Item picture in a dark disc (emoji when the item has no art yet).
+-- Item picture on a bright tile (LureTile): the uploaded art (`image`, or its icon in Config/IconArt), else its 3D model
+-- (lures, Reach packs), else the emoji. The better the item, the richer the tile.
+local PRIZE = { reachPack1 = 1, reachPack2 = 2, reachPack3 = 3 }
 local function art(parent: Instance, item: any, size: number, props: { [string]: any })
-	local disc = Ui.make("Frame", {
-		Size = UDim2.fromOffset(size, size),
-		BackgroundColor3 = Ui.colors.ink,
-		BackgroundTransparency = 0.45,
-		ZIndex = 2,
-		Parent = parent,
-	}, { Ui.corner(999) })
-	for k, v in props do
-		(disc :: any)[k] = v
-	end
-	if item.image then
-		Ui.make("ImageLabel", {
-			BackgroundTransparency = 1,
-			Image = item.image,
-			ScaleType = Enum.ScaleType.Fit,
-			Size = UDim2.fromScale(1, 1),
-			ZIndex = 3,
-			Parent = disc,
-		})
+	props.Size = UDim2.fromOffset(size, size)
+	props.ZIndex = 2
+	props.Parent = parent
+	local rich = PRIZE[item.id] or (if item.perk or item.tag then 3 else 2)
+	local tile: Frame
+	local model = if item.paidRandom and item.perk then item.perk elseif PRIZE[item.id] then item.id else nil
+	if model and not item.image then
+		tile = LureTile.new(model, props, rich)
 	else
-		Ui.label(
-			if type(item.icon) == "string" then item.icon else "🎁",
-			{ Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7), ZIndex = 3, Parent = disc }
-		)
+		local color = Color3.fromHex(item.color)
+		tile = LureTile.plate(color:Lerp(Color3.new(1, 1, 1), 0.35), color:Lerp(NAVY, 0.6), props, rich)
+		local inside = {
+			Name = "Art",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			ZIndex = 3,
+			Parent = tile,
+		} :: { [string]: any }
+		if item.image or IconArt.find(item.id) then
+			inside.BackgroundTransparency = 1
+			inside.Image = item.image or ""
+			inside.ScaleType = Enum.ScaleType.Fit
+			inside.Size = UDim2.fromScale(1.08, 1.08)
+			local label = Ui.make("ImageLabel", inside)
+			if not item.image then
+				LureTile.picture(label, item.id)
+			end
+		else
+			inside.Size = UDim2.fromScale(0.76, 0.76)
+			Ui.label(if type(item.icon) == "string" then item.icon else "🎁", inside)
+		end
 	end
+	LureTile.idle(tile)
 end
 
 -- Text with a capped size, so every card's name (and every description) is the same size.
@@ -306,7 +314,7 @@ local function oddsCard(heading: string, owner: Instance): (string, Color3?, num
 end
 
 -- The real odds of a paid random item, all of them, from the tables the server rolls on: a lure's own faces
--- (Lures.chances), or the Prismatic Egg (Progress.prismaticEggEntries, Genetics.luckyEntries) at the player's luck of
+-- (Lures.chances), or the Prismatic Egg (Progress.prismaticEggEntries, Progress.prismaticQualityOdds) at the player's luck of
 -- the moment it opens.
 local function oddsPopup(item: any, owner: Instance)
 	local d = State.data
@@ -324,7 +332,7 @@ local function oddsPopup(item: any, owner: Instance)
 			"One more lure on every catch, on every rod, forever. Its number multiplies the total of your rod's lures; x1 changes nothing."
 		)
 		line(
-			"On the same rod, a higher lure total makes better tags, Shiny, Prismatic, mutations and sizes more likely. Twice the total is not twice the chance, and it does not change which fish you hook. Prismatic Eggs do not use lures.",
+			"On the same rod, a higher lure total makes better tags, Shiny, Prismatic, mutations and sizes more likely. Twice the total is not twice the chance, and it does not change which fish you hook. Prismatic Eggs roll your lures too.",
 			Ui.colors.muted
 		)
 		return
@@ -349,9 +357,11 @@ local function oddsPopup(item: any, owner: Instance)
 	line(
 		`Each egg hatches one animal from your deepest region ({egg.name}). It is always Prismatic, with x{cfg.bonus} income.`
 	)
-	line(`SIZE:  {Genetics.oddsLine(Genetics.luckyEntries(Sizes, cfg.luck))}`)
-	line(`TAG:  {Genetics.oddsLine(Genetics.luckyEntries(Grades, cfg.luck))}`)
-	line(`MUTATION:  {Genetics.oddsLine(Mutations :: any)}`)
+	local quality = Progress.prismaticQualityOdds(d, Players.LocalPlayer:GetAttributes())
+	line("With the lures you have now, over all their rolls:", Ui.colors.accent)
+	line(`SIZE:  {Genetics.oddsLine(quality.sizes)}`)
+	line(`TAG:  {Genetics.oddsLine(quality.grades)}`)
+	line(`MUTATION:  {Genetics.oddsLine(quality.mutations)}`)
 	line("More luck (a boost, Lucky Waters) moves the rarity odds. Each egg rolls when you hatch it.", Ui.colors.muted)
 end
 
@@ -390,10 +400,15 @@ local function lively(): boolean
 	return Ui.input ~= "Touch"
 end
 
+-- Side of a card's picture. Upright cards are narrow: the ODDS button has to fit beside a lure.
+local function artPx(): number
+	return if Ui.small() then 56 elseif Ui.portrait() then 72 else 88
+end
+
 -- Card rows: art, name (two lines on tall cards), description, 48 px buy button. Short on landscape phones,
 -- where the panel body is only about 200 px high.
 local function cardHeight(): number
-	return if Ui.small() then 196 else 232
+	return artPx() + (if Ui.small() then 140 else 160)
 end
 
 local function grid(parent: Instance, count: number, order: number): Frame
@@ -465,14 +480,10 @@ local function card(parent: Instance, item: any, order: number, owned: boolean, 
 	})
 	local lure = item.paidRandom and item.perk ~= nil
 	-- short cards: the egg tile has smaller art, so its SEE THE ODDS button below is 44 px tall, not 34
-	local artSize = if not short then 72 elseif item.paidRandom and not lure then 46 else 56
+	local artSize = if short and item.paidRandom and not lure then 46 else artPx()
 	if lure then
-		LureTile.new(item.perk, {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 28, 0, 14), -- right of the ODDS button
-			Size = UDim2.fromOffset(artSize, artSize),
-			Parent = frame,
-		})
+		-- in the middle of the room right of the ODDS button
+		art(frame, item, artSize, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 32, 0, 14) })
 		Ui.button("ODDS", Ui.colors.blue, function()
 			oddsPopup(item, frame)
 		end, {
@@ -1010,7 +1021,7 @@ local function christmasBanner(parent: Instance, packs: { any }, order: number)
 	for i, item in packs do
 		local count = item.grants.christmasEggs :: number
 		local alone = count * single -- what the same eggs cost one by one
-		buyButton(
+		local button = buyButton(
 			{ robux = item.robux, was = if alone > item.robux then alone else nil, wasAbove = true },
 			`{count} EGG{if count == 1 then "" else "S"}`,
 			i == 1 and count > 1,
@@ -1027,6 +1038,17 @@ local function christmasBanner(parent: Instance, packs: { any }, order: number)
 				Parent = frame,
 			}
 		)
+		-- the pack's picture sits on the corner, clear of the price and the struck old price
+		local side = math.min(packW * 0.26, 54)
+		local label = Ui.make("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromOffset(0, -2),
+			Size = UDim2.fromOffset(side, side),
+			BackgroundTransparency = 1,
+			ZIndex = 5,
+			Parent = button,
+		})
+		label.Visible = LureTile.picture(label, item.id)
 	end
 
 	task.spawn(function()

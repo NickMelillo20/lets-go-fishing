@@ -9,7 +9,10 @@ local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
 local LureConfig = require(Shared.Config.Lures)
 local Christmas = require(Shared.Config.Christmas)
+local Grades = require(Shared.Config.Grades)
+local Mutations = require(Shared.Config.Mutations)
 local Rarities = require(Shared.Config.Rarities)
+local Sizes = require(Shared.Config.Sizes)
 local ChristmasRules = require(Shared.Util.Christmas)
 local Formulas = require(Shared.Util.Formulas)
 local Genetics = require(Shared.Util.Genetics)
@@ -95,6 +98,37 @@ function Progress.lureQuality(data: any, rolled: { Lures.Rolled }): number
 	)
 end
 
+-- Prismatic Egg: size, tag and mutation tables of one hatch at a lure roll's quality luck (HatchService rolls on these).
+function Progress.prismaticQuality(luck: number): { sizes: { any }, grades: { any }, mutations: { any } }
+	local boost = Economy.prismaticEgg.luck * luck
+	return {
+		sizes = Genetics.luckyEntries(Sizes, boost),
+		grades = Genetics.luckyEntries(Grades, boost),
+		mutations = Genetics.qualityEntries(Mutations, luck),
+	}
+end
+
+-- The exact odds of those tables over every roll these lures can make: what the shop card shows. perks = the paid lures.
+function Progress.prismaticQualityOdds(data: any, perks: { [string]: any }): { [string]: { Genetics.Entry } }
+	local odds: { [string]: { Genetics.Entry } } = {}
+	local quality = Lures.qualityOf(LureConfig.types, LureConfig.sets[AnimalStats.rod(data).id], LureConfig.quality)
+	for total, p in Lures.totals(LureConfig.types, Progress.lures(data, perks)) do
+		for name, entries in Progress.prismaticQuality(quality(total)) do
+			local sums = odds[name]
+			if not sums then
+				sums = {}
+				odds[name] = sums
+			end
+			for i, c in Genetics.chances(entries) do
+				local e = sums[i] or { id = c.id, weight = 0 }
+				e.weight += p * c.chance
+				sums[i] = e
+			end
+		end
+	end
+	return odds
+end
+
 -- What multiplied your luck for one roll, for the luck roll before the hatch (client LuckRoll): { id, mult } in the order
 -- they are played, at most 2 decimals each; anything at x1 is left out. The rod is not in it: its lures are
 -- (result.lures), and the total shown is product of lures x product of these. extras: the caller's own (cast grade,
@@ -129,7 +163,7 @@ function Progress.luckPieces(
 end
 
 -- Seconds of the luck roll and its pace (Economy.reveal.luck): the slow one only for a fish that is rare where it lives
--- (or a Secret). lures = result.lures, none for a Prismatic Egg. LuckRoll plays the pace squeezed into the seconds.
+-- (or a Secret). lures = result.lures, none for a Christmas Egg. LuckRoll plays the pace squeezed into the seconds.
 -- It reads nothing the player cannot see yet: they picked the fish, its tag and variant are still hidden.
 function Progress.luckSeconds(animal: any, pieces: { LuckPiece }?, lures: { Lures.Rolled }?): (number, any)
 	local r = Economy.reveal.luck

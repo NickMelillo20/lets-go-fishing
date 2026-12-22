@@ -4,8 +4,12 @@
 -- Right: the selected animal, big, and the region's completion reward with its claim button. Undiscovered
 -- Secrets never show their silhouette. Under the regions of the Normal tab: the six animals of the paid Christmas Egg, in
 -- a block of their own that counts for no total, luck or reward.
+-- While fishing: a small INDEX button opens a compact view at the left edge (IndexPanel.side) with the Normal cards of
+-- the region in view. DiveScene moves it with the region and hides it for a catch.
 
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
@@ -69,8 +73,16 @@ local function label(text: string, props: { [string]: any }): TextLabel
 	return l
 end
 
-local function found(data: any, id: string): boolean
-	return data.discovered[AnimalStats.discoveryKey(id, variant)] == true
+local function found(data: any, id: string, v: string): boolean
+	return data.discovered[AnimalStats.discoveryKey(id, v)] == true
+end
+
+local function foundOf(data: any, egg: any, v: string): number
+	local n = 0
+	for _, s in byRegion[egg.id] do
+		n += if found(data, s.id, v) then 1 else 0
+	end
+	return n
 end
 
 local function pct(x: number): string
@@ -85,7 +97,7 @@ local function face(color: Color3): Instance
 	})
 end
 
-local function animalView(parent: Instance, s: any, has: boolean, props: { [string]: any })
+local function animalView(parent: Instance, s: any, has: boolean, v: string, props: { [string]: any })
 	if s.rarity == "Secret" and not has then
 		props.TextColor3 = Ui.colors.ink
 		props.Parent = parent
@@ -94,7 +106,7 @@ local function animalView(parent: Instance, s: any, has: boolean, props: { [stri
 	end
 	local vp = AnimalPreview(
 		parent,
-		{ species = s.id, size = "Normal", mutation = "None", shine = if variant == "None" then nil else variant },
+		{ species = s.id, size = "Normal", mutation = "None", shine = if v == "None" then nil else v },
 		props
 	)
 	vp.CurrentCamera.FieldOfView = 29 -- closer than the default: the cards are small
@@ -122,13 +134,15 @@ local function pick(id: string)
 	end
 end
 
-local function card(parent: Instance, data: any, s: any, order: number)
+-- compact: the view while fishing. Only to look at (no click, no coins), always Normal, words sized for a tiny card.
+local function card(parent: Instance, data: any, s: any, order: number, compact: boolean?)
+	local v = if compact then "None" else variant
 	local color = Color3.fromHex(AnimalStats.rarity[s.rarity].color)
-	local has = found(data, s.id)
-	local on = s.id == selected
+	local has = found(data, s.id, v)
+	local on = s.id == selected and not compact
 	local b = Ui.button("", Color3.new(1, 1, 1), function()
 		pick(s.id)
-	end, { LayoutOrder = order, Parent = parent })
+	end, { LayoutOrder = order, Interactable = not compact, AutoButtonColor = not compact, Parent = parent })
 	for _, c in b:GetChildren() do -- the plain button shine and padding make way for the rarity face
 		if c:IsA("UIGradient") or c:IsA("UIPadding") then
 			c:Destroy()
@@ -139,18 +153,20 @@ local function card(parent: Instance, data: any, s: any, order: number)
 		if c:IsA("UIStroke") and c.ApplyStrokeMode == Enum.ApplyStrokeMode.Border then
 			local rest = color:Lerp(Ui.colors.ink, 0.55)
 			c.Color = if on then Color3.new(1, 1, 1) else rest
-			c.Thickness = 4
-			outlines[s.id] = { stroke = c, color = rest }
+			c.Thickness = if compact then 2 else 4
+			if not compact then
+				outlines[s.id] = { stroke = c, color = rest }
+			end
 		end
 	end
-	animalView(b, s, has, { Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(1, 0.72), ZIndex = 2 })
+	animalView(b, s, has, v, { Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(1, 0.72), ZIndex = 2 })
 	label(if has then s.name else "???", {
 		Position = UDim2.fromScale(0.04, 0.03),
-		Size = UDim2.fromScale(0.92, if Ui.small() then 0.3 else 0.22), -- phone: two lines at 10 px
+		Size = UDim2.fromScale(0.92, if compact then 0.4 elseif Ui.small() then 0.3 else 0.22), -- phone: two lines at 10 px
 		ZIndex = 3,
 		Parent = b,
 	})
-	if has then
+	if has and not compact then
 		local chip = Ui.make("Frame", {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.69),
@@ -163,7 +179,7 @@ local function card(parent: Instance, data: any, s: any, order: number)
 		-- an egg animal's coins depend on when it hatched: its share of your best fish is the same for all
 		local coins = if eggAnimals[s.id]
 			then `{eggAnimals[s.id].percent}%`
-			else `+{NumberFormat.short(AnimalStats.indexIncome(data, s.id, variant))}/s`
+			else `+{NumberFormat.short(AnimalStats.indexIncome(data, s.id, v))}/s`
 		label(coins, {
 			Size = UDim2.fromScale(1, 1),
 			TextColor3 = Ui.colors.money,
@@ -172,23 +188,34 @@ local function card(parent: Instance, data: any, s: any, order: number)
 		})
 	end
 	label(s.rarity, {
-		Position = UDim2.fromScale(0.04, 0.81),
-		Size = UDim2.fromScale(0.92, 0.17),
+		Position = UDim2.fromScale(0.04, if compact then 0.71 else 0.81),
+		Size = UDim2.fromScale(0.92, if compact then 0.27 else 0.17),
 		ZIndex = 3,
 		Parent = b,
 	})
 end
 
+-- How much of a region is found: fills up, green when complete.
+local function countBar(n: number, of: number, props: { [string]: any }): Frame
+	props.BackgroundColor3 = Ui.colors.ink
+	local bar = Ui.make("Frame", props, { Ui.corner(9), Ui.stroke(Ui.colors.ink, 3) })
+	if n > 0 then
+		Ui.make("Frame", {
+			Size = UDim2.fromScale(n / of, 1),
+			BackgroundColor3 = if n == of then Ui.colors.good else Color3.fromHex("#B6F23A"),
+			Parent = bar,
+		}, { Ui.corner(9), Ui.shine() })
+	end
+	return bar
+end
+
 -- One region: tall egg card on the left, 4 x 2 animal cards, progress bar with its reward under them.
-local function regionBlock(list: Instance, data: any, egg: any, y: number)
+-- Returns the block and the grid its cards go in (render adds them, a few per frame).
+local function regionBlock(list: Instance, data: any, egg: any, y: number): (Frame, Frame)
 	local small = Ui.small()
 	local cardH = if small then 84 else 112
 	local color = Color3.fromHex(egg.color)
-	local n = 0
-	for _, s in byRegion[egg.id] do
-		n += if found(data, s.id) then 1 else 0
-	end
-	local of = #byRegion[egg.id]
+	local n, of = foundOf(data, egg, variant), #byRegion[egg.id]
 	local block = Ui.make("Frame", {
 		Position = UDim2.fromOffset(0, y),
 		Size = UDim2.new(1, -14, 0, cardH * 2 + 8 + 44),
@@ -247,22 +274,11 @@ local function regionBlock(list: Instance, data: any, egg: any, y: number)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
-	for i, s in byRegion[egg.id] do
-		card(grid, data, s, i)
-	end
-	local bar = Ui.make("Frame", {
+	local bar = countBar(n, of, {
 		Position = UDim2.new(0.19, 6, 1, -36),
 		Size = UDim2.new(0.81, -30, 0, 30),
-		BackgroundColor3 = Ui.colors.ink,
 		Parent = block,
-	}, { Ui.corner(9), Ui.stroke(Ui.colors.ink, 3) })
-	if n > 0 then
-		Ui.make("Frame", {
-			Size = UDim2.fromScale(n / of, 1),
-			BackgroundColor3 = if n == of then Ui.colors.good else Color3.fromHex("#B6F23A"),
-			Parent = bar,
-		}, { Ui.corner(9), Ui.shine() })
-	end
+	})
 	label(`{n}/{of}`, { Size = UDim2.fromScale(0.5, 1), ZIndex = 2, Parent = bar })
 	local reward = AnimalStats.achievement[`region_{egg.id}`]
 	if variant == "None" and reward then -- completion counts Normal variants
@@ -278,6 +294,7 @@ local function regionBlock(list: Instance, data: any, egg: any, y: number)
 		gift.ZIndex = 3
 		gift.Parent = bar
 	end
+	return block, grid
 end
 
 -- Right column: the selected animal, then its region's reward.
@@ -290,7 +307,7 @@ function details(parent: Instance, data: any)
 	local egg = AnimalStats.speciesRegion[selected]
 	local rarity = AnimalStats.rarity[s.rarity]
 	local color = Color3.fromHex(rarity.color)
-	local has = found(data, s.id)
+	local has = found(data, s.id, variant)
 	local top = Ui.make("Frame", {
 		Size = UDim2.new(1, 0, split, -4),
 		BackgroundColor3 = Ui.colors.ink,
@@ -303,7 +320,7 @@ function details(parent: Instance, data: any)
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		Parent = top,
 	}, { Ui.corner(14), Ui.stroke(color:Lerp(Ui.colors.ink, 0.4), 4), face(color) })
-	animalView(frame, s, has, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+	animalView(frame, s, has, variant, { Size = UDim2.fromScale(1, 1), ZIndex = 2 })
 	label(if has then s.name else "???", {
 		Position = UDim2.fromScale(0.04, if tiny then 0.62 elseif small then 0.48 else 0.64),
 		Size = UDim2.fromScale(0.92, if tiny then 0.18 elseif small then 0.17 else 0.12),
@@ -553,16 +570,35 @@ function render(force: boolean?)
 		scrollY = list.CanvasPosition.Y
 		content:SetAttribute("ListScrolledAt", os.clock()) -- Ui.scrolling holds a rebuild while the player drags
 	end)
-	-- 128 animal models are too many for a phone at once: a region is built only when it scrolls near the view,
-	-- one per frame (one block of margin above and below), and kept after that
-	local built = {}
+	-- 128 animal models are too many for a phone at once: a region is built only when it scrolls near the view (what
+	-- is in view first, then one block below and above), two cards per frame, and goes again more than two blocks away
+	local built: { [number]: { frame: Frame, grid: Frame, cards: number } } = {}
 	task.spawn(function()
 		while drawing == mine and list.Parent ~= nil do
 			local y, step = list.CanvasPosition.Y, blockH + 14
-			for i = math.max(1, y // step), math.min(#blocks, (y + list.AbsoluteSize.Y) // step + 2) do
-				if not built[i] then
-					built[i] = true
-					regionBlock(list, data, blocks[i], (i - 1) * step)
+			local first, last = y // step + 1, (y + list.AbsoluteSize.Y) // step + 1 -- in view
+			for i, b in built do
+				local at = GuiService.SelectedObject -- a gamepad must not lose its place
+				if (i < first - 2 or i > last + 2) and not (at and at:IsDescendantOf(b.frame)) then
+					b.frame:Destroy()
+					built[i] = nil
+					for _, s in byRegion[blocks[i].id] do
+						outlines[s.id] = nil
+					end
+				end
+			end
+			for k = first, last + 2 do
+				local i = if k == last + 2 then first - 1 else k
+				local egg, b = blocks[i], built[i]
+				if egg and not b then
+					local frame, grid = regionBlock(list, data, egg, (i - 1) * step)
+					built[i] = { frame = frame, grid = grid, cards = 0 }
+					break
+				elseif egg and b.cards < #byRegion[egg.id] then
+					for _ = 1, math.min(2, #byRegion[egg.id] - b.cards) do
+						b.cards += 1
+						card(b.grid, data, byRegion[egg.id][b.cards], b.cards)
+					end
 					break
 				end
 			end
@@ -571,7 +607,140 @@ function render(force: boolean?)
 	end)
 end
 
+-- ---------------------------------------------------------------- while fishing
+local side = Ui.screen("IndexSide", 13) -- with the dive's buttons, over its water (12) and under the hatch (15)
+side.Enabled = false
+local sideOpen = false -- the player's choice, kept until they leave the game
+local sideRegion: any = nil
+local sideBody: Frame? = nil
+local sideSig = ""
+local sideDrawing = 0
+local drawSide: () -> ()
+local function toggleSide()
+	sideOpen = not sideOpen
+	drawSide()
+end
+local sideButton = Ui.button("", Ui.colors.purple, toggleSide, { Parent = side });
+(sideButton:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 10
+
+function drawSide()
+	local data, egg = State.data, sideRegion
+	if not side.Enabled or data == nil or egg == nil then
+		return
+	end
+	sideButton.Text = (if sideOpen then "X INDEX" else "INDEX") .. Ui.prompt("", " (Y)", "")
+	local view = workspace.CurrentCamera.ViewportSize
+	local list = byRegion[egg.id]
+	local n = foundOf(data, egg, "None")
+	local sig = `{egg.id}|{n}|{view}|{sideOpen}`
+	if sig == sideSig then
+		return
+	end
+	sideSig = sig
+	sideDrawing += 1
+	local mine = sideDrawing
+	if sideBody then
+		sideBody:Destroy()
+		sideBody = nil
+	end
+	-- Under STOP, or beside it on a phone held sideways (short of the depth in the middle). Upright phones get one
+	-- column: fish cross the whole width, so most of their way stays free to tap, and the hint at the bottom too.
+	local small, tall = Ui.small(), Ui.portrait()
+	sideButton.Position = if small then UDim2.fromOffset(150, 6) else UDim2.fromOffset(16, 64)
+	sideButton.Size = UDim2.fromOffset(if small then 72 elseif tall then 100 else 130, if small then 52 else 44)
+	if not sideOpen then
+		return
+	end
+	local cols = if tall then 1 else 2
+	local rows = math.ceil(#list / cols)
+	local top = if small then 66 else 118
+	local head = if small then 24 elseif tall then 44 else 34
+	local width = if tall then math.clamp(view.X * 0.26, 96, 180) else math.clamp(view.X * 0.19, 130, 250)
+	local body = Ui.make("Frame", {
+		Active = true, -- a tap on it never reaches the game
+		Position = UDim2.fromOffset(if small then 8 else 16, top),
+		Size = UDim2.new(0, width, 1, -top - (if tall then 64 else 8)),
+		BackgroundColor3 = Color3.fromHex(egg.deep),
+		BackgroundTransparency = 0.25,
+		Parent = side,
+	}, {
+		Ui.corner(12),
+		Ui.stroke(Ui.colors.ink, 3),
+		Ui.make("UISizeConstraint", { MaxSize = Vector2.new(width, head + 20 + rows * width / cols * 0.95) }),
+	})
+	sideBody = body
+	local bar = countBar(n, #list, {
+		Position = UDim2.fromOffset(8, 7),
+		Size = UDim2.new(1, -16, 0, head),
+		Parent = body,
+	})
+	label(`{egg.name}{if tall then "\n" else "  "}{n}/{#list}`, {
+		Position = UDim2.fromOffset(4, 1),
+		Size = UDim2.new(1, -8, 1, -2),
+		ZIndex = 2,
+		Parent = bar,
+	})
+	local grid = Ui.make("Frame", {
+		Position = UDim2.fromOffset(8, head + 14),
+		Size = UDim2.new(1, -10, 1, -head - 16),
+		BackgroundTransparency = 1,
+		Parent = body,
+	}, {
+		Ui.make("UIGridLayout", {
+			CellSize = UDim2.new(1 / cols, -6, 1 / rows, -6),
+			CellPadding = UDim2.fromOffset(6, 6),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+	task.spawn(function()
+		task.wait(0.2) -- regions passed with W / S held down, or a window being resized, build no models
+		for i, s in list do -- one card per frame: the fish keep swimming smoothly
+			if sideDrawing ~= mine then
+				return
+			end
+			card(grid, data, s, i, true)
+			task.wait()
+		end
+	end)
+end
+
+workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+	drawSide()
+end)
+Ui.onInput(function()
+	drawSide()
+end)
+UserInputService.InputBegan:Connect(function(input, processed)
+	if input.KeyCode == Enum.KeyCode.ButtonY and not processed and side.Enabled then
+		toggleSide()
+	end
+end)
+
 local IndexPanel = {}
+
+-- The INDEX button and compact view for the region being fished in; nil hides both. The cards of that one region stay
+-- built while hidden, so the next dive there shows them at once.
+function IndexPanel.side(eggId: string?)
+	side.Enabled = eggId ~= nil
+	if eggId then
+		sideRegion = AnimalStats.egg[eggId]
+		drawSide()
+	end
+end
+
+-- What is on screen of it: a tap there is not for the fish.
+function IndexPanel.sideParts(): { GuiObject }
+	return if side.Enabled then { sideButton, sideBody :: any } else {}
+end
+
+-- A cast or a dive starts: every open panel closes, an open Index goes on as the compact view.
+function IndexPanel.startFishing()
+	sideOpen = sideOpen or Ui.openScreen() == screen
+	Ui.closePanel()
+	if sideOpen and State.data then
+		IndexPanel.side(AnimalStats.fishingRegion(State.data).id)
+	end
+end
 
 function IndexPanel.open()
 	local frame, content = Ui.panel(screen, "📖 Fish Index", function()

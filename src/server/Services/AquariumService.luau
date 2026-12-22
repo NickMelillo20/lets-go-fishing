@@ -157,8 +157,8 @@ local function refreshVisuals(player: Player, data: any)
 	end
 
 	-- hero stand: a still copy of the top earner on the glowing pedestal at the tank front
-	plot.heroModel:ClearAllChildren()
 	if best == nil then
+		plot.heroModel:ClearAllChildren()
 		plot.heroName.Text = "Place a fish!"
 		plot.heroName.TextColor3 = Color3.new(1, 1, 1)
 		plot.heroRate.Text = ""
@@ -170,7 +170,15 @@ local function refreshVisuals(player: Player, data: any)
 	plot.heroName.Text = AnimalStats.name(best)
 	plot.heroName.TextColor3 = color
 	plot.heroRate.Text = `+{NumberFormat.short(bestIncome)}/s`
+	-- same look as the copy that stands there: keep it (refresh runs on every placement)
+	local look = `{best.species}|{best.mutation}|{best.shine or "None"}`
+	local old = plot.heroModel:FindFirstChildWhichIsA("Model")
+	if old and old:GetAttribute("Look") == look then
+		return
+	end
+	plot.heroModel:ClearAllChildren()
 	local hero = AnimalBuilder.build(best.species, 1, best.mutation)
+	hero:SetAttribute("Look", look)
 	AnimalBuilder.applyShine(hero, best.shine)
 	hero:ScaleTo(hero:GetScale() * 5.5 / math.max(hero:GetExtentsSize().Magnitude, 0.1)) -- every hero fits the pedestal
 	-- side-on 3/4 view toward the road (heads point -Z), bottom resting on the pedestal top

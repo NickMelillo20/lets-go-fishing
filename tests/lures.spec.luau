@@ -12,21 +12,6 @@ local Lures = require("../src/shared/Util/Lures")
 
 local TYPES, Q = LureConfig.types, LureConfig.quality
 
--- total -> chance over every possible roll
-local function distribution(ids: { string }): { [number]: number }
-	local dist = { [1] = 1 }
-	for _, id in ids do
-		local next: { [number]: number } = {}
-		for total, p in dist do
-			for _, c in Lures.chances(TYPES, id) do
-				next[total * c.mult] = (next[total * c.mult] or 0) + p * c.chance
-			end
-		end
-		dist = next
-	end
-	return dist
-end
-
 -- exact average income multiplier of tag x size x mutation x variant at one quality luck
 local function quality(luck: number): number
 	local m = 1
@@ -54,7 +39,7 @@ return function(test)
 				assert(j == 1 or f.mult > t.faces[j - 1].mult, `{t.id} faces rise`)
 				sum += f.weight
 			end
-			assert(sum == 100, `{t.id} weights {sum}`)
+			assert(math.abs(sum - 100) < 1e-9, `{t.id} weights {sum}`)
 			local typical = Lures.typical(TYPES, { t.id })
 			-- the paid ones are extra slots, ranked among themselves
 			assert(i == 7 or typical > last, `{t.id} is not better than the one before`)
@@ -84,7 +69,7 @@ return function(test)
 			assert(typical > last, `{rod.id} is not better than the rod before`)
 			last = typical
 		end
-		assert(last > 10000 and last < 100000, "Void Rod typical total")
+		assert(last > 10000 and last < 1000000, "Void Rod typical total")
 	end)
 
 	test("lures: roll follows the face chances, product and best", function()
@@ -96,11 +81,11 @@ return function(test)
 		local high = Lures.roll(TYPES, ids, function()
 			return 1 - 2 ^ -53
 		end)
-		assert(Lures.product(high) == Lures.best(TYPES, ids) and Lures.best(TYPES, ids) == 40)
+		assert(Lures.product(high) == Lures.best(TYPES, ids) and Lures.best(TYPES, ids) == 1000 * 1000)
 		local at = Lures.roll(TYPES, { "Jig" }, function()
-			return 0.41
+			return 0.39
 		end)
-		assert(at[1].mult == 2, "40% x1, then x2")
+		assert(at[1].mult == 2, "38% x1, then x2")
 		assert(Lures.product({}) == 1 and not pcall(Lures.chances, TYPES, "Nope"))
 	end)
 
@@ -108,13 +93,25 @@ return function(test)
 		local plain, last = quality(1), 0
 		for _, rod in Economy.rods do
 			local set, mean = LureConfig.sets[rod.id], 0
-			for total, p in distribution(set) do
+			for total, p in Lures.totals(TYPES, set) do
 				mean += p * quality(Lures.quality(TYPES, set, total, Q))
 			end
 			mean /= plain
 			assert(mean > 0.95 and mean < 1.05, `{rod.id}: income x{mean}`)
 			assert(mean > last, `{rod.id}: income x{mean}, the rod before x{last}`)
 			last = mean
+		end
+	end)
+
+	test("lures: any rod can roll 1,000 or more, early ones rarely; the Prismatic Egg's shown odds add up", function()
+		for _, rod in Economy.rods do
+			local huge, sum = 0, 0
+			for total, p in Lures.totals(TYPES, LureConfig.sets[rod.id]) do
+				huge += if total >= 1000 then p else 0
+				sum += p
+			end
+			assert(math.abs(sum - 1) < 1e-6 and huge >= 0.0049, `{rod.id}: {huge}`)
+			assert(rod.id ~= "Twig" or huge < 0.01, "a jackpot stays rare on the first rod")
 		end
 	end)
 

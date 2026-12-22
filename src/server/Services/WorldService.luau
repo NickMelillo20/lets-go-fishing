@@ -236,7 +236,7 @@ local function buildGround()
 	local ground = if SNOWY then Enum.Material.Snow else Enum.Material.Grass
 	local terrain = Workspace.Terrain
 	terrain:SetMaterialColor(Enum.Material.Grass, GRASS)
-	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex("#DCE8F5"))
+	terrain:SetMaterialColor(Enum.Material.Snow, Color3.fromHex("#AFC0D8")) -- soft blue: near white glared (user 2026-12-22)
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromHex("#F1D39A"))
 	pcall(function()
 		(terrain :: any).Decoration = true -- animated grass blades (not settable everywhere)
@@ -988,6 +988,16 @@ local function buildMap()
 	clouds.Color = Color3.fromHex("#FFF6EA")
 	clouds.Parent = Workspace.Terrain
 
+	if SNOWY then -- snow throws light back everywhere: less light, and only strong Neon glows
+		Lighting.Brightness = 1.8
+		Lighting.Ambient = Color3.fromRGB(122, 128, 150)
+		Lighting.OutdoorAmbient = Color3.fromRGB(130, 136, 156)
+		local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+		if bloom then
+			bloom.Intensity, bloom.Threshold = 0.2, 1.6
+		end
+	end
+
 	local map = Instance.new("Folder")
 	map.Name = "Map"
 	map.Parent = Workspace
@@ -1014,7 +1024,6 @@ local function buildMap()
 	buildGuide(map, "Dock", Vector3.new(0, 0.2, -6), Vector3.new(0, 0.2, LAKE_NEAR + 2), yellow)
 	local pondEdge = TRAIN_CENTER + Vector3.new(Economy.training.radius, 0.2, 0)
 	buildGuide(map, "Train", Vector3.new(-5, 0.2, TRAIN_CENTER.Z), pondEdge, white)
-	buildGuide(map, "Aquarium", Vector3.new(0, 0.2, 6), Vector3.new(0, 0.2, PLOT_Z - PLOT_SIZE.Z / 2 - 8), white)
 
 	part({
 		Name = "PathNorth",
@@ -1754,8 +1763,8 @@ local function dress(scope: Instance, anchor: string, at: CFrame)
 		if mesh.Name == "Town_ZoneSign" then
 			continue -- the leaderboards' template (buildLeaderboards), not a sign by the Upgrades stall any more
 		end
-		if SNOWY and string.match(mesh.Name, "^Ground_") then
-			continue -- the green lawn mesh; buildGround made snow terrain instead
+		if SNOWY and (string.match(mesh.Name, "^Ground_") or mesh.Name == "Town_Paths" or mesh.Name == "Town_Road") then
+			continue -- the green lawn and the dirt: buildGround made snow terrain, ChristmasWorld builds the road
 		end
 		local copy = mesh:Clone()
 		copy.CFrame = at * mesh.CFrame

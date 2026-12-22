@@ -14,7 +14,7 @@ local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
 local WorldService = require(script.Parent.WorldService)
 
 local BULBS = { "#FF4655", "#FFD23F", "#3EE06A", "#4FA3FF", "#FF7AD9" }
-local RED, WHITE, GREEN, GOLD = "#E8313A", "#FFFFFF", "#1E9E4A", "#FFD23F"
+local RED, WHITE, GREEN, GOLD = "#E8313A", "#EAF0F8", "#1E9E4A", "#FFD23F"
 local LAKE_NEAR, SHORE_X = -42, 40 -- WorldService: dock end of the lawn and its half width
 
 local ChristmasWorld = {}
@@ -69,7 +69,9 @@ local function cane(cf: CFrame, s: number)
 	local n = 0
 	local function piece(at: CFrame, long: number)
 		n += 1
-		block(Vector3.new(0.7, long, 0.7) * s, cf * at, if n % 2 == 0 then WHITE else RED)
+		-- the stripes overlap in the bend: red is a little thicker, so no two faces share a plane and flicker
+		local wide = if n % 2 == 0 then 0.66 else 0.76
+		block(Vector3.new(wide, long, wide) * s, cf * at, if n % 2 == 0 then WHITE else RED)
 	end
 	for i = 0, 5 do
 		piece(CFrame.new(0, (0.45 + i * 0.9) * s, 0), 0.92)
@@ -314,6 +316,109 @@ local function paths()
 	end
 end
 
+-- The Christmas road: icy blue cobbles with a few red and green ones, a candy stripe curb and a low snow bank, so it
+-- stands out from the snow. Same routes as the dirt road it replaces (tools/blender/world_town.py, paths()).
+local ROUTES = { -- x0, x1, z0, z1
+	{ -5, 5, LAKE_NEAR - 2, 13 }, -- dock to the plot road
+	{ -8, 8, -6, 10 }, -- spawn yard, into the road at the tanks
+	{ -14, 0, -19.5, -12.5 }, -- pond
+	{ 0, 16, -17, -9 }, -- Rod Shop
+	{ 0, 11.5, -34, -26 }, -- Upgrades
+	{ -11.5, 0, -37, -29 }, -- Shop
+	{ 0, 13.5, -3.5, 5.5 }, -- sell stand
+	{ -68, 68, 9, 19 }, -- in front of the tanks
+}
+local STONES = { "#7F97BE", "#7189B1", "#8DA4C9", "#7890B8" }
+local GROUT = "#50648C"
+local POND = Vector3.new(-20, 0, -16) -- WorldService TRAIN_CENTER
+
+-- how far (x, z) is inside the road; negative outside
+local function depth(x: number, z: number): number
+	local best = -math.huge
+	for _, r in ROUTES do
+		best = math.max(best, math.min(x - r[1], r[2] - x, z - r[3], r[4] - z))
+	end
+	return best
+end
+
+local function road(map: Instance)
+	for _, name in { "PathNorth", "PathPond", "PathSouth", "PlotRoad" } do
+		local plain = map:FindFirstChild(name)
+		if plain and plain:IsA("BasePart") then
+			plain.Transparency = 1
+		end
+	end
+	for _, slab in map:GetDescendants() do -- the plain slab in front of a stall would cover the cobbles
+		if slab.Name == "Apron" and slab:IsA("BasePart") then
+			slab.Transparency = 1
+		end
+	end
+	local rng = Random.new(25)
+	for i, r in ROUTES do -- a hair apart in height: they overlap
+		block(
+			Vector3.new(r[2] - r[1], 0.1, r[4] - r[3]),
+			CFrame.new((r[1] + r[2]) / 2, 0.03 + i * 0.002, (r[3] + r[4]) / 2),
+			GROUT
+		)
+	end
+	local W, D = 3.4, 2.5
+	for row = math.floor((LAKE_NEAR - 2) / D), math.ceil(19 / D) do
+		local z = (row + 0.5) * D
+		for col = -21, 21 do
+			local x = (col + (row % 2) * 0.5) * W
+			if depth(x, z) > 0.9 then
+				local roll = rng:NextNumber()
+				local color = if roll < 0.04
+					then "#B8505C"
+					elseif roll < 0.08 then "#4B8F6A"
+					else STONES[rng:NextInteger(1, #STONES)]
+				block(
+					Vector3.new(W - 0.3 - rng:NextNumber() * 0.3, 0.1, D - 0.3 - rng:NextNumber() * 0.25),
+					CFrame.new(x, 0.09 + rng:NextNumber() * 0.02, z)
+						* CFrame.Angles(0, math.rad(rng:NextNumber(-2.5, 2.5)), 0),
+					color
+				)
+			end
+		end
+	end
+	-- candy stripe curb with small snow mounds, only where the other side is snow; the stall fronts stay open
+	local function edge(x: number, z: number, outX: number, outZ: number, long: number, i: number)
+		local tipX, tipZ = math.abs(outZ) * (long / 2 - 0.05), math.abs(outX) * (long / 2 - 0.05)
+		if
+			depth(x + outX * 0.2, z + outZ * 0.2) > 0
+			or depth(x + outX * 0.2 + tipX, z + outZ * 0.2 + tipZ) > 0
+			or depth(x + outX * 0.2 - tipX, z + outZ * 0.2 - tipZ) > 0
+			or z < LAKE_NEAR + 1
+			or (Vector3.new(x, 0, z) - POND).Magnitude < Economy.training.radius + 1
+		then
+			return
+		end
+		local out = Vector3.new(outX, 0, outZ)
+		local curb = if outX == 0 then Vector3.new(long, 0.34, 0.5) else Vector3.new(0.5, 0.34, long)
+		block(curb, CFrame.new(x, if outX == 0 then 0.11 else 0.12, z), if i % 2 == 0 then RED else WHITE)
+		if i % 2 == 0 then
+			local size = rng:NextNumber(2, 3) -- a ball sunk until only a low cap shows
+			local at = Vector3.new(x, 0.36 - size / 2, z) + out * rng:NextNumber(1.2, 1.7)
+			if depth(at.X, at.Z) < -0.9 then -- not on a neighbouring road
+				block(Vector3.one * size, CFrame.new(at), "#D3DEED", nil, { Shape = Enum.PartType.Ball })
+			end
+		end
+	end
+	for _, r in { ROUTES[1], ROUTES[2], ROUTES[3], ROUTES[#ROUTES] } do
+		local across = math.max(1, math.round((r[2] - r[1]) / 2))
+		local along = math.max(1, math.round((r[4] - r[3]) / 2))
+		local dx, dz = (r[2] - r[1]) / across, (r[4] - r[3]) / along
+		for i = 1, across do
+			edge(r[1] + (i - 0.5) * dx, r[3], 0, -1, dx, i)
+			edge(r[1] + (i - 0.5) * dx, r[4], 0, 1, dx, i)
+		end
+		for i = 1, along do
+			edge(r[1], r[3] + (i - 0.5) * dz, -1, 0, dz, i)
+			edge(r[2], r[3] + (i - 0.5) * dz, 1, 0, dz, i)
+		end
+	end
+end
+
 function ChristmasWorld.start()
 	if not ChristmasRules.active(Christmas, os.time()) then
 		return
@@ -321,6 +426,7 @@ function ChristmasWorld.start()
 	local map = Workspace:WaitForChild("Map")
 	folder = Instance.new("Folder")
 	folder.Name = "Christmas"
+	road(map)
 	bigTree()
 	stalls(map)
 	tanks()

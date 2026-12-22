@@ -20,17 +20,20 @@ local bestRemote = remotes:WaitForChild("PlaceBest") :: RemoteEvent
 local sellRemote = remotes:WaitForChild("SellFish") :: RemoteEvent
 local sellExcessRemote = remotes:WaitForChild("SellExcess") :: RemoteEvent
 
-local BAG_ROWS = 40 -- shortcut: one ViewportFrame per row, so the bag list stops at 40; the rest are the worst fish, which SELL EXCESS covers
+local BAG_ROWS = 40 -- shortcut: the bag list stops at 40 rows; the rest are the worst fish, which SELL EXCESS covers
 local screen = Ui.screen("FishPanel", 5)
 local openList: ScrollingFrame? = nil
 local openCount: TextLabel? = nil
 local openSellAll: TextButton? = nil
 local lastSig = ""
 
+type Row = { frame: Frame, picture: Frame, animal: any, disarm: (() -> ())? }
+local rows: { [string]: Row } = {} -- the rows in the open list, kept while their fish and button stay the same
+
 -- Short screens (Ui.small, e.g. iPhone SE): 56 px rows, two text lines, 44 px buttons, so 2.5+ rows show.
 local compact = false
 
-local function fishRow(list: Instance, a: any, order: number): Frame
+local function fishRow(list: Instance, a: any, order: number): Row
 	local rarityColor = Color3.fromHex(AnimalStats.rarity[a.rarity].color)
 	local rowH = if compact then 56 else 112
 	local row = Ui.make("Frame", {
@@ -45,9 +48,7 @@ local function fishRow(list: Instance, a: any, order: number): Frame
 		BackgroundColor3 = rarityColor:Lerp(Ui.colors.ink, 0.55),
 		Parent = row,
 	}, { Ui.corner(14), Ui.stroke() })
-	local big = table.clone(a)
-	big.size = "Huge" -- every picture fills its frame; the real size is in the text
-	AnimalPreview(picture, big, { Size = UDim2.fromScale(1, 1) })
+	local made: Row = { frame = row, picture = picture, animal = a } -- watchPictures draws the fish
 
 	local lines = Ui.make("Frame", {
 		Position = UDim2.fromOffset(rowH + 2, if compact then 2 else 6),
@@ -78,7 +79,7 @@ local function fishRow(list: Instance, a: any, order: number): Frame
 			Ui.colors.money,
 			2
 		)
-		return row
+		return made
 	end
 	if a.size ~= "Normal" then
 		table.remove(tags) -- the size is last and has its own line
@@ -88,7 +89,33 @@ local function fishRow(list: Instance, a: any, order: number): Frame
 	line(table.concat(tags, " "):upper(), 22, Color3.fromHex(special), 1)
 	line(AnimalStats.name(a), 28, rarityColor, 2)
 	line(`+{NumberFormat.short(AnimalStats.income(a))}/s`, 26, Ui.colors.money, 4)
-	return row
+	return made
+end
+
+-- Each picture is a live ViewportFrame with a block model: only rows near the view have one, two built per frame,
+-- and they go again a full list height away.
+local function watchPictures(list: ScrollingFrame)
+	task.wait() -- the first layout pass
+	while openList == list do
+		local top, height = list.AbsolutePosition.Y, list.AbsoluteSize.Y
+		local left = 2
+		for _, r in rows do
+			local y, h = r.picture.AbsolutePosition.Y, r.picture.AbsoluteSize.Y
+			local away = math.max(top - (y + h), y - (top + height)) -- px outside the view, negative = in it
+			local view = r.picture:FindFirstChildOfClass("ViewportFrame")
+			if view then
+				if away > height then
+					view:Destroy()
+				end
+			elseif left > 0 and h > 0 and away < h then
+				left -= 1
+				local big = table.clone(r.animal)
+				big.size = "Huge" -- every picture fills its frame; the real size is in the text
+				AnimalPreview(r.picture, big, { Size = UDim2.fromScale(1, 1) })
+			end
+		end
+		task.wait()
+	end
 end
 
 -- the button on the right of a row
@@ -102,8 +129,8 @@ local function action(row: Frame): { [string]: any }
 end
 
 -- SELL <price>. A fish that is not excess (best copy, good enough for the tank, or a keepsake: Progress never calls the
--- tree or a Christmas Egg animal excess) needs a second tap within 3 s.
-local function sellButton(row: Frame, uid: string, a: any, excess: boolean)
+-- tree or a Christmas Egg animal excess) needs a second tap within 3 s. Returns what takes an open "SURE?" back.
+local function sellButton(row: Frame, uid: string, a: any, excess: boolean): () -> ()
 	local text = `SELL {NumberFormat.short(Progress.sellPrice(a))}`
 	local color = if excess then Ui.colors.good else Ui.colors.orange
 	local armedUntil = 0
@@ -123,6 +150,10 @@ local function sellButton(row: Frame, uid: string, a: any, excess: boolean)
 		armedUntil = 0
 		sellRemote:FireServer(uid) -- coins fly from this button (Hud.coinPop uses Ui.pressedAt)
 	end, props)
+	return function()
+		armedUntil = 0
+		b.Text, b.BackgroundColor3 = text, color
+	end
 end
 
 -- Bottom-right button: SELL n EXTRA while there is excess; else SELL <worst bag fish> (lowest income, not in
@@ -167,9 +198,26 @@ local function render(force: boolean?)
 	lastSig = sig
 	count.Text = `IN YOUR AQUARIUM  {#data.pens}/{cap}`
 	for _, child in list:GetChildren() do
-		if child:IsA("GuiObject") then
+		if child:IsA("TextLabel") then -- the captions; the fish rows are Frames
 			child:Destroy()
 		end
+	end
+	local old = rows
+	rows = {}
+	-- the row of before when it shows the same (an animal never changes after its hatch), else a new one
+	local function place(key: string, uid: string, order: number, addButton: (Frame) -> (() -> ())?)
+		local r = old[key]
+		if r then
+			old[key] = nil
+			r.frame.LayoutOrder = order
+			if r.disarm then
+				r.disarm() -- the list moved under the finger: "SURE?" starts over
+			end
+		else
+			r = fishRow(list, data.animals[uid], order)
+			r.disarm = addButton(r.frame)
+		end
+		rows[key] = r
 	end
 	local uids = table.clone(data.pens)
 	table.sort(uids, function(a, b)
@@ -177,10 +225,12 @@ local function render(force: boolean?)
 		return if ia == ib then a < b else ia > ib
 	end)
 	for i, uid in uids do
-		local row = fishRow(list, data.animals[uid], i)
-		Ui.button("PICK UP", Ui.colors.blue, function()
-			storeRemote:FireServer(uid)
-		end, action(row))
+		place(`tank {uid}`, uid, i, function(row)
+			Ui.button("PICK UP", Ui.colors.blue, function()
+				storeRemote:FireServer(uid)
+			end, action(row))
+			return nil
+		end)
 	end
 	if #uids == 0 then
 		Ui.label("No fish yet. Catch one and place it!", { Size = UDim2.new(1, -14, 0, 60), Parent = list })
@@ -203,7 +253,13 @@ local function render(force: boolean?)
 	end
 	for i = 1, math.min(#bag, BAG_ROWS) do
 		local uid = bag[i]
-		sellButton(fishRow(list, data.animals[uid], order + i), uid, data.animals[uid], excess[uid] == true)
+		local extra = excess[uid] == true
+		place(`{if extra then "extra" else "bag"} {uid}`, uid, order + i, function(row)
+			return sellButton(row, uid, data.animals[uid], extra)
+		end)
+	end
+	for _, r in old do
+		r.frame:Destroy()
 	end
 	if #bag > BAG_ROWS then
 		Ui.label(`+{#bag - BAG_ROWS} more in your Inventory`, {
@@ -222,6 +278,7 @@ local FishPanel = {}
 function FishPanel.open()
 	local frame, content, close = Ui.panel(screen, "My Fish", function()
 		openList, openCount, openSellAll = nil, nil, nil
+		table.clear(rows)
 	end, Ui.colors.orange)
 	-- the centered panel becomes a drawer on the right, closed by the arrow at its left edge
 	frame.AnchorPoint = Vector2.new(1, 0.5)
@@ -307,6 +364,7 @@ function FishPanel.open()
 	})
 	openSellAll = sellAll
 	render(true)
+	task.spawn(watchPictures, list)
 end
 
 State.Changed:Connect(function()

@@ -21,6 +21,13 @@
 8. My Fish: each bag fish has SELL (green = extra, one tap; orange = asks "SURE?" for 3 s). SELL n EXTRA and the sell stand (walk onto the plaza right of spawn, no prompt) sell exactly the extras and show the "SOLD n FISH" card; with none, a "No excess fish to sell." toast. A carried fish sold this way vanishes with no splash. The gold pill on My Fish matches the extra count.
 9. Flat Reach: claim a milestone, an achievement or a playtime gift with `reach`: Reach jumps and the toast says "+ <m> Reach". Finish a region: +500 m; regions 1-7 have no Secret (and no Mythic before region 5), from region 8 its Secret adds +1,000 m.
 10. Tank sizes: a Tiny fish is small and darts; a Huge or Gigantic one is much bigger, its back pokes above the rim, it never clips the glass, and its label sits above it. Standing in the tank hides the nameplates.
+11. Eggs: hatch an animal egg (cube egg that looks like the animal; the top lifts off), a Prismatic Egg (galaxy) and a Christmas Egg.
+12. Music (during the event): Christmas tracks crossfade, get quieter in a dive and a hatch, and the Music setting turns them down or off. Output shows no `[Music]` warning.
+13. Christmas road: covers the routes to the dock, pond, stalls, sell stand and tanks; no dirt path shows through. A server started after the event has the old green map and dirt paths.
+14. Feedback stand: at the west end of the lawn, off the walking routes; walking up to the box opens the feedback panel.
+15. Rod Shop: no guide arrow; a yellow ball bounces over it only while a rod is affordable.
+16. Aquarium circle: while holding a fish, walking into the white circle in your own plot opens My Aquarium.
+17. Phone: four players with full tanks. The game stays smooth and the buttons stay usable.
 11. Leaderboards: 2 low boards by the pond (Top Money, Luckiest Animal; no Most Animals) list the top players and #1 stands on the podium with their best animal (Studio without API access shows the players in the server). Rod Shop: equip an owned rod, rejoin, it stays equipped. Pond sign: buy a level, Reach per second rises. Playtime panel never opens by itself.
 12. Shop: every Robux item shows its picture, not an emoji (known reuse: Big Bundle shows the Starter Bundle art, Lucky Boost the Lucky Clover art).
 13. Prismatic Egg: the card shows "Odds in <region>" for your deepest region and is missing for an account where paid random items are restricted. Buy 10 (Studio): the open panel closes, you stand on the dock and the eggs hatch one after another; each fish is Prismatic, from your deepest region, never its most common tier; the counter drops by one per hatch; leave after 3 and rejoin: 7 are left. With a full bag the egg fish is kept.

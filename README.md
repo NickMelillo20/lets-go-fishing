@@ -10,7 +10,7 @@ Original Roblox ocean aquarium simulator (working title). Fish animals from 16 o
    Game Settings > Security > **Studio Access to API Services**.
 
 ### Demo loop
-- Follow the **yellow arrows** north to the dock. White arrows lead to the fishing pond, the shop, the upgrades stall and your aquarium (just south of spawn); a big yellow arrow floats over your current goal.
+- Follow the **yellow arrows** north to the dock. White arrows lead to the fishing pond; your aquarium is just south of spawn; a big yellow arrow floats over your current goal.
 - Stand by the **AFK fishing pond**: your character fishes on its own and **Reach** rises 1 m/s (faster with each pond level, bought at the sign by the pond; rods give luck, not Reach). Reach unlocks deeper regions.
 - On the **fishing dock** press **CAST** (or **E**): a timing meter bounces. Press again near the top (PERFECT = x2 luck and shiny chance). The hook sinks to your deepest zone. Fish swim in from the left and right: click or tap one and the hook catches it, with no timer. **W** / **S** (D-pad on phones) moves between zones. Every animal you can see is a real catch, and the one you pick is the one you get.
 - A **free item** lies on the floor of the fishing lake, back left corner: swim down and walk over it. It is back every hour.

@@ -29,7 +29,7 @@ local rng = Random.new()
 -- "1 in X" on the reveal = the odds of this exact fish AT X1 LUCK, as the numbers the hatch counts through
 -- (Genetics.oddsClimb). No luck, cast grade, index boost, pity or starter boost: the same fish has the same number for
 -- every player, like the chances in the Index. It is not the player's own chance, so no text may call it that.
--- A paid egg is the exception: it uses its own tables, the ones on its shop card (c.entries, c.species, c.sizes, ...).
+-- A paid egg is the exception: it uses its own tables (c.entries, c.species, c.sizes, ...), without the lure roll.
 local function oddsClimb(c: any, animal: any): { number }
 	return Genetics.oddsClimb({
 		tiers = c.entries or Genetics.rarityEntries(Rarities, c.egg.rarityWeights, 1, nil),
@@ -60,8 +60,8 @@ local function rollLures(data: any): { Lures.Rolled }
 end
 
 -- The egg's own quality roll (variant, size, mutation), made at hatch and hidden until the egg pops.
--- The player's lures are rolled first and their total is its luck (Config/Lures.quality), except for a Prismatic Egg
--- (sizes / grades given): that one keeps the odds of its shop card.
+-- The player's lures are rolled first and their total is its luck (Config/Lures.quality). prismatic = a Prismatic Egg:
+-- the lures move the boosted tables of its shop card (Progress.prismaticQuality), which shows the odds over every roll.
 -- shineMult (Super Lucky Cast) multiplies the shine chances.
 -- New players (no Shiny yet) get a sure Shiny by catch Economy.firstShiny.sure,
 -- or on their first Super Lucky Cast (sure = true).
@@ -69,8 +69,7 @@ function HatchService.rollQuality(
 	data: any,
 	shineMult: number?,
 	sure: boolean?,
-	sizes: { any }?,
-	grades: { any }?
+	prismatic: boolean?
 ): {
 	shine: string,
 	size: string,
@@ -79,16 +78,17 @@ function HatchService.rollQuality(
 	lures: { Lures.Rolled }?,
 }
 	local newbie = data and data.stats.shinyFinds == 0
-	local lures = if data == nil or sizes or grades then nil else rollLures(data)
+	local lures = if data == nil then nil else rollLures(data)
 	local luck = if lures then Progress.lureQuality(data, lures) else nil
+	local egg = if prismatic then Progress.prismaticQuality(luck or 1) else nil
 	local q: any = Genetics.rollQuality(
 		Shines,
-		Mutations,
-		sizes or Sizes,
-		grades or Grades,
+		if egg then egg.mutations else Mutations,
+		if egg then egg.sizes else Sizes,
+		if egg then egg.grades else Grades,
 		shineMult or 1,
 		nextNumber,
-		luck,
+		if egg then nil else luck, -- the egg's tables already have it
 		if data then AnimalStats.prismaticMult(data) else 1
 	)
 	q.lures = lures
@@ -171,8 +171,8 @@ function HatchService.prismaticCandidate(data: any, luckBonus: number): any
 	local c = HatchService.candidate(data, egg.id, boosted, 1, false, nil, entries)
 	c.prismatic = true
 	c.bonus = cfg.bonus
-	c.sizes = Genetics.luckyEntries(Sizes, cfg.luck)
-	c.grades = Genetics.luckyEntries(Grades, cfg.luck)
+	local plain = Progress.prismaticQuality(1) -- only for oddsClimb: commit rolls on the tables of the lure roll
+	c.sizes, c.grades, c.mutations = plain.sizes, plain.grades, plain.mutations
 	return c
 end
 
@@ -203,7 +203,7 @@ end
 -- Save a hooked species: rolls its quality (unless given), new uid, pity, stats, index.
 -- No yields: the caller's commit stays atomic.
 function HatchService.commit(data: any, c: any, quality: any?): any
-	local q = quality or HatchService.rollQuality(data, c.shineMult, c.super, c.sizes, c.grades)
+	local q = quality or HatchService.rollQuality(data, c.shineMult, c.super, c.prismatic)
 	local animal = {
 		species = c.animal.species,
 		rarity = c.animal.rarity,
@@ -279,7 +279,7 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		animal = animal,
 		oneIn = odds, -- odds at x1 luck (oddsClimb)
 		climb = climb, -- the numbers the hatch counts through, the last one is oneIn
-		lures = q.lures, -- { { id, mult } } in shown order: the roll behind this quality; nil for a Prismatic Egg
+		lures = q.lures, -- { { id, mult } } in shown order: the roll behind this quality; nil for a Christmas Egg
 		luck = c.pieces, -- Progress.luckPieces of the species roll; total shown = lures x these
 		quality = { shine = q.shine, size = q.size, mutation = q.mutation, grade = q.grade },
 		newShine = new,

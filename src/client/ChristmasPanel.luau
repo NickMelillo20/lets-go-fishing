@@ -192,7 +192,7 @@ local function render()
 		})
 		Ui.label(
 			if isTree
-				then `{Christmas.treePrismatic}x Prismatic luck in your tank`
+				then `{Christmas.treePrismatic}x Prismatic luck`
 				elseif percent then `{percent}% coins`
 				else AnimalStats.egg[sp.egg :: string].name,
 			{ Position = UDim2.fromScale(0.05, 0.82), Size = UDim2.fromScale(0.9, 0.15), Parent = card }

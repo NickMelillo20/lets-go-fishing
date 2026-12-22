@@ -23,7 +23,8 @@ return function(test: (string, () -> ()) -> ())
 			local model = LureBuilder.build(id, 4)
 			assert(model.Name == id, id)
 			local parts = model:GetChildren()
-			assert(#parts >= 5 and #parts <= 14, `{id} has {#parts} parts`)
+			local cap = if string.find(id, "Lure") then 64 else 16 -- the Rods panel shows many of the common ones at once
+			assert(#parts >= 5 and #parts <= cap, `{id} has {#parts} parts`)
 			local low, high = { math.huge, math.huge }, { -math.huge, -math.huge }
 			for _, part in parts do
 				assert(part.Anchored and not (part.CanCollide or part.CanTouch or part.CanQuery), `{id} {part.Name}`)
@@ -32,7 +33,8 @@ return function(test: (string, () -> ()) -> ())
 				for axis, name in { "X", "Y" } do
 					local a = math.abs(cf.RightVector[name]) * half.X
 					local b = math.abs(cf.UpVector[name]) * half.Y
-					local reach = if ball then math.sqrt(a * a + b * b) else a + b
+					local c = math.abs(cf.LookVector[name]) * half.Z -- a wedge lies on its side
+					local reach = if ball then math.sqrt(a * a + b * b) else a + b + c
 					low[axis] = math.min(low[axis], cf.Position[name] - reach)
 					high[axis] = math.max(high[axis], cf.Position[name] + reach)
 				end
@@ -51,6 +53,20 @@ return function(test: (string, () -> ()) -> ())
 		assert(eye.CFrame.Z < 0 and eye.CFrame.X > 0, `{eye.Name} at {eye.CFrame}`)
 	end)
 
+	test("the halves of a spike meet in its middle", function()
+		-- a wedge is highest at its +Z side: the void crown's first spike points up, so both tall sides look at its center
+		local wedges = {}
+		for _, part in LureBuilder.build("VoidLure", 1):GetChildren() do
+			if part.ClassName == "WedgePart" then
+				table.insert(wedges, part)
+			end
+		end
+		assert(#wedges == 32, `{#wedges} wedges`)
+		local a, b = wedges[3], wedges[4]
+		local toB = (b.CFrame.Position - a.CFrame.Position).Unit
+		assert(-a.CFrame.LookVector:Dot(toB) > 0.99 and b.CFrame.LookVector:Dot(toB) > 0.99, "tall sides apart")
+	end)
+
 	test("every lure has UI colors and an unknown id is a Jig", function()
 		for _, id in IDS do
 			for _, key in { "main", "dark" } do
@@ -58,5 +74,29 @@ return function(test: (string, () -> ()) -> ())
 			end
 		end
 		assert(LureBuilder.build("Nope", 1).Name == "Jig")
+	end)
+
+	test("every lure and luck source has a place for its picture", function()
+		local IconArt = require("../src/shared/Config/IconArt")
+		for _, id in IDS do
+			assert(table.find(IconArt.order, id), id)
+		end
+		local seen: { [string]: boolean } = {}
+		for _, id in IconArt.order do
+			assert(not seen[id], id)
+			seen[id] = true
+		end
+		for _, image in IconArt.sheets do
+			assert(image == "" or string.match(image, "^rbxassetid://%d+$"), image)
+		end
+		assert(#IconArt.order <= #IconArt.sheets * IconArt.columns ^ 2, "every icon needs a cell")
+		local old = IconArt.sheets
+		IconArt.sheets = { "a", "b" }
+		local image, x, y = IconArt.find("reachPack2") -- 21st: second sheet, second row, first column
+		assert(image == "b" and x == 0 and y == 256, `{image} {x} {y}`)
+		assert(IconArt.find("Nope") == nil)
+		IconArt.sheets = { "", "" }
+		assert(IconArt.find("depth") == nil, "not uploaded yet: the 3D model shows")
+		IconArt.sheets = old
 	end)
 end
