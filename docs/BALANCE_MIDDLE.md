@@ -9,3 +9,7 @@ The live game at `daf2583` with a balance between live and `claude/balance-test`
 Median of 20 simulated new players (live / new / middle): region 5 at 9 / 16 / 12 min, region 8 at 47 / 48 / 35 min, last rod at 4.8 / 8.8 / 8.6 h, longest wait after hour 5: 228 / 18 / 12 min.
 
 Regions 17-20 have their own 32 fish and eggs (`Blocks/Regions17to20.luau`, `Config/EggLooks`); only their backdrops are still borrowed from The Dreaming Void. The `9 -> 10` save test is left out: old saves need a real migration before any of this goes live.
+
+## Remade fish (test branch)
+
+All 128 fish of regions 1-16 and the 32 Christmas event fish have new block models in the style of regions 17-20 (10-70 boxes each). The six Christmas Egg animals and the Christmas Tree are unchanged. Egg looks, odds, prices and income are unchanged.
