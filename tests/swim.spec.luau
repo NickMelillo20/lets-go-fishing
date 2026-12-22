@@ -13,6 +13,7 @@ for _, group in
 		require("../src/shared/Visual/Blocks/Regions05to08")(Kit),
 		require("../src/shared/Visual/Blocks/Regions09to12")(Kit),
 		require("../src/shared/Visual/Blocks/Regions13to16")(Kit),
+		require("../src/shared/Visual/Blocks/Regions17to20")(Kit),
 	}
 do
 	for id, model in group do

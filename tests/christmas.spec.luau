@@ -8,7 +8,6 @@ local Sizes = require("../src/shared/Config/Sizes")
 local Grades = require("../src/shared/Config/Grades")
 local Genetics = require("../src/shared/Util/Genetics")
 local Kit = require("../src/shared/Visual/Blocks/Kit")
-local StandIns = require("../src/shared/Visual/Blocks/StandIns")
 
 local groups = {}
 for _, group in
@@ -17,6 +16,7 @@ for _, group in
 		require("../src/shared/Visual/Blocks/Regions05to08"),
 		require("../src/shared/Visual/Blocks/Regions09to12"),
 		require("../src/shared/Visual/Blocks/Regions13to16"),
+		require("../src/shared/Visual/Blocks/Regions17to20"),
 		require("../src/shared/Visual/Blocks/Christmas"),
 	}
 do
@@ -53,10 +53,6 @@ return function(test)
 				end
 				assert(math.abs(low) < 1.3, `{id}: lowest box at {low}`)
 			end
-		end
-		for id, standIn in StandIns do
-			assert(ids[id] == 0 and ids[standIn.from] == 1, `{id}: borrows {standIn.from}`)
-			ids[id] = 1
 		end
 		for id, n in ids do
 			assert(n == 1, `{id}: {n} models`)

@@ -189,40 +189,40 @@ local EggLooks: { [string]: { string } } = {
 	EggHollyDragon = { "#D4222E", "#FFFFFF", "#FFC93C", "#1E9E4A", "belly angry snout:1 dragon:3 bat:4 holdstar:3 feet:3" },
 	EggFrostPanther = { "#2B2F8A", "#FFFFFF", "#7FF0FF!", "#C59BFF", "dots angry:3 muzzle:1 fangs cat:4 spikes:3 feet:3" },
 	EggSantaBear = { "#8A5A3C", "#FFFFFF", "#E8313A", "#22232B", "half:3 belt:4 eyes muzzle beard round:1 santa feet:4" },
-}
 
--- balance test: the stand-in fish of regions 17-20 use the egg of the fish they borrow
-EggLooks.CrystalCometKoi = EggLooks.CometKoi
-EggLooks.CrystalNebulaJelly = EggLooks.NebulaJelly
-EggLooks.CrystalLunarOwl = EggLooks.LunarOwl
-EggLooks.CrystalIceWyvern = EggLooks.IceWyvern
-EggLooks.CrystalStarPegasus = EggLooks.StarPegasus
-EggLooks.CrystalGalaxyWhale = EggLooks.GalaxyWhale
-EggLooks.CrystalYmir = EggLooks.Ymir
-EggLooks.CrystalRyujin = EggLooks.Ryujin
-EggLooks.ClockworkMinotaurShark = EggLooks.MinotaurShark
-EggLooks.ClockworkSkeletonShark = EggLooks.SkeletonShark
-EggLooks.ClockworkCyclopsFish = EggLooks.CyclopsFish
-EggLooks.ClockworkLindworm = EggLooks.Lindworm
-EggLooks.ClockworkScylla = EggLooks.Scylla
-EggLooks.ClockworkTheForgottenOne = EggLooks.TheForgottenOne
-EggLooks.ClockworkElderSeaDragon = EggLooks.ElderSeaDragon
-EggLooks.ClockworkBahamut = EggLooks.Bahamut
-EggLooks.AngelThunderGoat = EggLooks.ThunderGoat
-EggLooks.AngelRuneRaven = EggLooks.RuneRaven
-EggLooks.AngelValkyrie = EggLooks.Valkyrie
-EggLooks.AngelQilin = EggLooks.Qilin
-EggLooks.AngelTritonKing = EggLooks.TritonKing
-EggLooks.AngelFenrir = EggLooks.Fenrir
-EggLooks.AngelStormRoc = EggLooks.StormRoc
-EggLooks.AngelJormungandr = EggLooks.Jormungandr
-EggLooks.DoomFireDrake = EggLooks.FireDrake
-EggLooks.DoomCerberus = EggLooks.Cerberus
-EggLooks.DoomHydra = EggLooks.Hydra
-EggLooks.DoomBoneDragon = EggLooks.BoneDragon
-EggLooks.DoomNecroKraken = EggLooks.NecroKraken
-EggLooks.DoomReaperOfTheDeep = EggLooks.ReaperOfTheDeep
-EggLooks.DoomElderKraken = EggLooks.ElderKraken
-EggLooks.DoomTheDreamer = EggLooks.TheDreamer
+	-- regions 17-20
+	CrystalHedgehog = { "#5057C4", "#F1EAFF", "#8FE9FF!", "#C79BFF!", "face:2 eyes muzzle:2 spikes:3 crest:4 dots:4 feet:2" },
+	PrismFox = { "#7C6BFF", "#FFFFFF", "#FF9DF2!", "#8FE9FF!", "bands:3 mask:2 eyes muzzle:2 cat:1 gem:4 tail:4 feet:2" },
+	GeodeTurtle = { "#4FC4BD", "#5E6284", "#B79BFF!", "#F3ECFF", "cap:2 back:2 eyes smile spikes:3 gem:3 sidefins:1 tail:1" },
+	AuroraMoth = { "#F4EEFF", "#6A5CF0", "#3AD9C8!", "#FF9DF2", "bands:4 eyes wide horns:2 cat:1 wings:2 dots:3" },
+	ShardCrocodile = { "#2C7FB8", "#BFEFFF", "#8FE9FF!", "#9B7BFF!", "belly:2 wide teeth snout:1 spikes:3 crest:4 tail:1 feet:1" },
+	NebulaTiger = { "#4B2AA8", "#F6EEFF", "#4DF0FF!", "#FF9DF2", "stripes:3 angry muzzle:2 fangs cat:1 rednose:4 feet:2" },
+	GeminiSerpent = { "#38C6F4", "#E85BD8", "#D9FBFF!", "#3C3AA6", "half:2 eyes heads:2 horns:4 gem:3 ribs:4 tail:2" },
+	StarTitan = { "#2A2468", "#8C7BFF", "#FFC93C", "#D9FBFF!", "spots:4 face:2 angry:4 crown:3 spikes:4 holdstar:3 arms:2" },
+	CogCrab = { "#B5602C", "#E0A93B", "#6B7683", "#4DF5E0!", "rings:2 eyes smile arms:2 crest:2 gem:4 feet:3" },
+	WindUpDuck = { "#FFD23F", "#FF8A2B", "#C98A17", "#4DF5E0!", "eyes beak:2 tuft:1 wings:3 horn:3 feet:2" },
+	SteamHippo = { "#7288A8", "#E0A93B", "#B5602C", "#4DF5E0!", "bands:2 eyes muzzle:1 bigtusks bunny:1 tophat:3 gem:4 feet:3" },
+	GearRam = { "#F0DDB4", "#8A5A3C", "#E0A93B", "#4DF5E0!", "ribs:2 face:2 angry muzzle:2 ram:3 tuft:1 feet:2" },
+	BrassScorpion = { "#4A4048", "#E0A93B", "#FF5A2A!", "#6B7683", "bands:2 angry fangs arms:2 tail:3 gem:3" },
+	TorpedoShark = { "#7D8A99", "#D5DDE4", "#E8413A", "#4DF5E0!", "belly:2 dots:4 angry teeth rednose:3 dorsal:3 sidefins:3 tail:3" },
+	TeslaGorilla = { "#34435E", "#A9B8D6", "#7DE8FF!", "#B5602C", "belly:2 face:2 angry round:2 horns:4 bolt:3 arms:1 feet:2" },
+	TheTimeKeeper = { "#E0A93B", "#FFF4DA", "#3A3338", "#4DF5E0!", "rings:3 face:2 eyes beard:2 tophat:3 gem:4 side:4 feet:3" },
+	CloudLamb = { "#FFFFFF", "#FFE3C2", "#CBE9FF", "#FFE88A!", "spots:3 face:2 eyes rednose tuft:1 flop:2 halo:4 wings:3" },
+	HaloSwan = { "#FFFFFF", "#FF9A3D", "#FFC93C", "#8FD6FF!", "base:4 eyes beak:2 crown:3 halo:3 wings:1 plumes:3" },
+	CherubPanda = { "#FFFFFF", "#2B2F42", "#FF6FA5!", "#FFE88A!", "belt:2 patches:2 eyes muzzle:1 round:2 halo:4 wings:4 gem:3 feet:2" },
+	SunbeamGiraffe = { "#FFE08A", "#D9781C", "#FFF3D2", "#FFB52E!", "dots:2 eyes muzzle:3 side:1 horns:2 halo:4 feet:3" },
+	SolarLion = { "#FFC94A", "#FF9A2E", "#FFF3D2", "#FFF1A8!", "belly:3 angry muzzle:3 mane:2 rays:4 round:1 gem:4 feet:3" },
+	SeraphRay = { "#FFFFFF", "#FFC93C", "#8FD6FF!", "#CFE6FF", "base:4 dots:3 wide smile third:3 halo:2 wings:2 tail:2" },
+	Airavata = { "#F7F9FF", "#3F7BE8", "#FFC93C", "#8FD6FF!", "cap:2 edges:3 eyes trunk:1 tusks:3 bigears:1 crown:3 gem:4 feet:3" },
+	TheArchangel = { "#F4F8FF", "#FFE0C2", "#FFC93C", "#8FD6FF!", "belt:3 face:2 eyes cap:3 halo:3 wings:1 gem:4 feet:3" },
+	DoomKitty = { "#211A26", "#3A2D3C", "#FF2B4E!", "#F0E3D2", "veins:3 wide:3 fangs whiskers cat:3 horns:4 bat:3 feet:3" },
+	ApocalypseYak = { "#5A1F2C", "#C9A79A", "#F0E3D2", "#FF8A2E!", "grooves eyes:4 muzzle:2 hair:1 bull:3 base:4 feet:1" },
+	RiftSpider = { "#211A26", "#3A2D3C", "#FF2B4E!", "#FF8A2E!", "veins:3 angry:3 third:4 fangs arms:2 gem:3 feet:3" },
+	NightmareStallion = { "#211A26", "#F0E3D2", "#FF2B4E!", "#FF8A2E!", "veins:3 angry:3 snout:1 side:1 horn:2 hair:4 flame:3 feet:4" },
+	DoomMantis = { "#5E1E45", "#3B1530", "#FF2B4E!", "#F0E3D2", "ribs:2 wide:3 fangs horns:4 arms:4 wings:3 feet:2" },
+	RagnarokBull = { "#2A1C22", "#5B3A40", "#FF8A2E!", "#F0E3D2", "veins:3 angry:3 muzzle:2 bull:4 spikes:4 flame:3 feet:3" },
+	ApocalypseDragon = { "#2B1A30", "#8F1D38", "#FF2B4E!", "#F0E3D2", "belly:3 angry:3 snout:2 fangs dragon:4 bat:2 spikes:3 feet:2" },
+	TheEnd = { "#0E0A14", "#FF2B4E!", "#FF8A2E!", "#FFFFFF", "veins:2 angry:4 teeth:2 halo:3 rays:3 flame:2 moon:4" },
+}
 
 return EggLooks
