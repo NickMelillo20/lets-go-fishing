@@ -527,4 +527,9 @@ function AnimalStats.count(map: { [any]: any }): number
 	return n
 end
 
+-- Shiny Polish upgrade: x Shiny and Prismatic chance at this level
+function AnimalStats.shinyPolish(level: number): number
+	return 1 + Economy.upgrades.polish.perLevel * level
+end
+
 return AnimalStats

@@ -112,6 +112,7 @@ Funnel.TRACKS = {
 	pens = "tank_slots",
 	water = "water",
 	plants = "plants",
+	polish = "shiny_polish",
 }
 
 -- Panels the client may report as opened (their ScreenGui names).

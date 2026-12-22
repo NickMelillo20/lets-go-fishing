@@ -29,6 +29,10 @@ local function nowNext(id: string, level: number): string
 			then `Income  +{pct(totals[level] or 0)}%  ->  +{pct(totals[level + 1])}%`
 			else `Income  +{pct(totals[level] or 0)}% (best)`
 	end
+	if id == "polish" then
+		local now = `Shiny chance  x{AnimalStats.shinyPolish(level)}`
+		return if level < U.polish.maxLevel then `{now}  ->  x{AnimalStats.shinyPolish(level + 1)}` else `{now} (best)`
+	end
 	return `Level {level}`
 end
 -- `short`: the same line for a landscape phone, where a card has ~100 px for it (two lines of ~17 letters)
@@ -56,6 +60,14 @@ local ROWS = {
 		color = Ui.colors.purple,
 		desc = "More income from every fish in your tank",
 		short = "More income per fish",
+	},
+	{
+		id = "polish",
+		name = "Shiny Polish",
+		icon = "sparkle",
+		color = Ui.colors.pink,
+		desc = "More Shiny and Prismatic fish from every egg",
+		short = "More Shiny and Prismatic fish",
 	},
 }
 

@@ -28,7 +28,7 @@ local Lures = require("../src/shared/Util/Lures")
 local EconModel = {}
 
 EconModel.REEL_UP = 0.6 -- matches FishingService
-EconModel.UPGRADES = { "rod", "reel", "pens", "income", "train", "water", "plants" }
+EconModel.UPGRADES = { "rod", "reel", "pens", "income", "train", "water", "plants", "polish" }
 
 local function byId(list)
 	local m = {}
@@ -110,7 +110,7 @@ function EconModel.new(opts)
 		coins = 0,
 		pens = {} :: { number }, -- incomes, sorted descending
 		bag = {} :: { number }, -- excess fish incomes kept (sellMode keep / never)
-		levels = { rod = 0, reel = 0, pens = 0, income = 0, train = 0, water = 0, plants = 0 },
+		levels = { rod = 0, reel = 0, pens = 0, income = 0, train = 0, water = 0, plants = 0, polish = 0 },
 		reach = Economy.training.startReach,
 		pity = {},
 		hatches = 0,
@@ -371,7 +371,15 @@ function EconModel.new(opts)
 		local rodLures = LureConfig.sets[Economy.rods[s.levels.rod + 1].id]
 		local total = Lures.product(Lures.roll(LureConfig.types, rodLures, math.random))
 		local lureLuck = Lures.quality(LureConfig.types, rodLures, total, LureConfig.quality)
-		local q = Genetics.rollQuality(Shines, Mutations, Sizes, Grades, grade, math.random, lureLuck)
+		local q = Genetics.rollQuality(
+			Shines,
+			Mutations,
+			Sizes,
+			Grades,
+			grade * (1 + Economy.upgrades.polish.perLevel * s.levels.polish),
+			math.random,
+			lureLuck
+		)
 		if m.shinyFinds == 0 and q.shine == "None" and s.hatches + 1 >= Economy.firstShiny.sure then
 			q.shine = "Shiny"
 		end

@@ -115,6 +115,7 @@ local BUY_EVENT = {
 	pens = "buy_tank_slot",
 	water = "buy_water",
 	plants = "buy_plants",
+	polish = "buy_polish",
 }
 
 local function clock(t)

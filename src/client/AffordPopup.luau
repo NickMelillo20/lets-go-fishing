@@ -41,6 +41,7 @@ local WATCH = {
 	{ id = "reel", name = "Fishing Hook", icon = "upgrade", place = "UPGRADES", stall = "Upgrades" },
 	{ id = "train", name = "Pond Training", icon = "upgrade", place = "UPGRADES", stall = "Upgrades" },
 	{ id = "income", name = "Aquarium Ads", icon = "upgrade", place = "UPGRADES", stall = "Upgrades" },
+	{ id = "polish", name = "Shiny Polish", icon = "upgrade", place = "UPGRADES", stall = "Upgrades" },
 	{ id = "pens", name = "Tank Slot", icon = "aquarium", place = "EXPAND stand", stall = nil },
 }
 

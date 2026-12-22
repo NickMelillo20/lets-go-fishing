@@ -206,7 +206,7 @@ local BALLS: { { ids: { string }, lift: number, part: () -> Instance? } } = {
 		end,
 	},
 	{
-		ids = { "reel", "income" },
+		ids = { "reel", "income", "polish" },
 		lift = 12,
 		part = function()
 			local stall = map:FindFirstChild("Upgrades")
