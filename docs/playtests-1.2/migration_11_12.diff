@@ -1,0 +1,360 @@
+--- src/server/Data/Migrations.luau	2026-12-22 15:41:33.000000000 -0500
++++ mig/src/server/Data/Migrations.luau	2026-12-22 15:54:56.876292900 -0500
+@@ -3,7 +3,7 @@
+ -- A save shape change: append a step, bump CURRENT and Template.schemaVersion, add a test.
+ -- A step that changes the shape of an animal must walk data.lost as well as data.animals.
+ 
+-local CURRENT = 11
++local CURRENT = 12
+ 
+ -- Takes species not in `known` (set of Config/Species ids) out of play. Their animals are parked, never deleted:
+ -- they move to data.lost ([uid] = animal, server-only) and leave the tank (slot and spot). A parked animal whose
+@@ -61,6 +61,163 @@
+ 	return animals, entries, restored
+ end
+ 
++-- For 11 -> 12: total income bonus of each Aquarium Ads level before and after update 1.2, and the coins/s of every
++-- species the update changed, as they were in schema 11. Frozen: do not edit when the balance changes again.
++-- stylua: ignore
++local ADS_11 = { 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.45, 0.55, 0.7, 0.85, 1, 1.2, 1.45, 1.55, 1.7, 1.85, 2.15, 2.35, 2.5, 2.65, 2.85, 3.2, 3.3, 3.45, 3.6, 3.7, 3.8, 3.9, 4, 4.1, 4.2, 4.25, 4.3, 4.35, 4.4, 4.45, 4.5, 4.55, 4.6, 4.65, 4.7, 4.75, 4.8, 4.85, 4.9, 4.95, 5 }
++-- stylua: ignore
++local ADS_12 = { 0.05, 0.1, 0.15, 0.2, 0.3, 0.35, 0.4, 0.5, 0.55, 0.65, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.55, 1.65, 1.8, 1.95, 2.05, 2.25, 2.4, 2.55, 2.75, 2.9, 3.1, 3.3, 3.55, 3.75, 4, 4.25, 4.5, 4.8, 5.1, 5.4, 5.7, 6.05, 6.4, 6.75, 7.15, 7.55, 8, 8.45, 8.9, 9.4, 9.9, 10.45, 11.05, 11.65, 12.25, 12.95, 13.65, 14.35, 15.15, 15.95, 16.8, 17.7 }
++local BASE_11: { [string]: number } = {
++	AmphoraOctopus = 2000000,
++	AncientWhale = 140000,
++	Anglerfish = 2000,
++	ArcticFoxfin = 15000000,
++	ArmadilloFish = 2500,
++	AzureReefDragon = 850,
++	Bahamut = 500000000,
++	Barracuda = 150,
++	BilgeRat = 250,
++	BlazeRooster = 350000,
++	BlizzardYak = 2500000000,
++	BlueWhale = 30000,
++	BoneDragon = 25000000,
++	BonePiggy = 8000000,
++	Bonefish = 35000,
++	BrainJelly = 1750000000,
++	BunnyRay = 120,
++	CandyCaneEel = 1000,
++	CandyWyvern = 750000000,
++	CarolPenguin = 10000,
++	Catfish = 100,
++	Cerberus = 7500000,
++	CinderHog = 170000,
++	CoalCroc = 200000000,
++	CocoaHippo = 5000000,
++	ColossalSquid = 8000,
++	CometKoi = 300000000,
++	CrystalKraken = 60000,
++	CyclopsFish = 4500000,
++	DodoFish = 85000,
++	DragonHatchling = 25000000,
++	DumboOctopus = 4500,
++	EclipseSerpent = 12000,
++	ElderKraken = 3000000000,
++	ElderSeaDragon = 200000000,
++	ElectricRay = 350,
++	ElephantFish = 8500,
++	Eyefish = 750000000,
++	FacelessEel = 1250000000,
++	Fangtooth = 9500,
++	Fenrir = 300000000,
++	FireDrake = 550000,
++	FrostLeviathan = 25000000000,
++	FrostSerpent = 4000000,
++	FrostWolf = 1300000,
++	GalaxyWhale = 2000000000,
++	GhostShark = 19000,
++	GiftTurtle = 5000,
++	GlowBat = 700,
++	GoblinShark = 5500,
++	GoldenBellTurtle = 45000000,
++	GorillaGrouper = 20000,
++	HammerheadShark = 170,
++	HippocampusFoal = 1900000,
++	Hydra = 100000000,
++	IceNarwhal = 800000,
++	IceWyvern = 1900000,
++	JingleJelly = 7000,
++	Jormungandr = 1500000000,
++	KrakenSquid = 1200,
++	KrampusGoatfish = 140000,
++	LanternAngler = 25000,
++	Lanternfish = 600,
++	Leviathan = 6000000000,
++	Lindworm = 42500000,
++	LunarOwl = 600000000,
++	MagmaGolem = 400000,
++	MagmaNewt = 140000,
++	MammothFish = 45000,
++	MedusaJelly = 40000,
++	Megalodon = 95000,
++	MinotaurShark = 5000000,
++	MistletoeKraken = 900000,
++	MoltenIfrit = 3000000,
++	MoonJellyfish = 70,
++	MoonWolf = 1600,
++	Moosewhal = 12500000,
++	NebulaJelly = 425000000,
++	NecroKraken = 50000000,
++	NineTailFox = 4500,
++	NorthStarWhale = 6000000000,
++	NutcrackerShark = 4000,
++	ObsidianEel = 250000,
++	OrnamentSeal = 50000000,
++	Owlfish = 950,
++	Parrotfish = 45,
++	PeacockFish = 350,
++	PenguinFish = 500000,
++	PhantomGalleonWhale = 3000,
++	PhoenixKoi = 1100000,
++	Plesiosaur = 300000,
++	PolarBearwhale = 1000000,
++	PollyParrot = 180,
++	Pupfish = 50,
++	Qilin = 675000000,
++	Quetzalcoatl = 67500000,
++	ReaperOfTheDeep = 130000000,
++	RhinoFish = 3500,
++	RibEel = 11000000,
++	RoyalGriffin = 160000,
++	RuneRaven = 125000000,
++	Ryujin = 5000000000,
++	SabertoothFish = 60000,
++	Scylla = 15000000,
++	SeaGoat = 400,
++	SeaLion = 12000,
++	SeaWyvern = 60000000,
++	ShadowPanther = 16000,
++	SirenBird = 3000000,
++	SkeleReindeer = 150000000,
++	Skelefish = 6500000,
++	SkeletonCaptain = 17000000,
++	SkeletonShark = 15000000,
++	SleighWalrus = 2000000000,
++	Sleipnir = 175000000,
++	SnowOwlfish = 35000,
++	SnowmanPuffer = 1500,
++	Snowpup = 600000,
++	SpermWhale = 2500,
++	StarBunny = 250000000,
++	StarPegasus = 1000000000,
++	StarlightStag = 7500000000,
++	StormPuffin = 75000000,
++	StormRoc = 600000000,
++	SugarplumUnicorn = 20000000000,
++	TheDreamer = 15000000000,
++	TheForgottenOne = 700000,
++	ThunderGoat = 90000000,
++	TinselDragon = 600000000,
++	TritonKing = 35000000,
++	Valkyrie = 200000000,
++	VampireSquid = 1400,
++	VoidPiglet = 900000000,
++	VoidWatcher = 2000000000,
++	WalrusPirate = 600,
++	WreathRay = 100000,
++	WyrmlingKoi = 30000000,
++	Yetifin = 1100000,
++	Ymir = 9500000,
++	YuleLogSalamander = 4000000,
++}
++local CHRISTMAS_EGG_ANIMALS = {
++	EggElfFox = true,
++	EggSantaBear = true,
++	EggNutcrackerLion = true,
++	EggGingerbreadGriffin = true,
++	EggFrostPanther = true,
++	EggHollyDragon = true,
++}
++
+ local steps: { [number]: (data: any, known: { [string]: any }?) -> () } = {
+ 	-- 1 -> 2: the hourly free item (Economy.pickup)
+ 	[1] = function(data)
+@@ -177,6 +334,60 @@
+ 	[10] = function(data)
+ 		data.christmasEggs = data.christmasEggs or 0
+ 	end,
++	-- 11 -> 12: update 1.2 (new balance, regions 17-20, Shiny Polish)
++	[11] = function(data, known)
++		local upgrades = data.upgrades or {}
++		data.upgrades = upgrades
++		upgrades.polish = upgrades.polish or 0
++		-- Aquarium Ads: levels 7-34 pay less than they did. The first level that pays at least the old bonus, never lower.
++		local level = math.clamp(math.floor(tonumber(upgrades.income) or 0), 0, #ADS_11)
++		local old = ADS_11[level] or 0
++		while (ADS_12[level] or 0) < old do
++			level += 1
++		end
++		upgrades.income = level
++		-- Christmas Egg animals (paid) keep the coins/s fixed at their hatch in `bonus`, a share of the best fish. Fish
++		-- now earn more, so the bonus grows as much as the player's best other fish did.
++		local bestBase, growth = 0, 1
++		for _, a in data.animals or {} do
++			local now = known and type(a) == "table" and known[a.species]
++			if type(now) == "table" and a.bonus == nil then
++				local base = BASE_11[a.species] or now.baseIncome
++				if base > bestBase then
++					bestBase, growth = base, math.max(1, now.baseIncome / base)
++				end
++			end
++		end
++		for _, list in { data.animals or {}, data.lost or {} } do
++			for _, a in list do
++				if type(a) == "table" and CHRISTMAS_EGG_ANIMALS[a.species] and type(a.bonus) == "number" then
++					a.bonus = math.floor(a.bonus * growth)
++				end
++			end
++		end
++		-- "Cast down to The Dreaming Void" now pays Reach: also to those who claimed it before
++		local achievements = data.achievements or {}
++		data.achievements = achievements
++		if achievements.depth50000000 then
++			data.reach = (data.reach or 0) + 5000000
++		end
++		-- "Discover every animal" grew from 128 to 160: whoever had all 128 keeps the award, claimed or not
++		if not achievements.all then
++			local found = 0
++			for key in data.discovered or {} do
++				local id = string.match(key, "^(.*):None$")
++				local s = id and known and known[id]
++				if type(s) == "table" and s.rarity ~= "Christmas" then
++					found += 1
++				end
++			end
++			if found >= 128 then
++				achievements.all = true
++				data.titles = data.titles or {}
++				data.titles.Completionist = true
++			end
++		end
++	end,
+ }
+ 
+ local function deepCopy(t: any): any
+--- src/server/Data/Template.luau	2026-12-22 15:41:33.000000000 -0500
++++ mig/src/server/Data/Template.luau	2026-12-22 15:54:56.876292900 -0500
+@@ -3,7 +3,7 @@
+ -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
+ 
+ return {
+-	schemaVersion = 11, -- = Migrations.CURRENT, so a new save skips every migration
++	schemaVersion = 12, -- = Migrations.CURRENT, so a new save skips every migration
+ 
+ 	coins = 0,
+ 
+--- tests/migrations.spec.luau	2026-12-22 15:41:33.000000000 -0500
++++ mig/tests/migrations.spec.luau	2026-12-22 15:59:25.764384100 -0500
+@@ -183,6 +183,110 @@
+ 		assert(data.animals.u2.at == 2 and data.animals.u599.at == 599)
+ 	end)
+ 
++	test("11 -> 12: no live save loses income, a paid animal or an award", function()
++		local live = {
++			0.05,
++			0.1,
++			0.15,
++			0.2,
++			0.25,
++			0.3,
++			0.45,
++			0.55,
++			0.7,
++			0.85,
++			1,
++			1.2,
++			1.45,
++			1.55,
++			1.7,
++			1.85,
++			2.15,
++			2.35,
++			2.5,
++			2.65,
++			2.85,
++			3.2,
++			3.3,
++			3.45,
++			3.6,
++			3.7,
++			3.8,
++			3.9,
++			4,
++			4.1,
++			4.2,
++			4.25,
++			4.3,
++			4.35,
++			4.4,
++			4.45,
++			4.5,
++			4.55,
++			4.6,
++			4.65,
++			4.7,
++			4.75,
++			4.8,
++			4.85,
++			4.9,
++			4.95,
++			5,
++		}
++		local totals = require("../src/shared/Config/Economy").upgrades.income.totals
++		for level = 0, 47 do
++			local out = assert(Migrations.run({ schemaVersion = 11, upgrades = { rod = 28, income = level } }))
++			local new = out.upgrades.income
++			assert(new >= level and (totals[new] or 0) >= (live[level] or 0), `Ads level {level} lost income`)
++			assert(out.upgrades.rod == 28 and out.upgrades.polish == 0)
++		end
++		local known: any = {}
++		for _, s in require("../src/shared/Config/Species") do
++			known[s.id] = s
++		end
++		known.EggHollyDragon = { baseIncome = 1, rarity = "Christmas" }
++		local function save(extra)
++			local d: any = {
++				schemaVersion = 11,
++				reach = 6e7,
++				upgrades = { income = 0 },
++				animals = {
++					a = { species = "Clownfish", at = 1 },
++					b = { species = "Clownfish", bonus = 5, at = 1 },
++					c = { species = "EggHollyDragon", bonus = 1000, at = 1 },
++				},
++				lost = { l = { species = "EggHollyDragon", bonus = 10 } },
++				achievements = {},
++				discovered = {},
++			}
++			for k, v in extra or {} do
++				d[k] = v
++			end
++			return d
++		end
++		-- region 1 fish did not change: nothing to rescale, nothing granted
++		local out = assert(Migrations.run(save(), known))
++		assert(out.animals.c.bonus == 1000 and out.lost.l.bonus == 10 and out.reach == 6e7)
++		assert(out.achievements.all == nil)
++		-- the paid animal grows with the best plain fish; a Prismatic Egg multiplier never changes
++		local deep: any = save({ achievements = { depth50000000 = true } })
++		local species, base = "TheDreamer", 15000000000
++		deep.animals.d = { species = species, at = 1 }
++		out = assert(Migrations.run(deep, known))
++		assert(out.animals.c.bonus == math.floor(1000 * known[species].baseIncome / base), "egg animal not rescaled")
++		assert(out.animals.c.bonus > 10000 and out.animals.b.bonus == 5 and out.reach == 6.5e7)
++		assert(deep.animals.c.bonus == 1000, "the original save must stay untouched")
++		-- all 128 of schema 11 found but not claimed
++		local n, found = 0, {}
++		for _, s in require("../src/shared/Config/Species") do
++			if n < 128 then
++				n += 1
++				found[s.id .. ":None"] = true
++			end
++		end
++		out = assert(Migrations.run(save({ discovered = found }), known))
++		assert(out.achievements.all and out.titles.Completionist)
++	end)
+ 	-- balance test: the "9 -> 10" Aquarium Ads test is left out, no old save ever loads in this build
+ 
+ 	test("10 -> 11: Christmas Egg tokens start at 0, nothing else changes", function()

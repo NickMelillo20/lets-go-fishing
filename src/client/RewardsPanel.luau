@@ -214,7 +214,7 @@ local function render(force: boolean?)
 		end, { Size = UDim2.new(1, -10, 0, 52), LayoutOrder = nextOrder(), Parent = list })
 	end
 	local k, shownAhead = 1, 0
-	while shownAhead < 2 and k < 500 do
+	while shownAhead < 2 and AnimalStats.milestoneAt(k) <= AnimalStats.indexTotal() do
 		local at = AnimalStats.milestoneAt(k)
 		local claimed = data.milestones[tostring(k)] == true
 		if not claimed then

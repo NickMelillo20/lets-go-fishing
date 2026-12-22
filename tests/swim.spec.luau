@@ -119,4 +119,30 @@ return function(test: (string, () -> ()) -> ())
 		assert(not Swim.inView(Vector3.new(30, 0, -20), 3, wide, high), "past the side")
 		assert(not Swim.inView(Vector3.new(0, 19, -20), 3, wide, high), "over the top")
 	end)
+
+	test("swim: boxes of one limb keep together (a glowing tip stays on its wing)", function()
+		local a, b = 0, 0
+		for id in boxesOf do
+			local m = build(id, CFrame.new())
+			local rig = Swim.attach(m, "fish")
+			local first: { [string]: any } = {}
+			for _, block in if rig then rig.blocks else {} do
+				if block.part.Name == "Body" or block.side == 0 then
+					continue
+				end
+				local key = tostring(block.hinge)
+				local lead = first[key]
+				first[key] = lead or block
+				if lead then
+					local rest = (block.rest.Position - lead.rest.Position).Magnitude
+					Swim.pose(rig, 1.2, 1.1)
+					local now = (block.part.CFrame.Position - lead.part.CFrame.Position).Magnitude
+					assert(math.abs(now - rest) < 1e-2, `{id}: a limb came apart by {now - rest}`)
+					a += 1
+				end
+			end
+			b += 1
+		end
+		assert(a > 500 and b == 160, `{a} pairs in {b} fish`)
+	end)
 end

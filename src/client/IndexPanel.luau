@@ -107,9 +107,9 @@ local function animalView(parent: Instance, s: any, has: boolean, v: string, pro
 	local vp = AnimalPreview(
 		parent,
 		{ species = s.id, size = "Normal", mutation = "None", shine = if v == "None" then nil else v },
-		props
+		props,
+		29 -- closer than the default: the cards are small
 	)
-	vp.CurrentCamera.FieldOfView = 29 -- closer than the default: the cards are small
 	if not has then
 		vp.Ambient, vp.LightColor = Color3.new(), Color3.new() -- no light at all = a black silhouette
 		vp.ImageColor3 = Color3.new()

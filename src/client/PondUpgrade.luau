@@ -19,7 +19,7 @@ local State = require(script.Parent.State)
 local LEVEL_KEY = "train"
 local BUY_ID = "train"
 local MAX_LEVEL = #Eggs - 1
-local DECOR = 15 -- glow gems on the rim: one more per level
+local DECOR = MAX_LEVEL -- glow gems on the rim: one more per level
 
 local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyUpgrade") :: RemoteEvent
 local SAND = Color3.fromHex("#F1D39A")

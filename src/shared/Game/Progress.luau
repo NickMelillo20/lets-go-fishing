@@ -384,9 +384,18 @@ function Progress.periodQuests(data: any, period: any): { any }
 end
 
 -- A quest's goal. goalSeconds = seconds of the player's current income, at least q.goal, so coin
--- quests keep pace late game (the goal follows income as it grows during the period).
+-- quests keep pace late game (the goal follows income as it grows during the period). Income of the best possible
+-- tank, so emptying the tank does not shrink the goal.
 function Progress.questTarget(q: any, data: any): number
-	return if q.goalSeconds then Progress.incomeCoins(data, q.goalSeconds, q.goal) else q.goal
+	if not q.goalSeconds then
+		return q.goal
+	end
+	local best = table.clone(data)
+	best.pens = AnimalStats.bestPens(data)
+	return math.max(
+		Progress.incomeCoins(data, q.goalSeconds, q.goal),
+		Progress.incomeCoins(best, q.goalSeconds, q.goal)
+	)
 end
 
 -- period = data.quests (daily) or data.weekly: progress = stat growth since the period's base.

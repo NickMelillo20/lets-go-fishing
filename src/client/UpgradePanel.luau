@@ -30,8 +30,11 @@ local function nowNext(id: string, level: number): string
 			else `Income  +{pct(totals[level] or 0)}% (best)`
 	end
 	if id == "polish" then
-		local now = `Shiny chance  x{AnimalStats.shinyPolish(level)}`
-		return if level < U.polish.maxLevel then `{now}  ->  x{AnimalStats.shinyPolish(level + 1)}` else `{now} (best)`
+		local function x(n: number): string -- 1.7000000000000002 -> 1.7
+			return `x{math.round(AnimalStats.shinyPolish(n) * 100) / 100}`
+		end
+		local now = `Shiny chance  {x(level)}`
+		return if level < U.polish.maxLevel then `{now}  ->  {x(level + 1)}` else `{now} (best)`
 	end
 	return `Level {level}`
 end

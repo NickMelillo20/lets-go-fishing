@@ -17,6 +17,17 @@ return function(test)
 		assert(#Board.top({}, 10) == 0)
 	end)
 
+	test("board: coins past 2^63 keep their order and come back right", function()
+		local last = -1
+		for _, v in { 0, 1, 12345, 8.9e18, 9e18, 9.1e18, 1e19, 1e21, 1.0001e21, 3e24, 1e40 } do
+			local e = Board.encode(v)
+			assert(e > last and e < 2 ^ 63 and e % 1 == 0, `{v} -> {e}`)
+			assert(math.abs(Board.decode(e) - v) <= v * 1e-9, `{v} came back as {Board.decode(e)}`)
+			last = e
+		end
+		assert(Board.encode(0 / 0) == 0 and Board.encode(nil) == 0 and Board.encode(math.huge) < 2 ^ 63)
+	end)
+
 	test("board: sorts by another field; missing counts as 0", function()
 		local rows = {
 			{ userId = 1, name = "a", gold = 900, odds = 50 },

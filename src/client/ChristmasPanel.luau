@@ -101,7 +101,7 @@ local function render()
 		}
 	)
 	Ui.label(
-		`Two swim in every region, about 1 of {math.round(1 / Christmas.fishChance)} fish. The Christmas Tree can swim by anywhere.`,
+		`Two swim in each of the first 16 regions, about 1 of {math.round(1 / Christmas.fishChance)} fish. The Christmas Tree can swim by anywhere.`,
 		{
 			Position = UDim2.fromScale(0, 0.195),
 			Size = UDim2.fromScale(1, 0.065),

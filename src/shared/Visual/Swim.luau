@@ -17,7 +17,8 @@ type Joint = {
 	lag: number,
 }
 -- Block animals have no bones: every box is moved a little instead (t = 0 at the middle of the body, 1 at the tail tip)
-type Block = { part: BasePart, rest: CFrame, t: number, side: number, hinge: Vector3 }
+-- z: where the box rides the tail wave; boxes that touch (a wing, an antler, a fan) share one, so they stay together
+type Block = { part: BasePart, rest: CFrame, t: number, z: number, side: number, hinge: Vector3 }
 export type Rig = {
 	joints: { Joint },
 	rate: number,
@@ -95,6 +96,38 @@ local RATE: { [string]: number } = {
 	tentacled = 2.4,
 }
 
+type Placed = { part: BasePart, rest: CFrame }
+
+-- Do two boxes touch, or nearly (gap up to `slack`)? Separating axes of two turned boxes.
+local function touching(a: Placed, b: Placed, slack: number): boolean
+	local ha, hb = a.part.Size / 2, b.part.Size / 2
+	local d = b.rest.Position - a.rest.Position
+	if d.Magnitude > ha.Magnitude + hb.Magnitude + slack then
+		return false
+	end
+	local A = { a.rest.XVector, a.rest.YVector, a.rest.ZVector }
+	local B = { b.rest.XVector, b.rest.YVector, b.rest.ZVector }
+	local function apart(axis: Vector3): boolean
+		local ra = math.abs(A[1]:Dot(axis)) * ha.X + math.abs(A[2]:Dot(axis)) * ha.Y + math.abs(A[3]:Dot(axis)) * ha.Z
+		local rb = math.abs(B[1]:Dot(axis)) * hb.X + math.abs(B[2]:Dot(axis)) * hb.Y + math.abs(B[3]:Dot(axis)) * hb.Z
+		return math.abs(d:Dot(axis)) > ra + rb + slack
+	end
+	for i = 1, 3 do
+		if apart(A[i]) or apart(B[i]) then
+			return false
+		end
+	end
+	for _, x in A do
+		for _, y in B do
+			local n = x:Cross(y)
+			if n.Magnitude > 1e-3 and apart(n.Unit) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 -- Boxes behind the middle and the side fins of a block animal; nil when nothing would move (the Christmas Tree).
 local function attachBlocks(model: Model, root: BasePart, plan: string): Rig?
 	if plan == "tree" then
@@ -109,30 +142,67 @@ local function attachBlocks(model: Model, root: BasePart, plan: string): Rig?
 			table.insert(parts, { part = d, rest = rest })
 		end
 	end
-	local inner: { [number]: Vector3 } = {} -- per side: the fin box closest to the body is where the fin turns
-	for _, p in parts do
-		local at = p.rest.Position
-		local side = math.sign(at.X)
-		if p.part.Name == "Fin" and math.abs(at.X) > 0.35 * wide then
-			local best = inner[side]
-			if best == nil or math.abs(at.X) < math.abs(best.X) then
-				inner[side] = at
+	-- limbs: boxes that are not Body and touch each other. Each limb moves as one piece, held where it meets the body.
+	local slack = 0.01 * math.max(wide, tail)
+	local limbs: { [number]: { number } } = {}
+	local limbOf: { [number]: number } = {}
+	for i, p in parts do
+		if p.part.Name == "Body" then
+			continue
+		end
+		limbs[i], limbOf[i] = { i }, i
+		for j = 1, i - 1 do
+			local mine, other = limbOf[i], limbOf[j]
+			if other and mine ~= other and touching(p, parts[j], slack) then
+				for _, k in limbs[other] do
+					limbOf[k] = mine
+					table.insert(limbs[mine], k)
+				end
+				limbs[other] = nil
 			end
 		end
 	end
+	local side: { number }, hold: { [number]: Vector3 } = table.create(#parts, 0), {}
+	for _, limb in limbs do
+		local anchor: Vector3?, anchorOnBody = nil, false
+		local flaps, left, right = false, false, false
+		for _, i in limb do
+			local p = parts[i]
+			local at = p.rest.Position
+			flaps = flaps or p.part.Name == "Fin" and math.abs(at.X) > 0.35 * wide
+			left, right = left or at.X < 1e-3, right or at.X > -1e-3
+			local onBody = false
+			for _, q in parts do
+				if q.part.Name == "Body" and touching(p, q, slack) then
+					onBody = true
+					break
+				end
+			end
+			if
+				anchor == nil
+				or (onBody and not anchorOnBody)
+				or (onBody == anchorOnBody and math.abs(at.X) < math.abs(anchor.X))
+			then
+				anchor, anchorOnBody = at, onBody
+			end
+		end
+		for _, i in limb do
+			hold[i] = anchor :: Vector3
+			side[i] = if flaps and left ~= right then (if right then 1 else -1) else 0
+		end
+	end
 	local blocks: { Block } = {}
-	for _, p in parts do
-		local at = p.rest.Position
-		local isFin = p.part.Name == "Fin" and math.abs(at.X) > 0.35 * wide
-		local t = if tail > 0 then math.max(at.Z / tail, 0) else 0
-		if isFin or t > 0.05 then
-			local side = if isFin then math.sign(at.X) else 0
+	for i, p in parts do
+		local z = (hold[i] or p.rest.Position).Z
+		local t = if tail > 0 then math.max(z / tail, 0) else 0
+		if side[i] ~= 0 or t > 0.05 then
 			table.insert(blocks, {
 				part = p.part,
 				rest = p.rest,
 				t = t,
-				side = side,
-				hinge = if isFin then inner[side] * Vector3.new(0.8, 1, 1) else Vector3.zero,
+				z = z,
+				side = side[i],
+				hinge = if side[i] ~= 0 then hold[i] * Vector3.new(0.8, 1, 1) else Vector3.zero,
 			})
 		end
 	end
@@ -224,7 +294,7 @@ local function bend(rig: Rig, b: Block, length: number, phase: number, power: nu
 		local reach = 0.16 * length * power
 		local shift = reach * b.t ^ 2 * math.sin(wave)
 		local slope = 0.16 * power * (2 * b.t * math.sin(wave) - 2 * b.t ^ 2 * math.cos(wave))
-		local z = b.rest.Position.Z
+		local z = b.z
 		local turn = if rig.updown
 			then CFrame.Angles(-math.atan(slope), 0, 0)
 			else CFrame.Angles(0, math.atan(slope), 0)

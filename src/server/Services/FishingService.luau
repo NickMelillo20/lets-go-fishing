@@ -566,6 +566,11 @@ local function reachHint(player: Player, data: any)
 	notify(player, "announce", "🎣 Fish at the pond to level up your Reach and find better fish!")
 end
 
+-- Reach starts after this many seconds in a row in the circle, and those seconds are then paid too: a teleporting
+-- client can't fish and train at once, and an honest player loses nothing.
+local SETTLE = 3
+local settled: { [Player]: number } = {} -- seconds in a row at the pond
+
 local function trainPlayer(player: Player, now: number)
 	local data = DataService.get(player)
 	if data == nil then
@@ -581,12 +586,23 @@ local function trainPlayer(player: Player, now: number)
 		Net.fire(player, "PondBoost", if event == "open" then BOOST.window else 0)
 	end
 	if not here then
+		settled[player] = nil
 		reachHint(player, data)
 		return
 	end
-	data.stats.trainSeconds += 1
+	local stood = (settled[player] or 0) + 1
+	settled[player] = stood
+	if stood < SETTLE then
+		return
+	end
+	local seconds = if stood == SETTLE then SETTLE else 1
+	data.stats.trainSeconds += seconds
 	local reach2x = player:GetAttribute("Reach2x") == true
-	addReach(player, data, AnimalStats.trainRate(data, reach2x) * mult * Progress.boostMult(data, "reach", now))
+	addReach(
+		player,
+		data,
+		AnimalStats.trainRate(data, reach2x) * seconds * mult * Progress.boostMult(data, "reach", now)
+	)
 end
 
 -- One loop for every player in the circle. pcall per player: one error must not stop training for the others.
@@ -640,6 +656,7 @@ function FishingService.start()
 		lastBurst[player] = nil
 		lastFish[player] = nil
 		busyUntil[player] = nil
+		settled[player] = nil
 		superArmed[player] = nil
 		carryPity[player] = nil
 		pondBoosts[player] = nil
