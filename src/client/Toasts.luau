@@ -103,9 +103,9 @@ function Toasts.show(kind: string, text: string, color: string?)
 	TweenService:Create(scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 })
 		:Play()
 	if kind == "milestone" then
-		Sfx.play("boom", 1.4)
+		Sfx.play("milestone")
 	elseif kind == "event" then
-		Sfx.play("tick", 1.6)
+		Sfx.play("luck_pop")
 	end
 	task.delay(if huge then 6 elseif big then 5 else 3, function()
 		if l.Parent == nil then

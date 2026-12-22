@@ -592,7 +592,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 		strikeFrom, strikeAt = Vector2.new(lureX, lureY), t0
 		strike = Vector2.new((center.X - bend.X) / area.X, (center.Y - bend.Y) / area.Y)
 		fx:whip(Vector2.new(lureX * area.X, lureY * area.Y), center)
-		Sfx.play("whoosh", 1.5)
+		Sfx.play("cast_whoosh", 1.5)
 		task.wait(WHIP + 0.04)
 		while answer == nil do
 			task.wait()
@@ -618,9 +618,9 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 			end
 		end
 		Sfx.play("catch", 1 + order * 0.06)
-		Sfx.play("pop", 0.8 + order * 0.05)
+		Sfx.play("fish_bite", 0.9 + order * 0.04)
 		if order >= 3 then
-			Sfx.play("tick", 1.4 + order * 0.06)
+			Sfx.play("luck_pop", 0.9 + order * 0.05)
 		end
 		fx:flash(at, f.holder.AbsoluteSize.Y * 1.6)
 		if not calm then
@@ -640,7 +640,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 		-- burst: ring, sparkles, bubbles, tier tint, shake, "HOOKED!"; the fish squashes and fights on the hook
 		hooked, hookedAt = f, os.clock()
 		if order >= 5 then
-			Sfx.play("boom", 0.9 + order * 0.05)
+			Sfx.play("egg_slam", 0.9 + order * 0.05)
 		end
 		fx:burst(at, order, color, shakeOn)
 		task.delay(0.1, catchBanner, color, `{f.tier:upper()} CATCH!  {name}`)
@@ -648,7 +648,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 		-- the yank: it dips, then the line rips it up out of the view with a streak and a stream of bubbles
 		reeling = true
 		fx:leave()
-		Sfx.play("whoosh", 0.8)
+		Sfx.play("cast_whoosh", 0.8)
 		Sfx.play("splash", 1.5)
 		if not calm then
 			local streak = Ui.make("Frame", {
@@ -776,7 +776,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 					passed = math.floor(pos)
 					zoneLabel.Text = eggs[math.clamp(passed, 1, #eggs)].name
 					punch(zoneScale, 1.3)
-					Sfx.play("tick", 0.7 + math.min(passed, 12) * 0.06)
+					Sfx.play("bobber", 0.8 + math.min(passed, 12) * 0.06)
 				end
 				if k >= 1 then
 					plunging = false
@@ -794,7 +794,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 						})
 						local s = Ui.make("UIScale", { Scale = if calm then 1 else 2, Parent = banner })
 						Fx.tween(s, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
-						Sfx.play("boom", 1.1)
+						Sfx.play("new_region")
 						task.delay(1.6, function()
 							Fx.tween(s, 0.25, { Scale = 0 })
 							task.wait(0.25)

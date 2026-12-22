@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Eggs = require(ReplicatedStorage.Shared.Config.Eggs)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local Sfx = require(script.Parent.Sfx)
 local State = require(script.Parent.State)
 
 local LEVEL_KEY = "train"
@@ -99,7 +100,10 @@ local function onData()
 	local lv = level()
 	if lv ~= shownLevel then
 		restyle(lv, shownLevel >= 0)
-		shownLevel = lv
+		if shownLevel >= 0 and lv > shownLevel then
+			Sfx.play("reach_up")
+		end
+		shownLevel = if State.data then lv else -1 -- the first save data is not a level up
 	end
 	refreshSign()
 end

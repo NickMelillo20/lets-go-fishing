@@ -372,9 +372,13 @@ return {
 
 	-- hatch of a catch (client HatchStage), seconds per part; the server waits Progress.revealSeconds
 	reveal = {
+		-- the luck roll before the egg (client LuckRoll, Progress.luckSeconds): intro + piece per luck source + outro, at
+		-- most max. short = all of it for a fish whose tier is over `share` of its region's catches, or with 1-2 sources
+		luck = { intro = 0.35, piece = 0.3, outro = 1.15, max = 4, short = 1.2, share = 0.25 },
 		slam = 0.6, -- the egg bursts out of the ground
 		bounce = 0.4, -- per wobble
-		bounces = 4, -- one after it lands, the rest crack it open after the last rank-up
+		bounces = 3, -- one after it lands, the rest crack it open after the last rank-up
+		tremble = 0.4, -- held breath before the burst: the number runs up to the full odds
 		leap = 0.6, -- the fish jumps out of the shell
 		charge = 0.5, -- per tag the egg passes on the way to the real one
 		suspense = 1.1, -- Legendary and up: the lights go down just before it bursts

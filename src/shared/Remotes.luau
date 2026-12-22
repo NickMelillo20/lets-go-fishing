@@ -14,7 +14,7 @@ return {
 	HatchPrismaticEgg = "HatchPrismaticEgg", -- client -> server: () on the dock, at most one per Economy.prismaticEgg.gap s, spends one data.prismaticEggs -> FishResult { egg, luck, result, prismaticEgg = true, left }, or FishResult { refused = true, reason = "session" | "busy" | "noEggs" | "notOnDock", left } (always answered)
 	PrismaticEggs = "PrismaticEggs", -- server -> client: { count } Prismatic Eggs were just bought: go to the dock and hatch them in a row (CastGame)
 	UseSuperCast = "UseSuperCast", -- client -> server: (on: boolean) arm/disarm a Super Lucky Cast for the next cast
-	FishResult = "FishResult", -- server -> client: { egg, luck, tier, result = { uid, animal, oneIn }? } no result = that fish got away
+	FishResult = "FishResult", -- server -> client: { egg, luck, tier, result = { uid, animal, oneIn, climb = { number }, luck = { { id, mult } } }? } no result = that fish got away
 	PondBoost = "PondBoost", -- server -> client: (window s) a 2x Reach pop-up opened at the pond, 0 = it closed
 	ClaimPondBoost = "ClaimPondBoost", -- client -> server: () claim the open pond pop-up
 	ClaimPickup = "ClaimPickup", -- client -> server: () take the free item (next to it on the lake floor)
@@ -37,6 +37,7 @@ return {
 	Announce = "Announce", -- server -> other clients: { userId, name, species, rarity, shine } on an Epic+ catch
 	SendFeedback = "SendFeedback", -- client -> server: (text) message for the game's owner; the first one pays a Super Lucky Cast
 	FeedbackList = "FeedbackList", -- owner only. client -> server: (page) 0 = the newest week; server -> client: { page, items = { { at, name, text } } }
+	Track = "Track", -- client -> server: (kind, name) analytics only: ("panel", ScreenGui name in Funnel.PANELS) opened, ("item", shopItemId) odds opened
 	VisitPlot = "VisitPlot", -- client -> server: (userId) teleport to just outside that player's tank entrance
 	SetSetting = "SetSetting", -- client -> server: (key, value) music, sfx, reducedMotion, screenShake, skipHatch, region ("" = auto or an unlocked Eggs id)
 }

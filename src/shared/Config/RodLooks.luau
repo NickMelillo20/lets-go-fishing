@@ -4,7 +4,7 @@
 -- glow is also the neon tip color. No Reflectance: it mirrors the sky and washes the colors out.
 -- fx (all optional, each tier adds or strengthens one): light = PointLight brightness at the tip,
 -- sparkles / bubbles / aura = particles per second, trail = streak behind the tip in seconds.
--- Rates stay small: every player in the server carries one.
+-- fx is for the shop only (rods on the wall, cards). The rod in the hand uses Config/RodFx.
 export type RodLook = {
 	body: string,
 	grip: string,

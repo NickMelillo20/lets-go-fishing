@@ -1,23 +1,19 @@
 --!strict
--- Sounds from Roblox's built-in content folder (no uploaded assets needed), split into SoundGroups
+-- Sound effects (list, volumes and uploaded ids: Shared/Config/Sounds), split into SoundGroups
 -- (UI, Catch, Reward, Ambience) so Settings can scale them. Ambience is ONE looping channel that
 -- crossfades: underwater only during a dive, a soft aquarium hum only inside your own aquarium, and
 -- nothing anywhere else (panels and the shop never play water sounds).
--- shortcut: built-in sounds are few and generic and there is no music; swap ids for uploaded audio later.
+-- shortcut: ambience is still a built-in sound and there is no music; add loops when we have them.
 
+local ContentProvider = game:GetService("ContentProvider")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Debris = game:GetService("Debris")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
-type Def = { id: string, volume: number, group: string, pitch: number? }
+local Sounds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Sounds"))
 
-local SOUNDS: { [string]: Def } = {
-	tick = { id = "rbxasset://sounds/volume_slider.ogg", volume = 0.8, group = "UI" }, -- rarity climb step, buttons
-	splash = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.6, group = "Catch" },
-	catch = { id = "rbxasset://sounds/impact_water.mp3", volume = 0.8, group = "Catch" },
-	whoosh = { id = "rbxasset://sounds/swordslash.wav", volume = 0.45, group = "Catch" }, -- the cast whip
-	pop = { id = "rbxasset://sounds/action_jump_land.mp3", volume = 0.7, group = "Reward" },
-	boom = { id = "rbxasset://sounds/impact_explosion_03.mp3", volume = 0.35, group = "Reward" }, -- Epic+ reveal
-}
+type Def = { id: string, volume: number, group: string, pitch: number? }
 
 local AMBIENCE: { [string]: Def } = {
 	underwater = { id = "rbxasset://sounds/action_swim.mp3", volume = 0.35, group = "Ambience", pitch = 0.55 },
@@ -33,15 +29,60 @@ for _, name in { "UI", "Catch", "Reward", "Ambience" } do
 end
 
 local templates: { [string]: Sound } = {}
-for name, s in SOUNDS do
+local function template(name: string, group: string): Sound
 	local sound = Instance.new("Sound")
 	sound.Name = `Sfx_{name}`
-	sound.SoundId = s.id
-	sound.Volume = s.volume
-	sound.SoundGroup = groups[s.group]
+	sound.SoundGroup = groups[group]
 	sound.Parent = SoundService
 	templates[name] = sound
+	return sound
 end
+
+-- The template's PlaybackSpeed is the base pitch: Sfx.play multiplies it.
+local function useBuiltIn(name: string)
+	local def = Sounds.list[name]
+	local stand = Sounds.builtIn[def.like]
+	local sound = templates[name]
+	sound.SoundId = stand.id
+	sound.Volume = math.min(stand.volume, def.volume)
+	sound.PlaybackSpeed = def.likePitch or 1
+end
+
+for name, b in Sounds.builtIn do
+	local sound = template(name, b.group)
+	sound.SoundId = b.id
+	sound.Volume = b.volume
+end
+for name, def in Sounds.list do
+	local sound = template(name, def.group)
+	local id = Sounds.ids[name] or 0
+	if id == 0 then
+		useBuiltIn(name)
+	else
+		sound.SoundId = `rbxassetid://{id}`
+		sound.Volume = def.volume
+	end
+end
+
+-- Load everything early, in the background. An upload that can't load (moderation, no permission for this
+-- experience) goes back to its built-in stand-in.
+task.spawn(function()
+	local all: { Instance } = {}
+	for _, sound in templates do
+		table.insert(all, sound)
+	end
+	ContentProvider:PreloadAsync(all, function(contentId: string, status: Enum.AssetFetchStatus)
+		if status ~= Enum.AssetFetchStatus.Failure then
+			return
+		end
+		for name in Sounds.list do
+			if templates[name].SoundId == contentId and (Sounds.ids[name] or 0) ~= 0 then
+				warn(`[Sfx] {name} ({contentId}) did not load, playing a built-in sound instead`)
+				useBuiltIn(name)
+			end
+		end
+	end)
+end)
 
 local lastPlayed: { [string]: number } = {}
 local ambient: Sound? = nil
@@ -50,18 +91,21 @@ local ambientName: string? = nil
 local Sfx = {}
 
 function Sfx.play(name: string, pitch: number?)
-	local template = templates[name]
+	local base = templates[name]
 	-- the same sound twice in one frame stacks into a loud blast: drop the repeat
-	if template == nil or os.clock() - (lastPlayed[name] or 0) < 0.04 then
+	-- by file, not name: several names can share one built-in stand-in
+	if base == nil or os.clock() - (lastPlayed[base.SoundId] or 0) < 0.04 then
 		return
 	end
-	lastPlayed[name] = os.clock()
-	local sound = template:Clone()
-	sound.PlaybackSpeed = pitch or 1
+	lastPlayed[base.SoundId] = os.clock()
+	local sound = base:Clone()
+	local vary = if Sounds.list[name] then Sounds.list[name].vary or 0 else 0
+	sound.PlaybackSpeed = base.PlaybackSpeed * (pitch or 1) * (1 + (math.random() * 2 - 1) * vary)
 	sound.Parent = SoundService
 	sound.Ended:Once(function()
 		sound:Destroy()
 	end)
+	Debris:AddItem(sound, 10) -- Ended may never fire for a sound that failed to load
 	sound:Play()
 end
 

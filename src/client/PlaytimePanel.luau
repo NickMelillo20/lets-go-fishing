@@ -152,7 +152,7 @@ local function card(list: Instance, i: number, tier: any, d: any, isNext: boolea
 			local remote = remotes:FindFirstChild("ClaimPlaytime") :: RemoteEvent?
 			if remote then
 				remote:FireServer(i)
-				Sfx.play("pop", 1.25)
+				Sfx.play("quest_done")
 				b.Interactable = false -- the server's sync re-renders the card
 			end
 		end, slot)

@@ -102,17 +102,16 @@ end
 -- The rod in your hand (welded by the server, HeldRodService) is hidden while you carry an animal: on this
 -- client only, like the carried animal. It stays in the character, so a cast still finds it (FishingFx.makeRod).
 local rodHidden = false
-local dimmed: { [Instance]: boolean } = {} -- rod effects switched off by hideRod
 
 local function hideRod(character: Model)
 	local rod = character:FindFirstChild("FishingRod")
 	for _, d in if rod then rod:GetDescendants() else {} do
 		if d:IsA("BasePart") then
 			d.LocalTransparencyModifier = 1
-		elseif (d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Light")) and (d :: any).Enabled then
-			(d :: any).Enabled = false
-			dimmed[d] = true
 		end
+	end
+	if rod then
+		rod:SetAttribute("Stowed", true) -- RodFx: effects off, arm free
 	end
 	rodHidden = true
 end
@@ -129,10 +128,9 @@ local function showRod()
 			d.LocalTransparencyModifier = 0
 		end
 	end
-	for d in dimmed do
-		(d :: any).Enabled = true
+	if rod then
+		rod:SetAttribute("Stowed", nil)
 	end
-	table.clear(dimmed)
 end
 
 -- Both arms forward and a little inward, around the animal. Set in Stepped, after the Animator, so it wins over
@@ -303,7 +301,7 @@ local function fadeTeleport(cf: CFrame)
 	end
 	task.wait(0.1)
 	TweenService:Create(fade, TweenInfo.new(t * 1.6), { BackgroundTransparency = 1 }):Play()
-	Sfx.play("pop", 1.2)
+	Sfx.play("ui_open", 1.2)
 end
 
 -- The ring and the buttons, every frame: while you carry something, or with empty hands when the bag has
@@ -440,14 +438,14 @@ end
 State.Changed:Connect(function(data)
 	nextUid = AnimalStats.bag(data)[1]
 	if placing and held == nil and table.find(data.pens, placing) then
-		Sfx.play("splash", 1.2)
+		Sfx.play("place_fish")
 	end
 	if placing and table.find(data.pens, placing) then
 		placing = nil
 	end
 	if held and (table.find(data.pens, held.uid) or data.animals[held.uid] == nil) then
 		if data.animals[held.uid] then -- placed; a sold one (My Fish, sell stand) just leaves your hands
-			Sfx.play("splash", 1.2)
+			Sfx.play("place_fish")
 		end
 		drop()
 	end

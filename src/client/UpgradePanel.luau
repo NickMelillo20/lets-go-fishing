@@ -103,7 +103,7 @@ local function render(force: boolean?)
 			affordable = cost ~= nil and data.coins >= cost,
 			onBuy = function()
 				buyRemote:FireServer(row.id)
-				Sfx.play("pop", 1.25)
+				Sfx.play("upgrade")
 			end,
 		})
 	end

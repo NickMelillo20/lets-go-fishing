@@ -375,7 +375,7 @@ local function badge(tile: GuiObject): Frame
 		if dot.Visible then
 			scale.Scale = 0.2
 			TweenService:Create(scale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-			Sfx.play("tick", 1.4)
+			Sfx.play("count_tick", 1.1)
 			if not Ui.calm() then
 				bob:Play()
 			end
@@ -508,6 +508,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- bottom right: 2x Reach (the first-hour sale price while it runs), only while pond fishing, hidden once owned
+-- In the corner on phones too: PondFishing sets the jump power to 0, and Roblox hides the jump button while it is 0.
 local reachPass, reachSale = Progress.shopItem.reach2x, Progress.shopItem.reach2xSale
 local function reachOffer(): any
 	return if reachSale and ShopPanel.itemLeft(reachSale.id) > 0 then reachSale else reachPass
@@ -576,14 +577,8 @@ local function layout(_: string?)
 	-- input, so the thumbstick under them still works
 	stats.Position = UDim2.new(0, 14, 1, -10)
 	stats.Size = UDim2.fromOffset(440, 3 * (if touch then 64 else ROW))
-	-- touch: the jump button owns the bottom-right corner (70 px, 90 px up on phones; 120 px, 210 px up on bigger
-	-- screens), so the 2x Reach card sits just above it. Portrait phones (375 wide): the card's left edge reaches the
-	-- centered 200 px LEAVE button (PondFishing, top 164 px up), so it goes above LEAVE instead (16 px gap: the ±5°
-	-- wiggle dips its corners ~5 px).
-	local view = workspace.CurrentCamera.ViewportSize
-	reachHolder.Position = if touch
-		then UDim2.new(1, -10, 1, if math.min(view.X, view.Y) > 500 then -220 elseif Ui.portrait() then -180 else -100)
-		else UDim2.new(1, -14, 1, -12)
+	-- portrait phones: the corner card would reach the centered hotbar and LEAVE button (PondFishing), so it goes above both
+	reachHolder.Position = UDim2.new(1, -14, 1, if touch and Ui.portrait() then -180 else -12)
 	for number, small in { [luckStat] = luckStatNote, [reachLabel] = reachRateLabel, [coinsLabel] = rateLabel } do
 		local row = (number.Parent :: Instance):FindFirstChildOfClass("UIListLayout") :: UIListLayout
 		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
@@ -690,11 +685,11 @@ local function coinPop(delta: number)
 		flyCoins(toLocal(source), target, n, function()
 			pending = math.max(0, pending - share)
 			bump(1.15, 0.12)
-			Sfx.play("tick", 1.5 + math.random() * 0.3)
+			Sfx.play("coin", 1 + math.random() * 0.1)
 		end)
 	else
 		bump(0.88, 0.15)
-		Sfx.play("pop", 1.3)
+		Sfx.play("buy")
 		if source then
 			flyCoins(target, toLocal(source), n, function() end)
 		end

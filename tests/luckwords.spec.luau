@@ -19,9 +19,9 @@ return function(test)
 	end)
 
 	test("luck words: pick", function()
-		assert(LuckWords.pick(9.9) == nil, "no word below 1 in 10")
-		assert(LuckWords.pick(10).text == "NICE!")
-		assert(LuckWords.pick(999).text == "WOW!")
+		assert(LuckWords.pick(14) == nil, "no word below 1 in 15")
+		assert(LuckWords.pick(15).text == "NICE!")
+		assert(LuckWords.pick(2499).text == "WOW!")
 		assert(LuckWords.pick(1e9).text == LuckWords.list[#LuckWords.list].text)
 	end)
 end

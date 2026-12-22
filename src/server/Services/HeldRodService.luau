@@ -1,7 +1,7 @@
 --!strict
 -- Every player always holds their equipped rod (AnimalStats.rodIndex) in the right hand,
 -- so others see it too. Rebuilt on spawn and when the equipped rod changes (bought or EquipRod).
--- The client's fishing (FishingFx) swings this same rod instead of making its own.
+-- The client's fishing (FishingFx) swings this same rod instead of making its own, and RodFx adds the effects.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -31,7 +31,7 @@ local function refresh(player: Player)
 	if current then
 		current:Destroy()
 	end
-	RodBuilder.attach(RodBuilder.build(level), grip)
+	RodBuilder.attach(RodBuilder.build(level, true), grip)
 end
 
 function HeldRodService.start()
@@ -45,7 +45,7 @@ function HeldRodService.start()
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
-	-- shortcut: polls once a second instead of a rod-changed signal; fine for a few dozen players.
+	-- shortcut: polls four times a second instead of a rod-changed signal; fine for a few dozen players.
 	task.spawn(function()
 		while true do
 			for _, player in Players:GetPlayers() do
@@ -54,7 +54,7 @@ function HeldRodService.start()
 					warn("HeldRodService refresh failed:", err)
 				end
 			end
-			task.wait(1)
+			task.wait(0.25) -- the equip flourish should follow the tap
 		end
 	end)
 end

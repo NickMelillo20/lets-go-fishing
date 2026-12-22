@@ -79,7 +79,7 @@ return function(k: any): { [string]: () -> () }
 	-- bright eyes for dark faces
 	local function litEyes(x: number, y: number, z: number, s: number, color: string, brow: string?)
 		face(x, y, z, { eye = s, color = color, cheek = false, brow = brow })
-		pair("Eye", x, y - s * 0.12, z - 0.045, s * 0.44, s * 0.78, 0.1, INK)
+		pair("Eye", x, y - s * 0.12, z - 0.045, s * 0.44, s * 0.78, 0.08, INK)
 	end
 
 	-- dark sockets with a glowing pupil, nose hole
@@ -930,7 +930,7 @@ return function(k: any): { [string]: () -> () }
 	function MODELS.MinotaurShark()
 		local b, c, s, g = "#6D4C41", "#B89A8C", "#546E7A", "#FFD54F"
 		pair("Fin", 0.62, 1.05, 0.1, 0.82, 1.3, 0.88, b)
-		pair("Fin", 0.62, 0.24, -0.02, 0.92, 0.48, 1.1, "#2B1C17")
+		pair("Fin", 0.62, 0.24, -0.02, 0.92, 0.48, 1.18, "#2B1C17")
 		box("Fin", 0, 1.85, 0.05, 1.95, 0.46, 1.5, g)
 		box("Fin", 0, 1.5, -0.66, 0.7, 0.8, 0.2, "#4DD0E1")
 		chunk(0, 2.95, 0, 2.7, 2.0, 1.8, b)
@@ -1047,10 +1047,10 @@ return function(k: any): { [string]: () -> () }
 		-- head, beard, hair, crown
 		chunk(0, 4.6, -0.3, 1.85, 1.55, 1.55, s)
 		face(0.46, 4.78, -1.09, { eye = 0.42, brow = w })
-		box("Fin", 0, 4.1, -1.05, 1.5, 0.44, 0.46, w)
+		box("Fin", 0, 4.1, -1.05, 1.6, 0.44, 0.5, w)
 		box("Fin", 0, 3.7, -1.08, 1.05, 0.5, 0.42, "#C9EEF7")
 		box("Fin", 0, 3.28, -1.04, 0.55, 0.46, 0.38, w)
-		pair("Fin", 0.94, 4.4, -0.2, 0.3, 1.5, 1.2, w)
+		pair("Fin", 0.96, 4.4, -0.2, 0.3, 1.5, 1.26, w)
 		box("Fin", 0, 5.42, -0.3, 1.78, 0.36, 1.62, g)
 		for i = -1, 1 do
 			box("Fin", i * 0.62, 5.8 + (1 - math.abs(i)) * 0.1, -0.85, 0.32, 0.6 + (1 - math.abs(i)) * 0.2, 0.3, g)

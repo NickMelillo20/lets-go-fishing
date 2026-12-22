@@ -7,7 +7,6 @@ return function(k: any): { [string]: () -> () }
 	local chunk = k.chunk
 	local face = k.face
 	local antlers = k.antlers
-	local star = k.star
 	local tail = k.tail
 	local fluke = k.fluke
 	local sideFins = k.sideFins
@@ -258,7 +257,7 @@ return function(k: any): { [string]: () -> () }
 
 	function MODELS.Quetzalcoatl()
 		local g, y, r = "#00C853", "#FFEB3B", "#E5202A"
-		tube(7, 1.5, 0.8, function(t)
+		tube(6, 1.5, 0.8, function(t)
 			return math.sin(t * 4.5) * 0.3, 1.85 + math.cos(t * 9) * 0.65, -0.7 + t * 3.7
 		end, g, { belly = y, alt = "#00A846" })
 		box("Body", 0, 2.75, -0.95, 1.1, 1.0, 0.95, g, 16)
@@ -370,7 +369,7 @@ return function(k: any): { [string]: () -> () }
 
 		box("Glow", 0, 2.55, -0.8, 0.4, 0.4, 0.16, "#19E3FF", 0, 0, 45)
 		pair("Body", 1.0, 0.85, 0.1, 0.85, 1.25, 1.35, g)
-		pair("Body", 1.02, 0.26, -0.6, 0.9, 0.46, 1.1, o)
+		pair("Body", 1.05, 0.26, -0.6, 0.88, 0.46, 1.1, o)
 		pair("Eye", 1.02, 0.18, -1.2, 0.5, 0.24, 0.24, WHITE)
 		pair("Body", 1.15, 2.35, -0.35, 0.42, 1.0, 0.5, g, 34)
 		pair("Body", 1.0, 1.9, -0.85, 0.46, 0.4, 0.5, o)
@@ -582,7 +581,7 @@ return function(k: any): { [string]: () -> () }
 		box("Eye", 0, 2.45, -2.5, 0.7, 0.12, 0.75, "#E05263", -14)
 		pair("Eye", 0.4, 2.58, -2.98, 0.18, 0.34, 0.18, WHITE)
 		pair("Eye", 0.32, 2.5, -2.86, 0.14, 0.24, 0.14, WHITE)
-		face(0.58, 3.4, -2.37, { eye = 0.42, color = c, cheek = false, brow = "#212B30" })
+		face(0.54, 3.4, -2.37, { eye = 0.42, color = c, cheek = false, brow = "#212B30" })
 		pair("Body", 0.68, 4.1, -1.3, 0.55, 0.8, 0.36, b, 0, 0, -8)
 		pair("Fin", 0.7, 4.08, -1.5, 0.28, 0.5, 0.1, c, 0, 0, -8)
 		-- frost spikes and the broken chain
@@ -624,11 +623,11 @@ return function(k: any): { [string]: () -> () }
 		-- huge wings, long finger feathers, lightning on top
 		tiltedWings(0.7, 2.35, 0.2, 26, -40, {
 			{ 1.0, 0.3, 2.0, 1.9, 0.4, b },
-			{ 2.5, 0.3, 1.4, 1.5, 0.32, d },
-			{ 1.55, -0.68, 3.1, 0.46, 0.46, l },
-			{ 3.45, -0.25, 1.1, 0.36, 0.24, l },
-			{ 3.35, 0.22, 1.0, 0.36, 0.26, d },
-			{ 3.25, 0.7, 0.9, 0.36, 0.24, b },
+			{ 2.2, 0.3, 1.1, 1.5, 0.32, d },
+			{ 1.3, -0.68, 2.6, 0.46, 0.46, l },
+			{ 2.85, -0.25, 1.1, 0.36, 0.24, l },
+			{ 2.75, 0.22, 1.0, 0.36, 0.26, d },
+			{ 2.65, 0.7, 0.9, 0.36, 0.24, b },
 			{ 1.2, 0.0, 0.24, 0.75, 0.5, y, "Glow" },
 			{ 1.45, 0.3, 0.7, 0.24, 0.52, y, "Glow" },
 			{ 1.7, 0.62, 0.24, 0.75, 0.5, y, "Glow" },
@@ -1181,7 +1180,7 @@ return function(k: any): { [string]: () -> () }
 	function MODELS.Leviathan()
 		local b, l, d = "#1557B8", "#42A5F5", "#0B1430"
 		tube(6, 2.3, 0.95, function(t)
-			return math.sin(t * 5.2) * 0.75 * math.min(1, t * 3), 2.0 + math.sin(t * 6) * 0.35, -0.7 + t * 3.6
+			return math.sin(t * 5.2) * 0.75 * math.min(1, t * 3), 2.0 + math.sin(t * 6) * 0.35, -0.7 + t * 3.2
 		end, b, { belly = l, crest = d, crestH = 1.0, alt = "#0F479A" })
 		chunk(0, 2.75, -1.65, 2.5, 1.7, 2.0, b)
 		-- jaws that swallow ships
@@ -1205,7 +1204,7 @@ return function(k: any): { [string]: () -> () }
 
 		pair("Fin", 1.75, 1.2, -0.2, 1.4, 0.28, 1.0, d, 0, -26, -26)
 		pair("Glow", 2.3, 0.86, 0.2, 0.3, 0.3, 0.75, LIME, 0, -26, -26)
-		fluke(1.85, 3.2, 1.3, b, LIME)
+		fluke(1.85, 2.75, 1.3, b, LIME)
 	end
 
 	function MODELS.TheDreamer()

@@ -136,6 +136,19 @@ local function sendFish(player: Player, data: any, session: Session, now: number
 		else HatchService.eventCandidate(data, egg.id, luck, shineMult)
 	local c = event or HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder)
 	c.super = super
+	if not event then -- luck does not change the event chances: no luck roll before that hatch
+		c.pieces = Progress.luckPieces(
+			data,
+			AnimalStats.fishingDepth(data, egg.id),
+			os.time(),
+			passLuck,
+			eventLuck(os.time()),
+			{
+				{ id = "cast", mult = session.grade.mult },
+				{ id = "super", mult = if super then Economy.superCast.luck else 1 },
+			}
+		)
+	end
 	session.pity = false
 	local id = session.nextId
 	session.nextId += 1
@@ -168,6 +181,7 @@ local function onStart(player: Player)
 	end
 	meterStart[player] = os.clock()
 	AnalyticsService.step(player, "first_cast_meter")
+	AnalyticsService.castMeter(player)
 end
 
 local function onCast(player: Player, elapsed: number)
@@ -218,6 +232,7 @@ local function onCast(player: Player, elapsed: number)
 	for i = 1, seeds do
 		sendFish(player, data, session, os.clock(), 0.08 + 0.7 * (i - 0.5) / seeds)
 	end
+	AnalyticsService.cast(player, grade.id, egg.id, super)
 	Net.fire(player, "FishDive", { egg = egg.id, newZone = newZone, super = super or nil })
 end
 
@@ -229,6 +244,7 @@ local function onZone(player: Player, eggId: string)
 	-- remembered for the next cast; "" = always the deepest
 	data.settings.region = if AnimalStats.eggAt(data.reach).id == eggId then "" else eggId
 	enter(player, data, session, AnimalStats.egg[eggId])
+	AnalyticsService.count(player, "region_pick", { a_region = eggId })
 	-- a region is never empty (user 2026-12-21): the fish that would have swum by since its last one are already
 	-- spread across the view, at most SWIM.burst (all of them on the first look). One per gap per region, so
 	-- hopping gives no more rolls than each region's own stream of fish.
@@ -260,6 +276,7 @@ local function swimPlayer(player: Player, session: Session, now: number)
 	local data = DataService.get(player)
 	if data == nil or not standingOnDock(player) then
 		dropDive(player, session)
+		AnalyticsService.count(player, "dive_closed", { a_reason = "left_dock", b_region = session.egg.id })
 		Net.fire(player, "FishResult", { closed = true })
 		return
 	end
@@ -313,12 +330,14 @@ local function onPick(player: Player, id: number)
 		return
 	end
 	if id == 0 then
+		AnalyticsService.count(player, "dive_closed", { a_reason = "stopped", b_region = session.egg.id })
 		dropDive(player, session)
 		busyUntil[player] = os.clock() + REEL_UP
 		return
 	end
 	local fish = session.fish[id]
 	if fish == nil or os.clock() > fish.gone then
+		AnalyticsService.count(player, "fish_got_away", { a_region = session.egg.id })
 		Net.fire(player, "FishResult", {}) -- too late: it got away, the view stays open
 		return
 	end
@@ -327,6 +346,7 @@ local function onPick(player: Player, id: number)
 	-- this dive's tokens (onCast): nothing else spends them, so the count is still > 0 here
 	if target.super then
 		data.superCasts = math.max(0, (data.superCasts or 0) - 1)
+		AnalyticsService.count(player, "super_cast", { a_action = "used" })
 	end
 	if (data.superCasts or 0) == 0 and superArmed[player] then -- re-armed during the dive with the last token
 		superArmed[player] = nil
@@ -343,8 +363,9 @@ local function onPick(player: Player, id: number)
 	DataService.markDirty(player)
 
 	-- the rest (rare-catch news, milestone toast) waits until the client's hatch shows the name
-	local revealAt = CATCH_BEAT + Progress.revealSeconds(result.animal)
+	local revealAt = CATCH_BEAT + Progress.revealSeconds(result)
 	soldOverBag(player, data, result, revealAt)
+	AnalyticsService.caught(player, "cast", target.egg.id, result, revealAt)
 	busyUntil[player] = os.clock() + CATCH_BEAT + 1.5 + REEL_UP -- the hatch can be skipped, so this is only a floor
 	Net.fire(player, "FishResult", { egg = target.egg.id, luck = target.luck, result = result })
 	HatchService.finish(player, { result }, revealAt)
@@ -378,14 +399,19 @@ local function onHatchPrismatic(player: Player)
 	-- no yield from here to the end: the egg is spent and the animal saved together
 	local c = HatchService.prismaticCandidate(data, Progress.luckBonus(data, os.time(), passLuck, eventLuck(os.time())))
 	local egg = c.egg
+	c.pieces =
+		Progress.luckPieces(data, AnimalStats.fishingDepth(data, egg.id), os.time(), passLuck, eventLuck(os.time()), {
+			{ id = "egg", mult = Economy.prismaticEgg.luck },
+		})
 	local result = HatchService.commit(data, c)
 	data.prismaticEggs -= 1 -- after the commit: an error in it leaves the paid egg in the save
 	result.prismaticEgg = true
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
 	DataService.markDirty(player)
 
-	local revealAt = Progress.revealSeconds(result.animal)
+	local revealAt = Progress.revealSeconds(result)
 	soldOverBag(player, data, result, revealAt, true) -- bag full: the worst bag fish goes, never this one
+	AnalyticsService.caught(player, "prismatic_egg", egg.id, result)
 	busyUntil[player] = os.clock() + Economy.prismaticEgg.gap
 	Net.fire(
 		player,
@@ -418,6 +444,7 @@ local function onClaimPondBoost(player: Player)
 	local boost = pondBoosts[player]
 	if boost and PondBoost.claim(boost, onPond(player), os.clock(), BOOST, nextGap()) then
 		player:SetAttribute("PondBoost", boost.ticks)
+		AnalyticsService.pondBoost(player, "claimed")
 	end
 end
 
@@ -447,6 +474,7 @@ local function onClaimPickup(player: Player)
 	data.pickupAt = now + PICKUP.seconds
 	DataService.markDirty(player)
 	local id = Genetics.pick(PICKUP.rewards, pondRng:NextNumber() % 1)
+	AnalyticsService.count(player, "free_item_claimed", { a_kind = id })
 	local r: any
 	for _, reward in PICKUP.rewards do
 		r = if reward.id == id then reward else r
@@ -464,6 +492,7 @@ local function onClaimPickup(player: Player)
 		local coins = Progress.rewardCoins(data, r)
 		data.coins += coins
 		data.stats.coinsEarned += coins
+		AnalyticsService.source(player, "free_item", coins)
 		notify(player, "announce", `🎁 Free item: +{NumberFormat.short(coins)} coins!`)
 	else -- an egg from the deepest region, at least Shiny
 		local egg = AnimalStats.eggAt(data.reach)
@@ -474,14 +503,17 @@ local function onClaimPickup(player: Player)
 		if lifted then
 			q.shine = "Shiny"
 		end
-		local result = HatchService.commit(data, HatchService.candidate(data, egg.id, luck), q)
+		local c = HatchService.candidate(data, egg.id, luck)
+		c.pieces = Progress.luckPieces(data, data.reach, now, passLuck, eventLuck(now), {})
+		local result = HatchService.commit(data, c, q)
 		if lifted then
 			result.oneIn = nil -- the Shiny was a gift: no odds to brag about
 		end
 		data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
-		soldOverBag(player, data, result, Progress.revealSeconds(result.animal))
+		soldOverBag(player, data, result, Progress.revealSeconds(result))
+		AnalyticsService.caught(player, "free_item", egg.id, result)
 		Net.fire(player, "PickupEgg", { egg = egg.id, luck = luck, result = result })
-		HatchService.finish(player, { result }, Progress.revealSeconds(result.animal))
+		HatchService.finish(player, { result }, Progress.revealSeconds(result))
 	end
 end
 
@@ -499,6 +531,7 @@ local function reachHint(player: Player, data: any)
 		return
 	end
 	reachHinted[player] = true
+	AnalyticsService.count(player, "reach_hint_shown")
 	notify(player, "announce", "🎣 Fish at the pond to level up your Reach and find better fish!")
 end
 
@@ -513,6 +546,7 @@ local function trainPlayer(player: Player, now: number)
 	local mult, event = PondBoost.tick(boost, here, os.clock(), BOOST, nextGap())
 	player:SetAttribute("PondBoost", boost.ticks)
 	if event then
+		AnalyticsService.pondBoost(player, if event == "open" then "offered" else "missed")
 		Net.fire(player, "PondBoost", if event == "open" then BOOST.window else 0)
 	end
 	if not here then
@@ -590,6 +624,7 @@ function FishingService.start()
 		local armed = on and data ~= nil and (data.superCasts or 0) > 0
 		superArmed[player] = armed or nil
 		player:SetAttribute("SuperArmed", armed)
+		AnalyticsService.count(player, "super_cast", { a_action = if armed then "armed" else "disarmed" })
 	end)
 	Net.on("HatchPrismaticEgg", 2, function(...)
 		return select("#", ...) == 0

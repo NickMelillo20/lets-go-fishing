@@ -7,6 +7,14 @@ Older entries are in the git history.
 - Feedback stand by the spawn: the first message pays 1 Super Lucky Cast. The owner of the game reads all messages with READ in the same panel (DataStore `Feedback_v1`, one key per UTC day).
 - All 128 animals remade as block models (`Visual/Blocks`). They are larger in the tank and in your hands, Huge and Gigantic most.
 
+## 1.1.0 (2026-12-22, not published yet)
+- Egg hatch: a luck roll first (one bobber per real luck source, their exact product), then bigger rank-ups, a held tremble and a typed result. "1 in X" is now the odds of that exact fish at x1 luck (species, tag, variant, mutation, size), so numbers are higher and records compare fairly. Old LUCKIEST ANIMAL records are kept.
+- Rods: effects per rod that grow with the price (`Config/RodFx`), a held pose with idle sway, a flourish on a rod change.
+- World: tank fish lean and hover, fish shadows in the AFK pond, lanterns on the dock.
+- Sounds: 36 new sounds (`Config/Sounds`, made by `tools/sfx/make_sounds.py`). Built-in stand-ins play until the uploaded ids are filled in.
+- Phones: both 2x Reach buttons sit at the bottom right; the "you can upgrade" card is a slim pill that fades after 4 s.
+- Analytics: almost every player action is tracked, six new funnels (docs/ANALYTICS.md).
+
 ## 1.0.0 (2026-12-21)
 - Only Fast Reveal owners can skip the egg hatch. Everyone else sees the full reveal and no "tap to skip" hint.
 - Reach hint: after 2.5 min of play, a player who has not trained at the pond gets one small toast per visit (`Economy.pondHint`), never during a dive or hatch.

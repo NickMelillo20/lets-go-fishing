@@ -254,10 +254,12 @@ local function onPlace(player: Player, uid: string, x: number, z: number, replac
 			return
 		end
 		data.pens[i] = uid
+		AnalyticsService.count(player, "tank_change", { a_action = "swapped", b_rarity = data.animals[uid].rarity })
 		data.spots[replaceUid :: string] = nil
 		notify(player, "good", `{AnimalStats.name(data.animals[replaceUid :: string])} moved to your inventory.`)
 	else
 		table.insert(data.pens, uid)
+		AnalyticsService.count(player, "tank_change", { a_action = "placed", b_rarity = data.animals[uid].rarity })
 	end
 	data.spots[uid] = { x = math.floor(x * 10) / 10, z = math.floor(z * 10) / 10 }
 	local a = data.animals[uid]
@@ -277,6 +279,7 @@ local function onStore(player: Player, uid: string)
 	end
 	AquariumService.accrue(player)
 	table.remove(data.pens, i)
+	AnalyticsService.count(player, "tank_change", { a_action = "stored", b_rarity = data.animals[uid].rarity })
 	data.spots[uid] = nil
 	AquariumService.refresh(player)
 end
@@ -327,6 +330,7 @@ function AquariumService.fitBag(player: Player, data: any, uid: string, newEntry
 	if #uids == 0 then
 		return 0, 0, false
 	end
+	AnalyticsService.count(player, "fish_sold", { a_how = "bag_full" }, #uids)
 	return #uids, sell(player, data, uids), uids[1] == uid
 end
 
@@ -338,6 +342,7 @@ local function onSellFish(player: Player, uid: string)
 	end
 	local coins = sell(player, data, { uid })
 	if coins > 0 then
+		AnalyticsService.count(player, "fish_sold", { a_how = "one" })
 		notify(player, "good", `Sold {AnimalStats.name(a)} for 💰 {NumberFormat.short(coins)}!`)
 	end
 end
@@ -352,6 +357,7 @@ local function onSellExcess(player: Player)
 	local uids = Progress.excessUids(data)
 	local coins = sell(player, data, uids)
 	if coins > 0 then
+		AnalyticsService.count(player, "fish_sold", { a_how = "all_extra" }, #uids)
 		Net.fire(player, "SoldFish", { count = #uids, coins = coins }) -- the client's big center popup
 	else
 		notify(player, "info", "No excess fish to sell.")
@@ -391,6 +397,7 @@ function AquariumService.start()
 			end
 		end
 		AquariumService.refresh(player, true)
+		AnalyticsService.count(player, "tank_change", { a_action = "fill_best" })
 	end)
 
 	DataService.onLoaded(function(player, data)

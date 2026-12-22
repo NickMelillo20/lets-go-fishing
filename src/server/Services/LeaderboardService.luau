@@ -10,6 +10,7 @@ local HttpService = game:GetService("HttpService")
 
 local Board = require(ReplicatedStorage.Shared.Util.Board)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local AnalyticsService = require(script.Parent.AnalyticsService)
 local DataService = require(script.Parent.DataService)
 local WorldService = require(script.Parent.WorldService)
 local Net = require(script.Parent.Parent.Net)
@@ -51,6 +52,7 @@ local function onVisit(player: Player, userId: number)
 	local character = player.Character
 	if entrance and character and character:FindFirstChild("HumanoidRootPart") then
 		character:PivotTo(entrance.CFrame + Vector3.new(0, 2, 0)) -- outside the glass, facing the doorway
+		AnalyticsService.count(player, "plot_visit")
 	end
 end
 

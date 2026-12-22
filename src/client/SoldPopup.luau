@@ -77,7 +77,7 @@ local function show(count: number, coins: number, bagFull: boolean?)
 	local amountStroke = amount:FindFirstChildOfClass("UIStroke") :: UIStroke
 	amountStroke.Thickness = 4
 
-	Sfx.play("pop", 1.15)
+	Sfx.play("sell")
 	if calm then
 		amount.Text = `+{NumberFormat.short(coins)}`
 		TweenService:Create(card, TweenInfo.new(0.1), { GroupTransparency = 0 }):Play()
@@ -93,12 +93,12 @@ local function show(count: number, coins: number, bagFull: boolean?)
 				amount.Text = `+{NumberFormat.short(math.floor(coins * eased))}`
 				if os.clock() - lastTick > 0.07 and t < 1 then
 					lastTick = os.clock()
-					Sfx.play("tick", 1.3 + eased * 0.5)
+					Sfx.play("count_tick", 1 + eased * 0.5)
 				end
 				if t >= 1 then
 					plateScale.Scale = 1.12
 					TweenService:Create(plateScale, TweenInfo.new(0.2, Enum.EasingStyle.Back), { Scale = 1 }):Play()
-					Sfx.play("pop", 1.4)
+					Sfx.play("coin")
 					break
 				end
 				task.wait()

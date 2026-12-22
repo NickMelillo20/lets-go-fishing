@@ -13,6 +13,7 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
+local RodFx = require(ReplicatedStorage.Shared.Config.RodFx)
 local RodLooks = require(ReplicatedStorage.Shared.Config.RodLooks)
 local RodBuilder = require(ReplicatedStorage.Shared.Visual.RodBuilder)
 local State = require(script.Parent.State)
@@ -85,7 +86,7 @@ end
 
 -- Purchase juice: card squash-pop plus a ring of sparkles.
 local function celebrate(card: Frame)
-	Sfx.play("pop", 1.1 + math.random() * 0.1)
+	Sfx.play("rod_equip")
 	if calm() then
 		return
 	end
@@ -183,7 +184,7 @@ end
 -- Effect cloud behind the rod, from the rod's RodLooks fx and glow color: none for the first rod, then a
 -- glow, drifting clouds, a spark spray (or rising bubbles), twinkles and turning rays, all growing with the fx.
 -- Returns an animator (time) -> () or nil when it is still.
-local function effects(area: Frame, look: RodLooks.RodLook, dim: boolean): ((number) -> ())?
+local function effects(area: Frame, look: RodLooks.RodLook, glow: string, dim: boolean): ((number) -> ())?
 	local fx = look.fx
 	local power = (fx.sparkles or 0) + (fx.bubbles or 0) + (fx.aura or 0) + (fx.light or 0) * 2 + (fx.trail or 0) * 10
 	if power <= 0 then
@@ -191,7 +192,7 @@ local function effects(area: Frame, look: RodLooks.RodLook, dim: boolean): ((num
 	end
 	local p = math.clamp(math.sqrt(power / 38), 0.15, 1)
 	local keep = if dim then 0.85 else 1 -- locked rods: same effect, a little fainter
-	local color = Color3.fromHex(look.glow)
+	local color = Color3.fromHex(glow)
 	local deep = shade(color, 0.7)
 	local rng = Random.new(power * 1000)
 
@@ -450,7 +451,9 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 		ZIndex = 1,
 		Parent = c,
 	})
-	local animate = effects(area, RodLooks[math.min(i, #RodLooks)], locked)
+	local look, held = RodLooks[math.min(i, #RodLooks)], RodFx.rods[rod.id]
+	-- same color as the effects on the held rod
+	local animate = effects(area, look, if held and held.tip then held.tip.color else look.glow, locked)
 	rodView(area, i, locked)
 
 	-- stat strip: the luck line only (rods no longer give Reach)
@@ -495,6 +498,7 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 	elseif state == "EQUIP" then
 		b = Ui.button("EQUIP", Color3.fromHex("#F2F4F8"), function()
 			equipRemote:FireServer(i)
+			Sfx.play("rod_equip")
 		end, bottom)
 		b.TextColor3 = Ui.colors.ink
 		for _, s in b:GetChildren() do -- dark text on white: drop the dark text outline

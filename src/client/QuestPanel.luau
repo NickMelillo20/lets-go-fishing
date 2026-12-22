@@ -11,6 +11,7 @@ local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
+local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -204,6 +205,7 @@ local function streakStrip(data: any, list: Instance, now: number)
 			box.Selectable = true
 			Ui.pressable(box, function()
 				claimDaily:FireServer()
+				Sfx.play("quest_done")
 			end)
 			pulse(box)
 		end
@@ -326,6 +328,7 @@ local function questCard(data: any, list: Instance, q: any, period: any, order: 
 		end
 	elseif done then
 		local b = Ui.button("CLAIM", Ui.colors.good, function()
+			Sfx.play("quest_done")
 			if pinned then
 				claimAchievement:FireServer(q.id)
 			else

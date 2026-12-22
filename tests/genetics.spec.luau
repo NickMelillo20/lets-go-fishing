@@ -321,4 +321,52 @@ return function(test)
 		end
 		assert(grades.Good < 0.07 and grades.Godly > 0.007)
 	end)
+
+	test("odds: variant chances add up to 1", function()
+		for _, mult in { 1, 2, 6 } do
+			local sum = 0
+			for _, s in Shines do
+				sum += Genetics.shineChance(Shines, s.id, mult)
+			end
+			assert(math.abs(sum - 1) < 1e-9, `x{mult}: {sum}`)
+		end
+		assert(math.abs(Genetics.shineChance(Shines, "Cosmic", 2) - 2 / 25000) < 1e-12)
+	end)
+
+	test("odds: the climb is every roll of that fish, never falls, and ends on the joint odds", function()
+		for _, egg in Eggs do
+			local tables = {
+				tiers = Genetics.rarityEntries(Rarities, egg.rarityWeights, 3, nil),
+				speciesWeights = egg.species,
+				speciesRarity = speciesRarity,
+				grades = Grades,
+				mutations = Mutations,
+				sizes = Sizes,
+				shine = 1,
+			}
+			local everySpecies = 0
+			for id in egg.species do
+				tables.shine = Genetics.shineChance(Shines, "None", 1)
+				local plain = Genetics.oddsClimb(
+					tables,
+					{ species = id, grade = "Good", shine = "None", mutation = "None", size = "Normal" }
+				)
+				assert(#plain == 3, "species, Good, everything")
+				everySpecies += 1 / (plain[3] * 0.4 * tables.shine * 0.927 * 0.42)
+				tables.shine = Genetics.shineChance(Shines, "Shiny", 1)
+				local best = Genetics.oddsClimb(
+					tables,
+					{ species = id, grade = "Godly", shine = "Shiny", mutation = "Neon", size = "Tiny" }
+				)
+				assert(#best == 1 + 7 + 3 + 1 and best[#best] == best[#best - 1], "nothing plain is left at the end")
+				for i = 2, #best do
+					assert(best[i] >= best[i - 1], `{id}: falls at {i}`)
+				end
+				local expect = plain[3] * 0.4 / 0.005 * Genetics.shineChance(Shines, "None", 1) / tables.shine
+				expect *= 0.927 / 0.006 * 0.42 / 0.1
+				assert(math.abs(best[#best] / expect - 1) < 0.1, `{id}: {best[#best]} is not {expect}`)
+			end
+			assert(math.abs(everySpecies - 1) < 0.06, `{egg.id}: species chances add up to {everySpecies}`)
+		end
+	end)
 end

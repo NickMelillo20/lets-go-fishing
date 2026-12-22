@@ -10,6 +10,7 @@ local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local Quests = require(ReplicatedStorage.Shared.Config.Quests)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
+local Sfx = require(script.Parent.Sfx)
 local Ui = require(script.Parent.Ui)
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -209,6 +210,7 @@ local function render(force: boolean?)
 	if #claimable > 1 then
 		Ui.button(`🎁 CLAIM ALL ({#claimable})`, Ui.colors.accent, function()
 			claimMilestone:FireServer(0)
+			Sfx.play("quest_done")
 		end, { Size = UDim2.new(1, -10, 0, 52), LayoutOrder = nextOrder(), Parent = list })
 	end
 	local k, shownAhead = 1, 0
@@ -228,6 +230,7 @@ local function render(force: boolean?)
 				if at <= found then "claim" else "todo",
 				function()
 					claimMilestone:FireServer(kk)
+					Sfx.play("quest_done")
 				end,
 				function(d)
 					return AnimalStats.discoveries(d), at, rewardText(d, AnimalStats.milestoneReward(kk))
@@ -260,6 +263,7 @@ local function render(force: boolean?)
 			else "todo"
 		row(list, nextOrder(), q.text, Progress.rewardCoins(data, q) > 0, state, function()
 			claimAchievement:FireServer(q.id)
+			Sfx.play("quest_done")
 		end, function(d)
 			return AnimalStats.achievementProgress(d, q), q.goal, rewardText(d, q)
 		end)

@@ -491,7 +491,7 @@ local function castInner()
 			FishingFx.setRodAngle(weld, 130, 0.25)
 			tween(hrp, 0.25, { CFrame = stand * CFrame.Angles(math.rad(-10), 0, 0) }, Enum.EasingStyle.Sine)
 			tween(camera, 0.25, { FieldOfView = 76, CFrame = camera.CFrame * CFrame.new(0, 0.4, 2.5) })
-			Sfx.play("tick", 0.7)
+			Sfx.play("ui_click", 0.7)
 			nap(0.25)
 		end
 		-- whip forward and launch
@@ -499,7 +499,7 @@ local function castInner()
 			FishingFx.setRodAngle(weld, 20, 0.12)
 			tween(hrp, 0.12, { CFrame = stand * CFrame.Angles(math.rad(8), 0, 0) }, Enum.EasingStyle.Back)
 			tween(camera, 0.12, { FieldOfView = 62, CFrame = camGoal }, Enum.EasingStyle.Quad)
-			Sfx.play("whoosh", 1 + math.random() * 0.1)
+			Sfx.play("cast_whoosh")
 			nap(0.08)
 		end
 		local line
@@ -529,6 +529,7 @@ local function castInner()
 				nap(0.12)
 				tween(thrown, 0.13, { Position = water + Vector3.new(0, 0.1, 0) }, Enum.EasingStyle.Back)
 				nap(0.13)
+				Sfx.play("bobber")
 			end
 		end
 	end
@@ -776,7 +777,7 @@ local function revealRow(wantEggs: boolean)
 	end
 	if eggs > 1 and left == 0 then
 		allHatched.Visible = true
-		Sfx.play("boom", 1.2)
+		Sfx.play("milestone")
 		task.wait(1.4)
 		allHatched.Visible = false
 	end
