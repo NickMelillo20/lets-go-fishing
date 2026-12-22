@@ -216,7 +216,7 @@ local function regionBlock(list: Instance, data: any, egg: any, y: number)
 		ZIndex = 2,
 		Parent = side,
 	})
-	local picture = {
+	local picture: { [string]: any } = {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.52),
 		Size = UDim2.fromScale(0.95, 0.48),
@@ -225,6 +225,7 @@ local function regionBlock(list: Instance, data: any, egg: any, y: number)
 	if egg == XMAS then
 		ChristmasEggView(picture)
 	else
+		picture.species = byRegion[egg.id][1].id -- the egg of the first animal of the region
 		EggModel.new(color, picture)
 	end
 	label(`({math.floor(n / of * 100)}%)`, {

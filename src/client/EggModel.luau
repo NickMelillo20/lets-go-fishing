@@ -1,26 +1,29 @@
 --!strict
--- The sculpted egg (ReplicatedStorage.AnimalModels.Egg, made by tools/blender/build_egg.py) in a ViewportFrame:
--- two shell halves with a zig-zag seam, wave bands, a starfish, a coral crown, a glowing core and hidden crack lines. Used as the dive lure and the hatch egg in the reveal.
--- egg:idle(now, shake, calm) bobs, sways, spins and squashes it; egg:crack(0..1) shows the cracks;
--- egg:setQuality(shine) dresses it for the egg's quality roll (plain / gold Shiny / rainbow Prismatic).
+-- The cube egg of an animal (Config/EggLooks drawn by Visual/Blocks/EggKit) in a ViewportFrame, with a glowing core and
+-- hidden crack lines. Used as the hatch egg on the dock and in the Index.
+-- EggModel.new(color, { species = id }) looks like that animal; setColor / setQuality / rainbow turn the whole egg into
+-- one color and keep its light and dark cubes, so a gold egg still shows its face; egg:crack(0..1) shows the cracks.
 -- EggModel.new(color, { galaxy = true }) is the bought Prismatic Egg: a dark space shell with a nebula arm, stars and a rainbow rim.
 -- EggModel.new(color, { christmas = true }) is the bought Christmas Egg (Visual/ChristmasEgg), with its own fixed colors.
--- egg:pop(layer, power, calm) hides it and throws shell shards out (callers add flash/rings/sound).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
 local RunService = game:GetService("RunService")
-local ContentProvider = game:GetService("ContentProvider")
 
 local Ui = require(script.Parent.Ui)
 local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
 local ChristmasEgg = require(ReplicatedStorage.Shared.Visual.ChristmasEgg)
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
+local EggKit = require(ReplicatedStorage.Shared.Visual.Blocks.EggKit)
+local EggLooks = require(ReplicatedStorage.Shared.Config.EggLooks)
 
 local INK = Color3.fromRGB(40, 30, 50)
 local CENTER = Vector3.new(0, 0.35, 0) -- middle of the egg (bottom -1, top 1.75)
+local CUBE = 2.75 / EggKit.HEIGHT -- studs
+local GALAXY = { "#2A1760", "#8A5CF5!", "#4DF0FF!", "dots spots:3 dots:2" }
+local SEAM = -1 + EggKit.SEAM * CUBE -- the top half lifts off here
+local PLAIN = { "#FFF1D6", "#E8D3AE", "dots" }
 
--- Egg outline, the same formula as radius() in build_egg.py.
+-- Egg outline, the same formula as radius() in EggKit.
 local function radiusAt(h: number): number
 	local t = math.clamp((h - 0.375) / 1.375, -1, 1)
 	return 1.04 * math.sqrt(1 - t * t) * (1 - 0.17 * t)
@@ -41,24 +44,21 @@ export type Egg = {
 	setQuality: (self: Egg, shine: string) -> (),
 	crack: (self: Egg, amount: number) -> (),
 	veins: (self: Egg, color: Color3) -> (),
-	idle: (self: Egg, now: number, shake: number, calm: boolean) -> (),
-	pop: (self: Egg, layer: Instance, power: number, calm: boolean) -> (),
+	rainbow: (self: Egg, hue: number) -> (),
+	hue: (self: Egg, now: number) -> number,
 	color: Color3,
 	quality: string,
 	band: { from: number, span: number }?, -- the hues a rainbow tier cycles
-	shell: { BasePart }, -- tinted in the egg color
-	speckles: { BasePart }, -- bands and pearls, a lighter tint
+	shell: { BasePart }, -- every cube of the shell and the body parts
+	shade: { number }, -- how light each of them is, 0..1
 	top: { BasePart }, -- everything that lifts off when it opens
 	core: Part, -- the light inside
+	tall: number, -- top of the ears, horns or hat above the base, in studs
 	cracks: { Part },
 	seed: number,
 	galaxy: boolean, -- a bought egg's own look: setColor / setQuality leave the shell alone
 	christmas: boolean,
 }
-
-task.spawn(function() -- the first egg must not pop in piece by piece
-	ContentProvider:PreloadAsync({ ReplicatedStorage:WaitForChild("AnimalModels"):WaitForChild("Egg") })
-end)
 
 local EggModel = {}
 EggModel.__index = EggModel
@@ -72,49 +72,38 @@ local function galaxy(self: any, model: Model)
 	self.color = Color3.fromRGB(150, 90, 255) -- shards and shockwave
 	self.core.Color = Color3.fromRGB(255, 200, 255)
 	local arm: { BasePart } = {}
-	local count = 14 -- 1.5 turns from the base to the crown
-	local function point(i: number): Vector3
-		return onSurface(i * 0.673, -0.75 + i * 0.16, 0.05).Position
-	end
+	local count = 26 -- cubes that wind 1.5 turns from the base to the crown
 	for i = 1, count do
-		local a, b = point(i - 1), point(i)
-		local mid = (a + b) / 2
 		local seg = Instance.new("Part")
 		seg.Name = "Nebula"
 		seg.Anchored, seg.CanCollide, seg.CanQuery, seg.CanTouch, seg.CastShadow = true, false, false, false, false
 		seg.Material = Enum.Material.Neon
-		seg.Size = Vector3.new(0.16 + 0.16 * math.sin(math.pi * i / count), 0.14, (b - a).Magnitude + 0.06)
-		seg.CFrame = CFrame.lookAt(mid, b, Vector3.new(mid.X, 0, mid.Z)) -- flat on the shell
+		seg.Size = Vector3.one * CUBE * (0.9 + 0.8 * math.sin(math.pi * i / count))
+		seg.CFrame = CFrame.new(onSurface(i * 0.363, -0.75 + i * 0.086, 0.08).Position)
 		seg.Parent = model
 		table.insert(arm, seg)
-		if mid.Y > 0.55 then -- above the seam: lifts off with the top
+		if seg.Position.Y > SEAM then -- lifts off with the top
 			table.insert(self.top, seg)
 		end
 	end
-	for _, p in self.speckles do
-		p.Material = Enum.Material.Neon
-	end
-	for _, p in self.shell do
-		p.Reflectance = 0.15
-		local stars = Instance.new("ParticleEmitter")
-		stars.Name = "Stars"
-		stars.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-		stars.Shape = Enum.ParticleEmitterShape.Sphere
-		stars.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
-		stars.Rate = 5
-		stars.Lifetime = NumberRange.new(0.7, 1.3)
-		stars.Speed = NumberRange.new(0)
-		stars.Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(0.5, 0.5),
-			NumberSequenceKeypoint.new(1, 0),
-		})
-		stars.Color = ColorSequence.new(Color3.fromRGB(235, 225, 255))
-		stars.LightEmission = 1
-		stars.LockedToPart = true
-		stars.ZOffset = 0.4
-		stars.Parent = p
-	end
+	local stars = Instance.new("ParticleEmitter")
+	stars.Name = "Stars"
+	stars.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	stars.Shape = Enum.ParticleEmitterShape.Sphere
+	stars.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	stars.Rate = 10
+	stars.Lifetime = NumberRange.new(0.7, 1.3)
+	stars.Speed = NumberRange.new(0)
+	stars.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.5, 0.5),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	stars.Color = ColorSequence.new(Color3.fromRGB(235, 225, 255))
+	stars.LightEmission = 1
+	stars.LockedToPart = true
+	stars.ZOffset = 1.2 -- the core is inside the shell
+	stars.Parent = self.core
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(210, 120, 255), 14, 1.5, false
 	light.Parent = self.core
@@ -125,10 +114,9 @@ local function galaxy(self: any, model: Model)
 
 	local function paint(t: number)
 		for i, p in self.shell do
-			p.Color = Color3.fromHSV(0.7 + 0.05 * math.sin(t * 0.6 + i), 0.8, 0.36)
-		end
-		for i, p in self.speckles do
-			p.Color = Color3.fromHSV(0.71 + 0.21 * math.sin(i * 2 + t * 0.5), 0.6, 1)
+			p.Color = if p.Material == Enum.Material.Neon
+				then Color3.fromHSV(0.71 + 0.21 * math.sin(i * 2 + t * 0.5), 0.6, 1)
+				else Color3.fromHSV(0.7 + 0.05 * math.sin(t * 0.6 + i), 0.8, 0.36)
 		end
 		for i, seg in arm do -- teal, blue, violet, pink running up the arm: it looks like it turns
 			seg.Color = Color3.fromHSV(0.71 + 0.21 * math.sin(i * 0.55 - t * 1.2), 0.7, 1)
@@ -152,7 +140,7 @@ local function galaxy(self: any, model: Model)
 	end)
 end
 
--- The Christmas Egg in place of the sculpted shell: same height, same middle, front toward the camera.
+-- The Christmas Egg in place of the cube shell: same height, same middle, front toward the camera.
 local function christmas(self: any, model: Model)
 	self.galaxy, self.christmas = true, true
 	self.color = Color3.fromHex("#E8313A") -- shards and shockwave
@@ -168,15 +156,16 @@ local function christmas(self: any, model: Model)
 	egg:Destroy()
 	self.core.Size = Vector3.one * 1.2 -- inside the narrower shell
 	self.core.Color = Color3.fromHex("#FFE27A")
-	self.shell = { self.core } -- the hatch hangs its light and sparkles here
+	self.tall = 2.75
 end
 
 -- holderProps: AnchorPoint/Position/Size/ZIndex/Parent of the (transparent) holder frame,
--- plus galaxy = true for the Prismatic Egg look, or christmas = true for the Christmas Egg.
+-- plus one of: species = id for the egg of an animal, galaxy = true for the Prismatic Egg, christmas = true for the
+-- Christmas Egg. The two bought eggs win over species: the animal inside is a surprise.
 function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 	local holder = Ui.make("Frame", { BackgroundTransparency = 1 })
 	for k, v in holderProps do
-		if k ~= "galaxy" and k ~= "christmas" then
+		if k ~= "galaxy" and k ~= "species" and k ~= "christmas" then
 			(holder :: any)[k] = v
 		end
 	end
@@ -200,7 +189,8 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 		quality = "None",
 		band = nil,
 		shell = {},
-		speckles = {},
+		shade = {},
+		tall = 0,
 		top = {},
 		cracks = {},
 		seed = math.random() * 10,
@@ -208,18 +198,20 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 		christmas = false,
 	}, EggModel) :: any
 
-	local sculpt = ReplicatedStorage:WaitForChild("AnimalModels"):WaitForChild("Egg") :: Model
-	for _, part in if holderProps.christmas then {} else sculpt:GetChildren() do
-		local p = part:Clone() :: BasePart
+	local look = if holderProps.galaxy then GALAXY else EggLooks[holderProps.species] or PLAIN
+	for _, b in if holderProps.christmas then {} else EggKit.build(look) do
+		local p = Instance.new("Part")
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-		p.Material = Enum.Material.SmoothPlastic
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		p.Material = if b.glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		p.Color = Color3.fromHex(b.color)
+		p.Size = Vector3.new(b.w, b.h, b.l) * CUBE
+		p.CFrame = CFrame.new(b.x * CUBE, -1 + b.y * CUBE, b.z * CUBE)
 		p.Parent = model
-		if p.Name == "Top" or p.Name == "Bottom" then
-			table.insert(self.shell, p)
-		elseif p.Name == "TopTrim" or p.Name == "BottomTrim" then
-			table.insert(self.speckles, p)
-		end
-		if p.Name == "Top" or p.Name == "TopTrim" or p.Name == "Crown" then
+		self.tall = math.max(self.tall, (b.y + b.h / 2) * CUBE)
+		table.insert(self.shell, p)
+		table.insert(self.shade, p.Color.R * 0.3 + p.Color.G * 0.59 + p.Color.B * 0.11)
+		if b.top then
 			table.insert(self.top, p)
 		end
 	end
@@ -243,42 +235,50 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 		seg.Material = Enum.Material.SmoothPlastic
 		seg.Color = INK
 		seg.Size = Vector3.new(0.07, 0.42, 0.05)
-		seg.CFrame = onSurface(a, h, 0.01) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 55 else -55))
+		seg.CFrame = onSurface(a, h, 0.12) * CFrame.Angles(0, 0, math.rad(if i % 2 == 0 then 55 else -55))
 		seg.Transparency = 1
 		seg.Parent = model
 		table.insert(self.cracks, seg)
 	end
 	model.Parent = vp
-	self:setColor(color)
+	core.Color = color:Lerp(Color3.new(1, 1, 1), 0.7)
 	if holderProps.galaxy then
 		galaxy(self, model)
 	elseif holderProps.christmas then
 		christmas(self, model)
+	elseif holderProps.species then
+		self.color = Color3.fromHex(look[1])
 	end
 
 	local cam = Ui.make("Camera", { FieldOfView = 30, Parent = vp })
-	cam.CFrame = CFrame.lookAt(CENTER + Vector3.new(0, 0.6, -8), CENTER)
+	cam.CFrame = CFrame.lookAt(CENTER + Vector3.new(-3.2, 1.4, -9.4), CENTER + Vector3.new(0, 0.15, 0))
 	vp.CurrentCamera = cam
 	return self
 end
 
+-- the whole egg in one color, light cubes lighter and dark cubes darker
 function EggModel.setColor(self: Egg, color: Color3)
 	if self.galaxy then
 		return
 	end
 	self.color = color
-	for _, p in self.shell do
-		p.Color = color
-	end
-	local spot = color:Lerp(Color3.new(1, 1, 1), 0.55)
-	for _, p in self.speckles do
-		p.Color = spot
+	local dark, light = color:Lerp(Color3.new(0, 0, 0), 0.55), color:Lerp(Color3.new(1, 1, 1), 0.3)
+	for i, p in self.shell do
+		local shade = self.shade[i]
+		p.Color = if shade < 0.4 then dark:Lerp(color, shade / 0.4) else color:Lerp(light, (shade - 0.4) / 0.6)
 	end
 	self.core.Color = color:Lerp(Color3.new(1, 1, 1), 0.7)
 end
 
--- "None" keeps the plain egg; "Shiny" = gold shell with glowing speckles; "Prismatic" = rainbow
--- (idle() cycles the hue, 1 turn per 2 s).
+-- one step of the rainbow: the hue climbs up the egg
+function EggModel.rainbow(self: Egg, hue: number)
+	self.color = Color3.fromHSV(hue, 0.55, 1)
+	for i, p in self.shell do
+		p.Color = Color3.fromHSV((hue + i / #self.shell * 0.35) % 1, 0.6, 0.4 + 0.6 * self.shade[i])
+	end
+end
+
+-- "None" keeps the egg as it is; "Shiny" = gold; "Prismatic" = rainbow (the owner calls rainbow(hue(now)) every frame).
 function EggModel.setQuality(self: Egg, shine: string)
 	local tier = AnimalStats.shine[shine]
 	self.quality = if tier and tier.indexAs == "Prismatic" then "Prismatic" else shine -- rainbow tiers
@@ -292,9 +292,6 @@ function EggModel.setQuality(self: Egg, shine: string)
 	end
 	if self.quality ~= "Prismatic" then
 		self:setColor(Color3.fromHex(tier.color :: string))
-	end
-	for _, p in self.speckles do
-		p.Color = Color3.fromHex("#FFF6C8")
 	end
 end
 
@@ -314,7 +311,8 @@ function EggModel.veins(self: Egg, color: Color3)
 	local flat = if self.christmas then Vector3.new(0.85, 1, 0.85) else Vector3.one -- its shell is flatter in front
 	local function point(side: number, step: number): Vector3
 		local zig = if step % 2 == 0 then 0.17 else -0.17
-		return onSurface(side * 0.42 + zig, -0.85 + step * 0.3, 0.02).Position * flat
+		local lift = if self.christmas then 0.02 else 0.14 -- over the cubes
+		return onSurface(side * 0.42 + zig, -0.85 + step * 0.3, lift).Position * flat
 	end
 	for i, seg in self.cracks do
 		local side = if i <= half then 1 else -1
@@ -334,78 +332,6 @@ function EggModel.hue(self: Egg, now: number): number
 		return band.from + band.span * (0.5 + 0.5 * math.sin(now * 3))
 	end
 	return (now * 0.5) % 1
-end
-
--- Call every frame. shake 0..1 = anticipation (harder wobble, faster jitter).
-function EggModel.idle(self: Egg, now: number, shake: number, calm: boolean)
-	local t = now + self.seed
-	if self.quality == "Prismatic" then
-		local hue = self:hue(now)
-		self.color = Color3.fromHSV(hue, 0.55, 1)
-		for _, p in self.shell do
-			p.Color = self.color
-		end
-		for _, p in self.speckles do
-			p.Color = Color3.fromHSV((hue + 0.5) % 1, 0.4, 1)
-		end
-	end
-	if calm then
-		self.model:PivotTo(CFrame.Angles(0, t * 0.5, 0))
-		return
-	end
-	local sway = math.sin(t * 2.1) * 0.14 + math.sin(t * 37) * shake * 0.35
-	local tilt = math.sin(t * 1.6) * 0.08
-	-- pivot around the base so it rocks like a real egg
-	self.model:PivotTo(
-		CFrame.new(0, -1, 0) * CFrame.Angles(tilt, 0, sway) * CFrame.new(0, 1, 0) * CFrame.Angles(0, t * 0.7, 0)
-	)
-	-- bob + squash/stretch on the viewport (inside a fixed holder, so layout stays put)
-	local squash = math.sin(t * 4.2) * (0.04 + shake * 0.06)
-	self.vp.Size = UDim2.fromScale(1 - squash, 1 + squash)
-	self.vp.Position = UDim2.new(0.5, math.sin(t * 1.3) * 4, 0.5, math.sin(t * 2.6) * 6 * (1 - shake))
-end
-
--- Hide the egg and throw shell shards out of the holder's center. power ~ rarity order (1..8).
-function EggModel.pop(self: Egg, layer: Instance, power: number, calm: boolean)
-	self.vp.Visible = false
-	if calm then
-		return
-	end
-	local center = self.holder.AbsolutePosition + self.holder.AbsoluteSize / 2
-	local origin = layer:IsA("GuiObject") and (layer :: GuiObject).AbsolutePosition or Vector2.zero
-	local at = center - origin
-	local rng = Random.new()
-	local count = 8 + power * 2
-	local base = self.holder.AbsoluteSize.X * 0.22
-	for i = 1, count do
-		local a = (i / count) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
-		local d = (160 + power * 30) * rng:NextNumber(0.6, 1.1)
-		local s = base * rng:NextNumber(0.5, 1)
-		local shard = Ui.make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromOffset(at.X, at.Y),
-			Size = UDim2.fromOffset(s, s * rng:NextNumber(0.6, 1)),
-			Rotation = rng:NextNumber(0, 360),
-			BackgroundColor3 = if i % 3 == 0 then self.color:Lerp(Color3.new(1, 1, 1), 0.55) else self.color,
-			ZIndex = self.holder.ZIndex + 2,
-			Parent = layer,
-		}, { Ui.corner(math.floor(s * 0.3)), Ui.shine() })
-		local edge = Ui.stroke(INK, 3)
-		edge.Parent = shard
-		local life = rng:NextNumber(0.5, 0.75)
-		TweenService
-			:Create(edge, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 })
-			:Play()
-		local tw = TweenService:Create(shard, TweenInfo.new(life, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			Position = UDim2.fromOffset(at.X + math.cos(a) * d, at.Y + math.sin(a) * d + 60),
-			Rotation = shard.Rotation + rng:NextNumber(-360, 360),
-			BackgroundTransparency = 1,
-		})
-		tw:Play()
-		tw.Completed:Once(function()
-			shard:Destroy()
-		end)
-	end
 end
 
 return EggModel

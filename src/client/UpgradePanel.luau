@@ -65,7 +65,7 @@ local ROWS = {
 		id = "polish",
 		name = "Shiny Polish",
 		icon = "sparkle",
-		color = Ui.colors.pink,
+		color = Color3.fromHex("#FF5CB8"),
 		desc = "More Shiny and Prismatic fish from every egg",
 		short = "More Shiny and Prismatic fish",
 	},

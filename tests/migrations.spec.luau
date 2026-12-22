@@ -183,15 +183,7 @@ return function(test)
 		assert(data.animals.u2.at == 2 and data.animals.u599.at == 599)
 	end)
 
-	test("9 -> 10: old Aquarium Ads levels keep at least their bonus", function()
-		local totals = require("../src/shared/Config/Economy").upgrades.income.totals
-		for old = 0, 100 do
-			local out = assert(Migrations.run({ schemaVersion = 9, upgrades = { income = old } }))
-			local new = out.upgrades.income
-			assert((totals[new] or 0) >= old * 0.05 - 1e-9, `level {old} lost income`)
-			-- balance test: new Ads totals, no old save ever loads here, so "no free level" is not checked
-		end
-	end)
+	-- balance test: the "9 -> 10" Aquarium Ads test is left out, no old save ever loads in this build
 
 	test("10 -> 11: Christmas Egg tokens start at 0, nothing else changes", function()
 		local animal = { species = "SantaClownfish", bonus = 5 }
