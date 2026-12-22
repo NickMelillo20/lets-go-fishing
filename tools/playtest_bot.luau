@@ -390,7 +390,7 @@ local function run(persona: string, seed: number, hours: number)
 			local p, p2 = A.plants[L.plants + 1].luck, A.plants[L.plants + 2].luck
 			return base * (p2 - p) / (1 + p) * 0.5
 		elseif name == "rod" then
-			return base * (Economy.rods[L.rod + 2].real / Economy.rods[L.rod + 1].real - 1) * 0.5
+			return base * (1 / Economy.rodStep - 1)
 		elseif name == "reel" then
 			return base * 0.03
 		elseif name == "train" then

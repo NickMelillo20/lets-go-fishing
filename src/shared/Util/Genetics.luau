@@ -19,6 +19,7 @@ export type HatchInput = {
 	pityRules: { PityRule },
 	pity: { [string]: number },
 	minOrder: number?, -- extra floor on top of pity (e.g. first hatch guaranteed Uncommon+)
+	luckyWeights: { [string]: number }?, -- the odds at top luck; nil = luck does nothing
 	rarityEntries: { Entry }?, -- ready-made tier odds (premiumEntries); given = luck, pity and minOrder are not applied
 	found: { [string]: any }?, -- species already in the index: the others get more common (indexBoost)
 	perFound: number?, -- Economy.fishing.indexBoost
@@ -131,53 +132,45 @@ function Genetics.mapEntries(map: { [string]: number }): { Entry }
 end
 
 -- Rarity entries for an egg after luck. minOrder (from pity) drops lower tiers.
--- Luck boosts the tiers that are rare in this region (base share <= LUCK_SHARE), never its bulk tiers, so Common
--- never vanishes, and at most up to the weight of the tier right below: rare tiers never swamp the Uncommons (playtest
--- 2026-12-22). `premium` (Prismatic Egg) lifts that limit. The region's top tier always feels luck: in full while rare, at most xTOP_LUCK_CAP once it is
--- common (deep regions: Secrets are 10-40% of catches), so luck still matters there without flooding it.
-Genetics.LUCK_SHARE = 0.15
-Genetics.TOP_LUCK_CAP = 2
+-- `weights` are the odds at luck x1, `lucky` those at the top of the scale (Config/Eggs luckyWeights). Luck moves the
+-- odds from one to the other without ever reaching the end, so at every luck x2 luck brings the best tier clearly more
+-- often, and a rare fish stays rarer than a common one. No limit on luck: LUCK_DOUBLINGS = 12 is x4096, more than
+-- everything in the game stacked together.
+Genetics.LUCK_DOUBLINGS = 12
+Genetics.LUCK_CURVE = 0.75 -- under 1: the first doublings do the most
 
 function Genetics.rarityEntries(
 	rarities: { any },
 	weights: { [string]: number },
 	luck: number,
 	minOrder: number?,
-	premium: boolean?
+	lucky: { [string]: number }?
 ): { Entry }
-	local sum, top = 0, 0
-	for _, r in rarities do
-		local w = weights[r.id] or 0
-		sum += w
-		if w > 0 then
-			top = math.max(top, r.order)
-		end
-	end
+	local x = math.log(math.max(luck, 1e-6), 2) / Genetics.LUCK_DOUBLINGS
+	local u = if lucky then math.min(math.sign(x) * math.abs(x) ^ Genetics.LUCK_CURVE, 1) else 0
 	local out: { Entry } = {}
-	local below = math.huge
 	for _, r in rarities do
 		if minOrder == nil or r.order >= minOrder then
 			local w = weights[r.id] or 0
-			if w <= Genetics.LUCK_SHARE * sum then
-				w = if premium then w * luck else math.max(w, math.min(w * luck, below))
-			elseif r.order == top then
-				w *= math.min(luck, Genetics.TOP_LUCK_CAP)
+			if w > 0 and u ~= 0 then
+				w = w ^ (1 - u) * (lucky :: any)[r.id] ^ u
 			end
 			table.insert(out, { id = r.id, weight = w })
-			if w > 0 then
-				below = w
-			end
 		end
 	end
 	return out
 end
 
--- Tier odds of a premium egg (Prismatic Egg): rarityEntries at `luck`, cut to the region's top `topTiers` tiers and
+-- Tier odds of a premium egg (Prismatic Egg): starts at the top-luck odds (`lucky`) and goes on from there, each
+-- tier x luck^PREMIUM more than the one below it. Cut to the region's top `topTiers` tiers and
 -- without its most common tier and everything under it. At least `minTiers` tiers stay (fewer only if the region
 -- has fewer): where the bulk tier is next to the top (the last region) it stays in.
+Genetics.PREMIUM = 0.8
+
 function Genetics.premiumEntries(
 	rarities: { any },
 	weights: { [string]: number },
+	lucky: { [string]: number },
 	luck: number,
 	topTiers: number,
 	minTiers: number
@@ -198,9 +191,16 @@ function Genetics.premiumEntries(
 	floor = math.max(floor, bulk + 1)
 	floor = math.min(floor, orders[math.max(1, #orders - minTiers + 1)] or 0)
 	local out: { Entry } = {}
-	for _, e in Genetics.rarityEntries(rarities, weights, luck, floor, true) do
-		if e.weight > 0 then
-			table.insert(out, e)
+	for place, order in orders do
+		if order >= floor then
+			for _, r in rarities do
+				if r.order == order then
+					table.insert(
+						out,
+						{ id = r.id, weight = lucky[r.id] * math.max(luck, 1) ^ (Genetics.PREMIUM * place) }
+					)
+				end
+			end
 		end
 	end
 	return out
@@ -310,7 +310,8 @@ function Genetics.rollHatch(input: HatchInput): HatchResult
 	if input.minOrder and (minOrder == nil or input.minOrder > minOrder) then
 		minOrder = math.min(input.minOrder, top)
 	end
-	local entries = input.rarityEntries or Genetics.rarityEntries(input.rarities, input.rarityWeights, luck, minOrder)
+	local entries = input.rarityEntries
+		or Genetics.rarityEntries(input.rarities, input.rarityWeights, luck, minOrder, input.luckyWeights)
 	local pool = input.speciesWeights
 	if input.found and input.speciesRarity then
 		entries, pool = Genetics.indexBoost(pool, input.speciesRarity, entries, input.found, input.perFound or 0)

@@ -459,10 +459,37 @@ function AnimalStats.eggAt(depth: number): (any, number)
 	return Eggs[best], best
 end
 
--- Reach per second at the pond before timed boosts: set by the pond level (Economy.pond), not the rod.
+-- Reach per second at the pond before timed boosts: the pond level (Economy.pond) x how well the rod suits
+-- your deepest region.
 -- reach2x: the 2x Reach perk (player attribute "Reach2x"), x2.
 function AnimalStats.trainRate(data: any, reach2x: boolean?): number
-	return Economy.pond[(data.upgrades.train or 0) + 1].reach * Formulas.perkMult(reach2x, 2)
+	return Economy.pond[(data.upgrades.train or 0) + 1].reach
+		* Formulas.perkMult(reach2x, 2)
+		* AnimalStats.rodFit(data)
+		* AnimalStats.reachMult(data)
+end
+
+-- Reach multiplier of the plants in the tank (Aquarium.plants) and of the Fishing Hook, at the pond and per catch.
+function AnimalStats.reachMult(data: any): number
+	return (1 + AnimalStats.plants(data).reach) * (1 + Economy.upgrades.reel.reach * data.upgrades.reel)
+end
+
+-- How well the rod in hand suits a region (default: the deepest one), Economy.rodFloor..1.
+function AnimalStats.rodFit(data: any, region: number?): number
+	local at = region or select(2, AnimalStats.eggAt(data.reach))
+	return Formulas.rodFit(Economy.rods, AnimalStats.rodIndex(data), at, Economy.rodStep, Economy.rodFloor)
+end
+
+-- Reach (m) a catch pays before timed boosts (Economy.catchReach): its region, how rare it is there, Hook and rod.
+function AnimalStats.catchReach(data: any, eggId: string, rarity: string): number
+	local egg = AnimalStats.egg[eggId]
+	local i = table.find(Eggs, egg) or 1
+	return Formulas.catchReach(
+		Economy.catchReach,
+		Formulas.regionGap(Eggs, i),
+		Formulas.tierPlace(Rarities, egg.rarityWeights, rarity),
+		AnimalStats.rodFit(data, i)
+	) * AnimalStats.reachMult(data)
 end
 
 -- How far into its region a depth is, 0..1 (last region: 0 at its start, 1 at double its start).
@@ -504,8 +531,7 @@ function AnimalStats.castLuck(data: any, depth: number): number
 	return Formulas.castLuck(
 		AnimalStats.zoneFrac(depth),
 		Economy.fishing.depthLuck,
-		AnimalStats.rod(data).real, -- the rod's shown luck is bigger, same odds
-		Economy.luck.cap
+		AnimalStats.rodFit(data, select(2, AnimalStats.eggAt(depth)))
 	)
 end
 

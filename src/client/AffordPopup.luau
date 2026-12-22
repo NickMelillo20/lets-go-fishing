@@ -4,7 +4,7 @@
 -- Never during a cast, dive or reveal or over an open panel: it waits. Steps that become affordable close together
 -- merge into one card ("3 UPGRADES READY!"), at most one card every GAP s (the first minute has ~25 cheap buys).
 -- The next rod is bigger news (user call 2026-12-21): its own banner at the top center, under the region bar, for
--- ROD_HOLD s, once per rod, not held back by GAP. Tapping it opens the Rod Shop; the other cards buy on tap.
+-- ROD_HOLD s, once per rod (again in each new region the rod in hand is too weak for: AnimalStats.rodFit), not held back by GAP. Tapping it opens the Rod Shop; the other cards buy on tap.
 -- Touch and short screens (user 2026-12-22: the card was in the way) get one slim pill under the top bar instead of
 -- both: no sound, gone after PILL_HOLD s, at most one every PILL_GAP s, rods included.
 -- Prices are the same AnimalStats.upgradeCost the panels and the server use; the client only shows them.
@@ -51,14 +51,16 @@ local screen = Ui.screen("AffordPopup", 6) -- over the HUD; never shown while a 
 local announced: { [string]: number } = {} -- id -> level already announced
 local pending: { [string]: Item } = {}
 local lastCard = -math.huge
+local weakIn = 0 -- newest region the rod in hand was found too weak for
+local toldRod = 0 -- best owned rod the "hold your best rod" toast was shown for
 local showing = false
 
-local function itemFor(w: any, level: number, cost: number): Item
+local function itemFor(w: any, level: number, cost: number, weak: boolean): Item
 	if w.id == "rod" then
 		local rod = Economy.rods[level + 2]
 		return {
 			id = w.id,
-			title = "NEW ROD UNLOCKED!",
+			title = if weak then "YOU NEED A BETTER ROD!" else "NEW ROD UNLOCKED!",
 			name = rod.name,
 			icon = w.icon,
 			place = w.place,
@@ -84,12 +86,18 @@ local function stillAffordable(d: any, item: Item, level: number): boolean
 end
 
 local function scan(d: any)
+	local weak = AnimalStats.rodFit(d) < 1
+	local _, region = AnimalStats.eggAt(d.reach)
+	if weak and region ~= weakIn then
+		weakIn = region
+		announced.rod = nil
+	end
 	for _, w in WATCH do
 		local level = d.upgrades[w.id]
 		local cost = if level then AnimalStats.upgradeCost(w.id, level) else nil
 		if cost and d.coins >= cost and announced[w.id] ~= level then
 			announced[w.id] = level
-			pending[w.id] = itemFor(w, level, cost)
+			pending[w.id] = itemFor(w, level, cost, weak)
 		end
 	end
 end
@@ -367,6 +375,16 @@ task.spawn(function()
 		task.wait(0.5)
 		local d = State.data
 		local rod = pending.rod
+		if d and AnimalStats.rodFit(d) < 1 and not blocked() then
+			local best = d.upgrades.rod + 1
+			if AnimalStats.rodIndex(d) < best and toldRod ~= best then
+				toldRod = best
+				Toasts.show(
+					"announce",
+					`You hold an old rod! Equip your {Economy.rods[best].name} at the ROD SHOP for more Reach and luck.`
+				)
+			end
+		end
 		if d and rod and not showing and not blocked() and (not slim() or os.clock() - lastCard >= PILL_GAP) then
 			pending.rod = nil
 			if stillAffordable(d, rod, d.upgrades.rod) and announced.rod == d.upgrades.rod then

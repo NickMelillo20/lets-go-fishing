@@ -220,7 +220,8 @@ function CatchFx:burst(at: UDim2, order: number, color: Color3, shake: boolean)
 		p.d = rng:NextNumber(0.55, 1.1)
 		p.life = rng:NextNumber(0.4, 0.65)
 		p.size = rng:NextInteger(10, 18) + order * 2;
-		(p.obj :: any)[if p.fade == "ImageTransparency" then "ImageColor3" else "BackgroundColor3"] = if i % 3 == 0
+		(p.obj :: any)[if p.fade == "ImageTransparency" then "ImageColor3" else "BackgroundColor3"] = if i % 3
+				== 0
 			then WHITE
 			else color
 		p.obj.Visible = true

@@ -21,15 +21,20 @@ return {
 	-- kinds: which plant models fill the tank at this tier (art-rabbit builds them). Each tier adds one
 	-- new kind at the END; AquariumService plants the last kind first and most often.
 	plants = {
-		{ name = "Bare Sand", luck = 0, kinds = {} },
-		{ name = "Seagrass", luck = 0.05, kinds = { "seagrass" } },
-		{ name = "Kelp Patch", luck = 0.1, kinds = { "seagrass", "kelp" } },
-		{ name = "Soft Coral", luck = 0.2, kinds = { "seagrass", "kelp", "coral" } },
-		{ name = "Sea Anemones", luck = 0.3, kinds = { "kelp", "coral", "anemone" } },
-		{ name = "Glow Coral Reef", luck = 0.5, kinds = { "kelp", "coral", "anemone", "glowcoral" } },
-		{ name = "Ancient Garden", luck = 0.75, kinds = { "kelp", "coral", "anemone", "glowcoral", "crystal" } },
+		{ name = "Bare Sand", luck = 0, reach = 0, kinds = {} },
+		{ name = "Seagrass", luck = 0.25, reach = 0.05, kinds = { "seagrass" } },
+		{ name = "Kelp Patch", luck = 0.5, reach = 0.1, kinds = { "seagrass", "kelp" } },
+		{ name = "Soft Coral", luck = 1, reach = 0.15, kinds = { "seagrass", "kelp", "coral" } },
+		{ name = "Sea Anemones", luck = 1.5, reach = 0.2, kinds = { "kelp", "coral", "anemone" } },
+		{ name = "Glow Coral Reef", luck = 2, reach = 0.3, kinds = { "kelp", "coral", "anemone", "glowcoral" } },
+		{
+			name = "Ancient Garden",
+			luck = 3,
+			reach = 0.4,
+			kinds = { "kelp", "coral", "anemone", "glowcoral", "crystal" },
+		},
 	},
 	-- Discover every normal non-Secret animal of a region = +complete coins forever; its Secret too = +secret more.
-	-- completeReach / secretReach: flat Reach (m) granted once when that happens.
-	regionBonus = { complete = 0.02, secret = 0.03, completeReach = 500, secretReach = 1000 },
+	-- completeReach / secretReach: flat Reach (m) granted once when that happens, at least `gap` of the way to the next region.
+	regionBonus = { complete = 0.02, secret = 0.03, completeReach = 500, secretReach = 1000, gap = 0.02 },
 }

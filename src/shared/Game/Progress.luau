@@ -142,8 +142,10 @@ function Progress.luckPieces(
 	eventLuck: number,
 	extras: { LuckPiece }
 ): { LuckPiece }
+	local fit = AnimalStats.rodFit(data, select(2, AnimalStats.eggAt(depth)))
 	local all: { LuckPiece } = {
-		{ id = "depth", mult = AnimalStats.castLuck(data, depth) / AnimalStats.rod(data).real },
+		{ id = "depth", mult = AnimalStats.castLuck(data, depth) / fit },
+		{ id = "rod", mult = fit }, -- only shown while the rod is behind the region
 		{ id = "rewards", mult = AnimalStats.collectionLuck(data) },
 		{ id = "plants", mult = AnimalStats.plantLuck(data) },
 		{ id = "christmas", mult = AnimalStats.christmasMult(data, "luck") },
@@ -192,7 +194,9 @@ function Progress.prismaticEggEntries(data: any, luckBonus: number): (any, { Gen
 	local cfg = Economy.prismaticEgg
 	local egg = AnimalStats.eggAt(data.reach)
 	local luck = AnimalStats.castLuck(data, AnimalStats.fishingDepth(data, egg.id)) * luckBonus * cfg.luck
-	return egg, Genetics.premiumEntries(Rarities, egg.rarityWeights, luck, cfg.topTiers, cfg.minTiers), luck
+	return egg,
+		Genetics.premiumEntries(Rarities, egg.rarityWeights, egg.luckyWeights, luck, cfg.topTiers, cfg.minTiers),
+		luck
 end
 
 -- Christmas Egg: its animals in display order, with the income each would have if it hatched right now. One source for
@@ -228,6 +232,16 @@ function Progress.grant(data: any, grants: { [string]: number }, now: number)
 			data.boosts[id] = math.max(data.boosts[id] or 0, now) + n
 		end
 	end
+end
+
+-- Reach (m) a reward pays right now: flat, or `gap` = a share of the distance between the player's deepest region and the
+-- next one (daily and weekly quests, so they stay worth it at every depth). Never enough to skip a region.
+function Progress.rewardReach(data: any, r: any): number
+	local _, i = AnimalStats.eggAt(data.reach)
+	return math.max(
+		r.reach or 0,
+		if r.gap then Formulas.niceRound(r.gap * Formulas.regionGap(AnimalStats.eggs, i)) else 0
+	)
 end
 
 -- Flat Reach (m) from any reward. Returns the regions it opened, shallow first (Config/Eggs entries).

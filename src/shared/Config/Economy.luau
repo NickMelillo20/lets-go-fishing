@@ -14,6 +14,7 @@ return {
 		-- 20 levels: the first four in the first minute (25 to 2.5K), then about one every 5-10 minutes
 		reel = {
 			maxLevel = 20,
+			reach = 0.04, -- + this much Reach per level, at the pond and per catch (AnimalStats.reachMult)
 			prices = {
 				500,
 				20000,
@@ -85,7 +86,7 @@ return {
 				1e+18,
 			},
 		},
-		-- The pond: one level per region (level 0 = region 1's pond ... 15 = region 16). Price and Reach per second per
+		-- The pond: one level per region (level 0 = region 1's pond ... 19 = region 20). Price and Reach per second per
 		-- level live in `pond`; the id stays "train" (remote BuyUpgrade, data.upgrades.train).
 		train = { maxLevel = 19 },
 		income = {
@@ -249,46 +250,50 @@ return {
 		plants = { maxLevel = 6, prices = { 40000, 600000, 1500000000, 2500000000000, 500000000000000, 1.5e+18 } },
 	},
 
-	-- Bought in order (user prices 2026-12-20). `real` is what the species rolls use (AnimalStats.castLuck); the rod's lures
-	-- (Config/Lures.sets) roll the quality, and their totals are the numbers shown on the rod (Progress.lureLuck). Rods
-	-- give no Reach: the pond does (`pond`). Bamboo is paid by the first quest.
+	-- Bought in order (user prices 2026-12-20). The rod's lures (Config/Lures.sets) roll the
+	-- quality, and their totals are the numbers shown on the rod (Progress.lureLuck). Bamboo is paid by the first quest.
 	-- Saves store the rod level (index - 1): adding or removing a rod needs a migration (none before launch).
+	-- region: the ocean region a rod is made for (rises along the list). With an older rod than the newest one made for
+	-- the region you fish (or, at the pond, your deepest region), Reach and luck are x rodStep per rod you are behind,
+	-- never under rodFloor: slower, never locked (AnimalStats.rodFit).
+	rodStep = 0.75,
+	rodFloor = 0.2,
 	rods = {
-		{ id = "Twig", name = "Twig Rod", price = 0, real = 1 },
-		{ id = "Bamboo", name = "Bamboo Rod", price = 100, real = 1.1 },
-		{ id = "Willow", name = "Willow Rod", price = 6000, real = 1.15 },
-		{ id = "Reed", name = "Reed Rod", price = 60000, real = 1.2 },
-		{ id = "Cork", name = "Cork Rod", price = 200000, real = 1.25 },
-		{ id = "Brass", name = "Brass Rod", price = 1000000, real = 1.3 },
-		{ id = "Driftwood", name = "Driftwood Rod", price = 15000000, real = 1.35 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 150000000, real = 1.4 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 2000000000, real = 1.45 },
-		{ id = "Carbon", name = "Carbon Rod", price = 30000000000, real = 1.5 },
-		{ id = "Coral", name = "Coral Rod", price = 400000000000, real = 1.75 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 4000000000000, real = 2 },
-		{ id = "Pearl", name = "Pearl Rod", price = 15000000000000, real = 2.25 },
-		{ id = "Riptide", name = "Riptide Rod", price = 100000000000000, real = 2.5 },
-		{ id = "Storm", name = "Storm Rod", price = 750000000000000, real = 2.75 },
-		{ id = "Nautilus", name = "Nautilus Rod", price = 5e+15, real = 3 },
-		{ id = "Abyssal", name = "Abyssal Rod", price = 1e+16, real = 3.25 },
-		{ id = "Kraken", name = "Kraken Rod", price = 7.5e+16, real = 3.5 },
-		{ id = "Maelstrom", name = "Maelstrom Rod", price = 1e+17, real = 4 },
-		{ id = "Leviathan", name = "Leviathan Rod", price = 2.5e+17, real = 4.5 },
-		{ id = "Trident", name = "Trident Rod", price = 4e+17, real = 5 },
-		{ id = "Ember", name = "Ember Rod", price = 1e+18, real = 5.5 },
-		{ id = "Glacier", name = "Glacier Rod", price = 2.5e+18, real = 6 },
-		{ id = "Atlantean", name = "Atlantean Rod", price = 1e+19, real = 6.5 },
-		{ id = "Bone", name = "Bone Rod", price = 1.5e+19, real = 7 },
-		{ id = "Dragonscale", name = "Dragonscale Rod", price = 7.5e+19, real = 7.5 },
-		{ id = "Stormforged", name = "Stormforged Rod", price = 1e+20, real = 8 },
-		{ id = "Starlight", name = "Starlight Rod", price = 3e+20, real = 9 },
-		{ id = "Void", name = "Void Rod", price = 1e+21, real = 10 },
+		{ id = "Twig", name = "Twig Rod", price = 0, region = 1 },
+		{ id = "Bamboo", name = "Bamboo Rod", price = 100, region = 2 },
+		{ id = "Willow", name = "Willow Rod", price = 6000, region = 3 },
+		{ id = "Reed", name = "Reed Rod", price = 60000, region = 4 },
+		{ id = "Cork", name = "Cork Rod", price = 200000, region = 5 },
+		{ id = "Brass", name = "Brass Rod", price = 1000000, region = 5 },
+		{ id = "Driftwood", name = "Driftwood Rod", price = 15000000, region = 6 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 150000000, region = 7 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 2000000000, region = 8 },
+		{ id = "Carbon", name = "Carbon Rod", price = 30000000000, region = 9 },
+		{ id = "Coral", name = "Coral Rod", price = 400000000000, region = 10 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 4000000000000, region = 11 },
+		{ id = "Pearl", name = "Pearl Rod", price = 15000000000000, region = 12 },
+		{ id = "Riptide", name = "Riptide Rod", price = 100000000000000, region = 13 },
+		{ id = "Storm", name = "Storm Rod", price = 750000000000000, region = 14 },
+		{ id = "Nautilus", name = "Nautilus Rod", price = 5e+15, region = 15 },
+		{ id = "Abyssal", name = "Abyssal Rod", price = 1e+16, region = 16 },
+		{ id = "Kraken", name = "Kraken Rod", price = 7.5e+16, region = 16 },
+		{ id = "Maelstrom", name = "Maelstrom Rod", price = 1e+17, region = 17 },
+		{ id = "Leviathan", name = "Leviathan Rod", price = 2.5e+17, region = 17 },
+		{ id = "Trident", name = "Trident Rod", price = 4e+17, region = 18 },
+		{ id = "Ember", name = "Ember Rod", price = 1e+18, region = 18 },
+		{ id = "Glacier", name = "Glacier Rod", price = 2.5e+18, region = 19 },
+		{ id = "Atlantean", name = "Atlantean Rod", price = 1e+19, region = 19 },
+		{ id = "Bone", name = "Bone Rod", price = 1.5e+19, region = 19 },
+		{ id = "Dragonscale", name = "Dragonscale Rod", price = 7.5e+19, region = 20 },
+		{ id = "Stormforged", name = "Stormforged Rod", price = 1e+20, region = 20 },
+		{ id = "Starlight", name = "Starlight Rod", price = 3e+20, region = 20 },
+		{ id = "Void", name = "Void Rod", price = 1e+21, region = 20 },
 	},
 	-- toast "fish at the pond": after this many seconds of play, if they stood in the pond for less than `trained` s
 	pondHint = { after = 150, trained = 10 },
 
 	-- Pond levels (data.upgrades.train): level n is the pond of region n + 1, bought in order. reach = m gained per
-	-- second standing at the pond. Level 0 is the free start pond.
+	-- second standing at the pond, x how well the rod suits the region (rodStep) and x plants. Level 0 is free.
 	pond = {
 		{ price = 0, reach = 1 },
 		{ price = 1000, reach = 5 },
@@ -344,47 +349,47 @@ return {
 		every = 5,
 		luckEach = 0.01,
 		rewards = {
-			{ reach = 25 }, -- 5
-			{ reach = 50 }, -- 10
-			{ reach = 100 }, -- 15
-			{ title = "Collector", reach = 250 }, -- 20
-			{ reach = 250 }, -- 25
-			{ decoration = "TreasureChest", reach = 250 }, -- 30
-			{ reach = 500 }, -- 35
-			{ cosmetic = "GoldenHook", reach = 500 }, -- 40
-			{ reach = 1000 }, -- 45
-			{ reach = 1000 }, -- 50
-			{ reach = 2500 }, -- 55
-			{ reach = 2500 }, -- 60
-			{ reach = 2500 }, -- 65
-			{ reach = 2500 }, -- 70
-			{ reach = 2500 }, -- 75
-			{ reach = 2500 }, -- 80
-			{ reach = 5000 }, -- 85
-			{ reach = 5000 }, -- 90
-			{ reach = 5000 }, -- 95
-			{ title = "OceanLegend", reach = 5000 }, -- 100
+			{ reach = 25, gap = 0.01 }, -- 5
+			{ reach = 50, gap = 0.01 }, -- 10
+			{ reach = 100, gap = 0.01 }, -- 15
+			{ title = "Collector", reach = 250, gap = 0.01 }, -- 20
+			{ reach = 250, gap = 0.01 }, -- 25
+			{ decoration = "TreasureChest", reach = 250, gap = 0.01 }, -- 30
+			{ reach = 500, gap = 0.01 }, -- 35
+			{ cosmetic = "GoldenHook", reach = 500, gap = 0.01 }, -- 40
+			{ reach = 1000, gap = 0.01 }, -- 45
+			{ reach = 1000, gap = 0.01 }, -- 50
+			{ reach = 2500, gap = 0.01 }, -- 55
+			{ reach = 2500, gap = 0.01 }, -- 60
+			{ reach = 2500, gap = 0.01 }, -- 65
+			{ reach = 2500, gap = 0.01 }, -- 70
+			{ reach = 2500, gap = 0.01 }, -- 75
+			{ reach = 2500, gap = 0.01 }, -- 80
+			{ reach = 5000, gap = 0.01 }, -- 85
+			{ reach = 5000, gap = 0.01 }, -- 90
+			{ reach = 5000, gap = 0.01 }, -- 95
+			{ title = "OceanLegend", reach = 5000, gap = 0.01 }, -- 100
 			-- regions 9-16 (roster v5): Reach sized for million-metre zones; after 200 only the +1% luck
-			{ reach = 10000 }, -- 105
-			{ reach = 10000 }, -- 110
-			{ reach = 10000 }, -- 115
-			{ reach = 10000 }, -- 120
-			{ reach = 25000 }, -- 125
-			{ reach = 25000 }, -- 130
-			{ reach = 25000 }, -- 135
-			{ reach = 25000 }, -- 140
-			{ reach = 50000 }, -- 145
-			{ reach = 50000 }, -- 150
-			{ reach = 50000 }, -- 155
-			{ reach = 50000 }, -- 160
-			{ reach = 100000 }, -- 165
-			{ reach = 100000 }, -- 170
-			{ reach = 100000 }, -- 175
-			{ reach = 100000 }, -- 180
-			{ reach = 250000 }, -- 185
-			{ reach = 250000 }, -- 190
-			{ reach = 250000 }, -- 195
-			{ title = "MythMaster", reach = 500000 }, -- 200
+			{ reach = 10000, gap = 0.01 }, -- 105
+			{ reach = 10000, gap = 0.01 }, -- 110
+			{ reach = 10000, gap = 0.01 }, -- 115
+			{ reach = 10000, gap = 0.01 }, -- 120
+			{ reach = 25000, gap = 0.01 }, -- 125
+			{ reach = 25000, gap = 0.01 }, -- 130
+			{ reach = 25000, gap = 0.01 }, -- 135
+			{ reach = 25000, gap = 0.01 }, -- 140
+			{ reach = 50000, gap = 0.01 }, -- 145
+			{ reach = 50000, gap = 0.01 }, -- 150
+			{ reach = 50000, gap = 0.01 }, -- 155
+			{ reach = 50000, gap = 0.01 }, -- 160
+			{ reach = 100000, gap = 0.01 }, -- 165
+			{ reach = 100000, gap = 0.01 }, -- 170
+			{ reach = 100000, gap = 0.01 }, -- 175
+			{ reach = 100000, gap = 0.01 }, -- 180
+			{ reach = 250000, gap = 0.01 }, -- 185
+			{ reach = 250000, gap = 0.01 }, -- 190
+			{ reach = 250000, gap = 0.01 }, -- 195
+			{ title = "MythMaster", reach = 500000, gap = 0.01 }, -- 200
 		},
 	},
 
@@ -467,7 +472,9 @@ return {
 
 	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return (user kept 25%, 2026-12-21)
 
-	luck = { cap = 15 },
+	-- every catch also pays Reach: share of the distance to the next region, x1 for the region's most common tier rising
+	-- to x best for its best tier (AnimalStats.catchReach)
+	catchReach = { share = 0.0002, best = 5 },
 
 	-- server-wide timed events from os.time, same on every server (Formulas.eventWindow)
 	events = {
@@ -481,10 +488,10 @@ return {
 		{ at = 30, boost = { coins = 180 } }, -- free gift at second 30: 3 min of x2 coins (user call 2026-12-20)
 		{ at = 120, boost = { luck = 300 } },
 		{ at = 300, boost = { reach = 300 } },
-		{ at = 600, boost = { coins = 300 }, reach = 100 },
+		{ at = 600, boost = { coins = 300 }, reach = 100, gap = 0.01 },
 		{ at = 1200, boost = { reach3 = 300 } },
-		{ at = 1800, boost = { luck = 300, coins = 300 }, reach = 500 },
-		{ at = 3600, boost = { luck = 300, reach = 300, coins = 300 }, reach = 1000 },
+		{ at = 1800, boost = { luck = 300, coins = 300 }, reach = 500, gap = 0.01 },
+		{ at = 3600, boost = { luck = 300, reach = 300, coins = 300 }, reach = 1000, gap = 0.01 },
 	},
 
 	pity = {

@@ -32,6 +32,7 @@ local LOOKS: { [string]: { name: string, color: string } } = {
 	boost = { name = "BOOST", color = "#A259FF" },
 	waters = { name = "WATERS", color = "#2EE6E6" },
 	cast = { name = "CAST", color = "#FF4D5E" },
+	rod = { name = "OLD ROD", color = "#AEB6CE" }, -- below x1: a rod behind the region (AnimalStats.rodFit)
 	super = { name = "SUPER", color = "#FFE03D" },
 	egg = { name = "EGG", color = "#C77DFF" },
 }
@@ -88,6 +89,9 @@ local function times(n: number): string
 end
 
 local function heat(total: number): Color3
+	if total < 1 then
+		return Ui.colors.muted -- an old rod took more than the rest gave
+	end
 	return Color3.fromHex(HEAT[math.clamp(1 + math.floor(math.log(math.max(total, 1), 5)), 1, #HEAT)])
 end
 
@@ -382,7 +386,7 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 				s.arrived = true
 				s.fly.Visible = calm and not slammed
 				product *= s.mult
-				bumpAt, bump = t, beat.bump
+				bumpAt, bump = t, if s.mult < 1 then -beat.bump else beat.bump -- an old rod shrinks the total
 				setTotal(product)
 				if not (quiet or calm) then
 					Fx.sparks(screen, UDim2.fromScale(0.5, TOTAL_Y), s.color, 5, 110)
@@ -398,7 +402,7 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 			for _, s in slots do
 				s.fly.Visible = false
 			end
-			if calm then
+			if calm or product < 1 then
 				total.TextColor3 = heat(product)
 			else
 				total.TextColor3 = WHITE

@@ -2,6 +2,16 @@
 
 Older entries are in the git history.
 
+## Possible 1.2 (2026-12-22, test branch, not live)
+- Luck has no cap: more luck always brings more of a region's best fish. Rare fish are rarer at luck x1.
+- Every rod is made for a region. An older rod is slower there (Reach and luck x0.75 per rod behind, never under x0.2).
+- Every catch pays Reach. Each Fishing Hook level gives +4% Reach, plants up to +300% luck and +40% Reach.
+- 5 daily and 5 weekly quests from bigger pools. Reach quests pay a share of the way to the next region. Regions 9-20 have new achievements for 2, 4 and 6 different animals.
+- Fixed: rejoining the same server while a save was failing could load the older save.
+- Fixed: a modified client could earn pond Reach between two catches.
+- Milestones, gifts, achievements and finished regions pay at least 1 to 2% of the way to the next region.
+- Prismatic Egg odds follow the new luck tables.
+
 ## Unreleased (2026-12-22)
 - Lures are real dice now: every rod lure can hit x25, x100 or x1,000 (5% together), and Prismatic Eggs roll the lures too (before, their luck was the same number every time). Average income per catch stays within 5%. The luck animation jumps about half as much. The arrow from the spawn to the aquarium is gone.
 - Balance (playtest): luck raises a rare tier at most to the share of the tier below it, so Uncommons keep showing up and more luck never means fewer Secrets; Leafy Sea Dragon is more common; Aquarium Ads levels 7-46 give more (same prices, still +500% at the end); most pond levels from 4 up give more Reach per second.

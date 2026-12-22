@@ -1,8 +1,8 @@
 --!strict
 -- Presentation per rarity. Drop weights live per region in Eggs.luau. Income comes from each species'
 -- baseIncome (species are tied to one rarity), so incomeMult is 1 everywhere; kept as a tuning hook.
--- Ordered low -> high; `order` is used by pity rules and sorting. Luck boosts whichever tiers are rare in a
--- region (Genetics.rarityEntries), not a fixed set: deep regions are mostly Legendary.
+-- Ordered low -> high; `order` is used by pity rules and sorting. Luck moves a region's odds
+-- from rarityWeights towards luckyWeights (Genetics.rarityEntries), with no cap on luck.
 -- Colors are hex strings so this module stays pure (client: Color3.fromHex).
 
 export type Rarity = {

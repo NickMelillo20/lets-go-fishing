@@ -43,8 +43,9 @@ local function rewardText(data: any, r: any): string
 	if r.luck then
 		table.insert(parts, `🍀 +{r.luck * 100}% luck`)
 	end
-	if r.reach then
-		table.insert(parts, `🎯 +{NumberFormat.meters(r.reach)} Reach`)
+	local reach = Progress.rewardReach(data, r)
+	if reach > 0 then
+		table.insert(parts, `🎯 +{NumberFormat.meters(reach)} Reach`)
 	end
 	if r.boost then
 		table.insert(parts, Progress.describeGrants(r.boost))

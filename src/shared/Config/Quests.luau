@@ -12,11 +12,11 @@
 
 -- Daily pool: dailyCount of these are picked per UTC day (Game/Progress). Each takes about 5-10 minutes.
 local daily = {
-	{ id = "cast", text = "Cast 25 times", stat = "casts", goal = 25, coinSeconds = 120, minCoins = 50 },
-	{ id = "cast60", text = "Cast 60 times", stat = "casts", goal = 60, coinSeconds = 180, minCoins = 100 },
+	{ id = "cast", text = "Cast 15 times", stat = "casts", goal = 15, coinSeconds = 120, minCoins = 50 },
+	{ id = "cast60", text = "Cast 20 times", stat = "casts", goal = 20, coinSeconds = 180, minCoins = 100 },
 	{ id = "catch", text = "Catch 10 animals", stat = "hatches", goal = 10, coinSeconds = 120, minCoins = 50 },
-	{ id = "catch25", text = "Catch 25 animals", stat = "hatches", goal = 25, boost = { coins = 180 } },
-	{ id = "discover", text = "Discover 3 new animals", stat = "discoveries", goal = 3, boost = { luck = 900 } },
+	{ id = "catch25", text = "Catch 15 animals", stat = "hatches", goal = 15, boost = { coins = 180 } },
+	{ id = "discover", text = "Discover 2 new animals", stat = "discoveries", goal = 2, boost = { luck = 900 } },
 	{
 		id = "discover1",
 		text = "Discover a new animal",
@@ -52,25 +52,25 @@ local daily = {
 	},
 	{
 		id = "earn50k",
-		text = "Earn 30 minutes of income",
+		text = "Earn 15 minutes of income",
 		stat = "coinsEarned",
 		goal = 50000,
-		goalSeconds = 1800,
+		goalSeconds = 900,
 		coinSeconds = 180,
 		minCoins = 100,
 	},
 	{
 		id = "train",
-		text = "Fish at the pond for 5 minutes",
+		text = "Fish at the pond for 2 minutes",
 		stat = "trainSeconds",
-		goal = 300,
+		goal = 120,
 		boost = { luck = 600 },
 	},
 	{
 		id = "train10",
-		text = "Fish at the pond for 10 minutes",
+		text = "Fish at the pond for 3 minutes",
 		stat = "trainSeconds",
-		goal = 600,
+		goal = 180,
 		coinSeconds = 180,
 		minCoins = 100,
 	},
@@ -84,12 +84,21 @@ local daily = {
 	},
 	{
 		id = "play30",
-		text = "Play for 30 minutes",
+		text = "Play for 10 minutes",
 		stat = "playSeconds",
-		goal = 1800,
+		goal = 600,
 		boost = { luck = 900, coins = 180 },
 	},
-	{ id = "catch40", text = "Catch 40 animals", stat = "hatches", goal = 40, coinSeconds = 180, minCoins = 100 },
+	{ id = "catch40", text = "Catch 20 animals", stat = "hatches", goal = 20, coinSeconds = 180, minCoins = 100 },
+	-- more to do every day (user 2026-12-22); prizes come from dailyRewards below
+	{ id = "catch60", text = "Catch 30 animals", stat = "hatches", goal = 30 },
+	{ id = "epic5", text = "Catch 5 Epic or better animals", stat = "epicHatches", goal = 5 },
+	{ id = "legend", text = "Catch a Legendary or better animal", stat = "legendaryHatches", goal = 1 },
+	{ id = "shiny", text = "Catch a Shiny or better animal", stat = "shinyFinds", goal = 1 },
+	{ id = "shiny3", text = "Catch 2 Shiny or better animals", stat = "shinyFinds", goal = 2 },
+	{ id = "train20", text = "Fish at the pond for 5 minutes", stat = "trainSeconds", goal = 300 },
+	{ id = "play45", text = "Play for 30 minutes", stat = "playSeconds", goal = 1800 },
+	{ id = "dcast100", text = "Cast 40 times", stat = "casts", goal = 40 },
 }
 
 -- Weekly pool: weeklyCount of these are picked per UTC week. One long goal each.
@@ -97,9 +106,9 @@ local weekly = {
 	{ id = "wcatch", text = "Catch 150 animals", stat = "hatches", goal = 150, coinSeconds = 900, minCoins = 250 },
 	{
 		id = "wcatch400",
-		text = "Catch 400 animals",
+		text = "Catch 125 animals",
 		stat = "hatches",
-		goal = 400,
+		goal = 125,
 		boost = { luck = 7200, coins = 1200 },
 	},
 	{ id = "wdiscover", text = "Discover 15 new animals", stat = "discoveries", goal = 15, boost = { luck = 7200 } },
@@ -124,7 +133,7 @@ local weekly = {
 		goal = 3600,
 		boost = { coins = 600 },
 	},
-	{ id = "wcast", text = "Cast 300 times", stat = "casts", goal = 300, coinSeconds = 600, minCoins = 250 },
+	{ id = "wcast", text = "Cast 100 times", stat = "casts", goal = 100, coinSeconds = 600, minCoins = 250 },
 	{
 		id = "wepic",
 		text = "Catch 250 Epic or better animals",
@@ -156,10 +165,10 @@ local weekly = {
 	},
 	{
 		id = "wearn",
-		text = "Earn 5 hours of income",
+		text = "Earn 1 hour of income",
 		stat = "coinsEarned",
 		goal = 1000000,
-		goalSeconds = 18000,
+		goalSeconds = 3600,
 		boost = { coins = 1200 },
 	},
 	{
@@ -170,6 +179,10 @@ local weekly = {
 		coinSeconds = 1200,
 		minCoins = 500,
 	},
+	{ id = "wcatch200", text = "Catch 200 animals", stat = "hatches", goal = 200 },
+	{ id = "wshiny50", text = "Catch 50 Shiny or better animals", stat = "shinyFinds", goal = 50 },
+	{ id = "wtrain2", text = "Fish at the pond for 2 hours", stat = "trainSeconds", goal = 7200 },
+	{ id = "wplay5", text = "Play for 90 minutes", stat = "playSeconds", goal = 5400 },
 }
 
 local achievements = {
@@ -487,6 +500,35 @@ table.insert(achievements, {
 	title = "Completionist",
 	luck = 0.1,
 })
+-- Regions 9-20: three finds that pay Reach, about 2%, 3% and 5% of the way to the next region, so each is worth it where
+-- it is earned. Flat numbers (not `gap`): saving claims for a deeper region gains nothing.
+for _, r in
+	{
+		{ "MagmaRift", "Magma Rift", 5000, 7500, 10000 },
+		{ "GlacierDepths", "Glacier Depths", 10000, 15000, 25000 },
+		{ "LostAtlantis", "Lost Atlantis", 30000, 45000, 75000 },
+		{ "BoneyardAbyss", "Boneyard Abyss", 50000, 75000, 100000 },
+		{ "DragonTrench", "Dragon Trench", 100000, 150000, 250000 },
+		{ "ThunderFjord", "Thunder Fjord", 300000, 450000, 750000 },
+		{ "StarfallRift", "Starfall Rift", 500000, 750000, 1000000 },
+		{ "DreamingVoid", "The Dreaming Void", 1000000, 1500000, 2500000 },
+		{ "CrystalNebula", "Crystal Nebula", 3000000, 4500000, 7500000 },
+		{ "ClockworkAbyss", "Clockwork Abyss", 5000000, 7500000, 10000000 },
+		{ "SunkenHeaven", "Sunken Heaven", 10000000, 15000000, 25000000 },
+		{ "WorldsEnd", "Edge of the World", 20000000, 30000000, 50000000 },
+	}
+do
+	for i, goal in { 2, 4, 6 } do
+		table.insert(achievements, {
+			id = `find{goal}_{r[1]}`,
+			text = `Discover {goal} normal animals in {r[2]}`,
+			kind = "region",
+			region = r[1],
+			goal = goal,
+			reach = r[2 + i],
+		})
+	end
+end
 -- one "complete the region" achievement per region: coins + luck + that region's decoration
 for _, r in
 	{
@@ -528,11 +570,13 @@ end
 
 -- Daily and weekly quests pay 2x boosts or flat Reach (metres), never gold: useful at every stage of the game.
 -- Dailies are small (some give a Super Lucky Cast instead); weeklies are big.
+-- gap: Reach as a share of the distance from your deepest region to the next one (Progress.rewardReach), at least `reach`
 local dailyRewards = {
+	{ reach = 100, gap = 0.04 },
 	{ boost = { luck = 600 } },
 	{ boost = { coins = 300 } },
 	{ boost = { superCast = 1 } },
-	{ reach = 100 },
+	{ reach = 100, gap = 0.03 },
 	{ boost = { luck = 900 } },
 	{ boost = { coins = 300 } },
 	{ boost = { superCast = 1 } },
@@ -540,7 +584,7 @@ local dailyRewards = {
 }
 local weeklyRewards = {
 	{ boost = { luck = 3600 } },
-	{ reach = 1000 },
+	{ reach = 500, gap = 0.1 },
 	{ boost = { coins = 3600 } },
 	{ boost = { reach = 3600 } },
 	{ boost = { luck = 2700, coins = 2700 } },
@@ -549,13 +593,16 @@ for _, pool in { { daily, dailyRewards }, { weekly, weeklyRewards } } do
 	for i, q in pool[1] do
 		q.coinSeconds, q.minCoins, q.coins = nil, nil, nil
 		local reward = pool[2][(i - 1) % #pool[2] + 1]
-		q.boost, q.reach = reward.boost, reward.reach
+		q.boost, q.reach, q.gap = reward.boost, reward.reach, reward.gap
 	end
 end
 
 -- Balance test: achievements pay at most 20 s of income (only the first pays a fixed amount, for the Bamboo Rod), so
 -- upgrades are bought with what the fish earn
 for _, q: any in achievements do
+	if q.reach and q.stat ~= "reach" then
+		q.gap = 0.01
+	end
 	if q.coinSeconds then
 		q.coinSeconds, q.minCoins, q.maxCoins = 20, nil, nil
 	end
@@ -563,8 +610,8 @@ end
 
 return {
 	daily = daily,
-	dailyCount = 4, -- picked from `daily` each UTC day
-	weeklyCount = 4, -- picked from `weekly` each UTC week
+	dailyCount = 5, -- picked from `daily` each UTC day
+	weeklyCount = 5, -- picked from `weekly` each UTC week
 	weekly = weekly,
 	achievements = achievements,
 	-- Daily rewards: a 7-day week that starts over, every day a different prize, day 7 the big one.

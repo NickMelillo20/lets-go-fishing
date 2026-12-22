@@ -74,8 +74,10 @@ local function prize(data: any, r: any): (string, string)
 	if r.luck then
 		return "luck", `+{r.luck * 100}%`
 	end
-	if r.reach then
-		return "reach", `+{NumberFormat.meters(r.reach)}`
+	local reach = Progress.rewardReach(data, r)
+	if reach > 0 then
+		-- the pill has room for ~8 letters: "+7,500m", "+250K m", "+100M m"
+		return "reach", if reach < 1e4 then `+{NumberFormat.meters(reach)}` else `+{NumberFormat.short(reach)} m`
 	end
 	local b = r.boost or {}
 	if b.superCast and b.luck then -- several prizes at once: the day 7 jackpot

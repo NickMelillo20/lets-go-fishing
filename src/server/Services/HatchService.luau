@@ -117,6 +117,7 @@ function HatchService.candidate(
 		speciesWeights = egg.species,
 		speciesRarity = AnimalStats.speciesRarity,
 		rarityWeights = egg.rarityWeights,
+		luckyWeights = egg.luckyWeights,
 		rarities = Rarities,
 		mutations = Mutations,
 		sizes = Sizes,
@@ -265,8 +266,11 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		local bonus = AnimalStats.regionBonus(data)
 		-- optional flat Reach for a region (Aquarium.regionBonus.completeReach / secretReach, m)
 		local rb = Aquarium.regionBonus :: any
-		local reach = (if before == "none" then rb.completeReach or 0 else 0)
-			+ (if after == "secret" then rb.secretReach or 0 else 0)
+		local reach = Progress.rewardReach(data, {
+			reach = (if before == "none" then rb.completeReach or 0 else 0)
+				+ (if after == "secret" then rb.secretReach or 0 else 0),
+			gap = rb.gap, -- so it still counts in deep regions
+		})
 		local unlocked = {}
 		for _, egg in Progress.addReach(data, reach) do
 			table.insert(unlocked, egg.name)

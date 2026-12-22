@@ -38,7 +38,7 @@ for i, rod in Economy.rods do
 	if i > 1 then
 		local set = LureConfig.sets[rod.id]
 		local typical = NumberFormat.short(Lures.typical(LureConfig.types, set))
-		local gives = `{#set} lure{if #set == 1 then "" else "s"}: usually x{typical} (species luck x{rod.real})`
+		local gives = `{#set} lure{if #set == 1 then "" else "s"}: usually x{typical} (made for region {rod.region})`
 		add("Rod: " .. rod.name, "rods[n].price", i - 2, i - 1, rod.price, gives)
 	end
 end

@@ -1,76 +1,8 @@
--- The paid Christmas Egg on the real AnimalStats, Progress and HatchService, loaded in Lune with their Roblox parts
--- (script paths, services, Net, saves) replaced.
-local fs = require("@lune/fs")
-local luau = require("@lune/luau")
+-- The paid Christmas Egg on the real AnimalStats, Progress and HatchService (tests/game.luau).
 local Template = require("../src/server/Data/Template")
+local game = require("./game")
 
-local uids = 0
-local random = 0 -- what the server's Random.new() rolls
-local services = {
-	HttpService = {
-		GenerateGUID = function()
-			uids += 1
-			return `uid{uids}`
-		end,
-	},
-	Players = {},
-}
-
-local loaded: { [string]: any } = {}
-local function load(path: string): any
-	if loaded[path] == nil then
-		if path == "src/server/Net" or path == "src/server/Services/DataService" then
-			loaded[path] = {}
-		else
-			local function node(at: string): any
-				return setmetatable({ path = at }, {
-					__index = function(_, key)
-						return node(
-							if key == "Parent" then string.match(at, "^(.*)/[^/]+$") :: string else `{at}/{key}`
-						)
-					end,
-				})
-			end
-			loaded[path] = luau.load(luau.compile(fs.readFile(`{path}.luau`)), {
-				debugName = path,
-				environment = {
-					script = node(path),
-					require = function(target: any)
-						return load(target.path)
-					end,
-					game = {
-						GetService = function(_, name: string)
-							return if name == "ReplicatedStorage"
-								then { Shared = node("src/shared") }
-								else services[name]
-						end,
-					},
-					Random = {
-						new = function()
-							return {
-								NextNumber = function()
-									return random
-								end,
-							}
-						end,
-					},
-				} :: any,
-			})()
-		end
-	end
-	return loaded[path]
-end
-
-local function copy(t: any): any
-	if type(t) ~= "table" then
-		return t
-	end
-	local out = {}
-	for k, v in t do
-		out[k] = copy(v)
-	end
-	return out
-end
+local load, copy = game.load, game.copy
 
 return function(test)
 	local AnimalStats = load("src/shared/Game/AnimalStats")
@@ -99,7 +31,7 @@ return function(test)
 		for i = 1, n - 1 do
 			below += animals[i].chance
 		end
-		random = below / 100 + 0.001
+		game.random = below / 100 + 0.001
 		local c = HatchService.christmasCandidate(data)
 		return HatchService.commit(data, c, c.quality)
 	end
@@ -217,7 +149,7 @@ return function(test)
 
 	test("prismatic egg: Prismatic, x5, rolls the lures, no pity", function()
 		local data = copy(Template)
-		random = 0.5
+		game.random = 0.5
 		local c = HatchService.prismaticCandidate(data, 1)
 		local res = HatchService.commit(data, c, c.quality)
 		assert(res.animal.shine == "Prismatic" and res.quality.shine == "Prismatic" and res.animal.bonus == 5)

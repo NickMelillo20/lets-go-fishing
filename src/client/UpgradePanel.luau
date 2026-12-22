@@ -45,8 +45,8 @@ local ROWS = {
 		name = "Fishing Hook",
 		icon = "rods",
 		color = Ui.colors.blue,
-		desc = `New hook color, fish swim by {pct(1 - U.reel.perLevel)}% more often`,
-		short = `Fish swim by {pct(1 - U.reel.perLevel)}% more often`,
+		desc = `Fish swim by {pct(1 - U.reel.perLevel)}% more often, +{pct(U.reel.reach)}% Reach`,
+		short = `More fish, +{pct(U.reel.reach)}% Reach`,
 	},
 	{
 		id = "train",

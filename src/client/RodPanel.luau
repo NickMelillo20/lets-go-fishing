@@ -11,6 +11,8 @@ local TweenService = game:GetService("TweenService")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local Formulas = require(ReplicatedStorage.Shared.Util.Formulas)
+local Eggs = require(ReplicatedStorage.Shared.Config.Eggs)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local LureConfig = require(ReplicatedStorage.Shared.Config.Lures)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
@@ -28,10 +30,10 @@ local equipRemote = remotes:WaitForChild("EquipRod") :: RemoteEvent
 
 local CARD_ASPECT = 0.62 -- width / height, like the reference cards
 local GAP = 12
-local ART_Y, ART_H = 0.17, 0.45 -- art area, in card heights
--- landscape phones (card ~160-240 px tall): a shorter art area leaves room for two rows of lures and a ~44 px button
+local ART_Y, ART_H = 0.285, 0.335 -- art area, in card heights: under the name, tier and region lines
+-- landscape phones (card ~160-240 px tall): a shorter art area and lure strip leave room for two rows of lures and a ~44 px button
 local function artH(): number
-	return if Ui.small() then 0.29 else ART_H
+	return if Ui.small() then 0.235 else ART_H
 end
 local screen = Ui.screen("RodPanel", 5)
 local openContent: Frame? = nil
@@ -490,6 +492,20 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 		})
 	end
 
+	-- the region it is made for, and what it does where the player fishes now (AnimalStats.rodFit)
+	local _, at = AnimalStats.eggAt(data.reach)
+	local phone = Ui.small() -- ~115 px for a line there: about 20 letters
+	local made = Eggs[rod.region].name
+	local fit = Formulas.rodFit(Economy.rods, i, at, Economy.rodStep, Economy.rodFloor)
+	text(c, if phone then made else `Made for {made}`, UDim2.fromScale(0.05, 0.175), UDim2.fromScale(0.9, 0.055))
+	text(
+		c,
+		`{if fit >= 1 then "Full" else `{math.floor(fit * 100 + 0.5)}%`} Reach {if phone then "+" else "and"} luck`,
+		UDim2.fromScale(0.05, 0.23),
+		UDim2.fromScale(0.9, 0.055),
+		{ TextColor3 = if fit >= 1 then Ui.colors.money else Color3.fromHex("#FF9A9A") } -- light: cards can be green or red
+	)
+
 	-- no box: the effects and rod sit straight on the card
 	local area = Ui.make("Frame", {
 		Name = "Art",
@@ -510,7 +526,7 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 		BackgroundColor3 = Ui.colors.ink,
 		BackgroundTransparency = 0.35,
 		Position = UDim2.fromScale(0.06, ART_Y + artH()),
-		Size = UDim2.fromScale(0.88, if small then 0.25 else 0.17),
+		Size = UDim2.fromScale(0.88, if small then 0.2 else 0.17),
 		ZIndex = 3,
 		Parent = c,
 	}, { Ui.corner(10) })
@@ -592,7 +608,8 @@ local function render(force: boolean?)
 	end
 	local level = data.upgrades.rod
 	local cost = AnimalStats.upgradeCost("rod", level)
-	local sig = `{level}|{AnimalStats.rodIndex(data)}|{cost ~= nil and data.coins >= cost}`
+	local sig =
+		`{level}|{AnimalStats.rodIndex(data)}|{select(2, AnimalStats.eggAt(data.reach))}|{cost ~= nil and data.coins >= cost}`
 	if not force and (sig == lastSig or Ui.scrolling(content, render)) then
 		return
 	end
@@ -605,7 +622,7 @@ local function render(force: boolean?)
 		Name = "Row",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 1, -32),
+		Size = UDim2.new(1, 0, 1, if Ui.small() then 0 else -32), -- phones: no footer, the cards need the height
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.None, -- sized below from the real card widths (aspect-ratio cards made Automatic lag)
 		ScrollingDirection = Enum.ScrollingDirection.X,
@@ -635,6 +652,7 @@ local function render(force: boolean?)
 	rowList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitCanvas)
 	-- footer hint, like the reference
 	local foot = Ui.make("Frame", {
+		Visible = not Ui.small(),
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 1),
@@ -644,7 +662,7 @@ local function render(force: boolean?)
 	icon(foot, "luck", UDim2.new(0, 14, 0.5, 0), 1)
 	text(
 		foot,
-		"Better lures = better tags, shinies, mutations and sizes!",
+		`You fish in {AnimalStats.eggAt(data.reach).name}: its rod gives full Reach and luck. Better lures = better fish!`,
 		UDim2.fromOffset(32, 0),
 		UDim2.new(1, -32, 1, 0),
 		{

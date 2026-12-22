@@ -324,6 +324,10 @@ local function soldOverBag(player: Player, data: any, result: any, revealAt: num
 	end)
 end
 
+-- The pond pays nothing while a catch is still being shown: a modified client could teleport there between two catches.
+-- shortcut: Fast Reveal owners are not held, the server cannot see when they skip; send the skip if that is abused.
+local revealUntil: { [Player]: number } = {}
+
 local function onPick(player: Player, id: number)
 	local session, data = sessions[player], DataService.get(player)
 	if session == nil or data == nil then
@@ -360,15 +364,31 @@ local function onPick(player: Player, id: number)
 		DataService.saveNow(player)
 	end
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
+	-- every catch pays Reach (Economy.catchReach), with the same boosts as the pond
+	local reach = AnimalStats.catchReach(data, target.egg.id, target.animal.rarity)
+		* (if player:GetAttribute("Reach2x") == true then 2 else 1)
+		* Progress.boostMult(data, "reach", os.time())
+	result.reach = math.max(1, math.floor(reach))
+	local opened = Progress.addReach(data, result.reach)
 	DataService.markDirty(player)
 
 	-- the rest (rare-catch news, milestone toast) waits until the client's hatch shows the name
 	local revealAt = CATCH_BEAT + Progress.revealSeconds(result)
+	if player:GetAttribute("FastReveal") ~= true then
+		revealUntil[player] = os.clock() + revealAt
+	end
 	soldOverBag(player, data, result, revealAt)
 	AnalyticsService.caught(player, "cast", target.egg.id, result, revealAt)
 	busyUntil[player] = os.clock() + CATCH_BEAT + 1.5 + REEL_UP -- the hatch can be skipped, so this is only a floor
 	Net.fire(player, "FishResult", { egg = target.egg.id, luck = target.luck, result = result })
 	HatchService.finish(player, { result }, revealAt)
+	for _, egg in opened do
+		task.delay(revealAt, function()
+			if player.Parent == Players then
+				notify(player, "good", `Reach {NumberFormat.meters(egg.minDepth)}: {egg.name} unlocked! Go fish there!`)
+			end
+		end)
+	end
 	AnalyticsService.step(player, "first_fish_picked")
 	task.delay(revealAt, AnalyticsService.step, player, "first_hatch_revealed")
 end
@@ -585,7 +605,7 @@ local function trainPlayer(player: Player, now: number)
 		AnalyticsService.pondBoost(player, if event == "open" then "offered" else "missed")
 		Net.fire(player, "PondBoost", if event == "open" then BOOST.window else 0)
 	end
-	if not here then
+	if not here or os.clock() < (revealUntil[player] or 0) then
 		settled[player] = nil
 		reachHint(player, data)
 		return
@@ -656,6 +676,7 @@ function FishingService.start()
 		lastBurst[player] = nil
 		lastFish[player] = nil
 		busyUntil[player] = nil
+		revealUntil[player] = nil
 		settled[player] = nil
 		superArmed[player] = nil
 		carryPity[player] = nil

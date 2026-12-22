@@ -2,6 +2,17 @@
 
 Single currency: coins. Constants: `src/shared/Config/Economy.luau`. Formulas: `src/shared/Util/Formulas.luau`.
 
+## Luck, rods and Reach (1.2 test branch, not live)
+Replaces the rules further down for a possible 1.2. The live game still uses those. All numbers: `docs/BALANCE_MIDDLE.md`.
+- **Luck:** no cap. `Genetics.rarityEntries` moves each tier from `rarityWeights` (luck x1) towards `luckyWeights` (luck x4,096): `w = base^(1-u) * lucky^u`, `u = (log2(luck) / 12)^0.75`. The 15% share rule, the x2 limit for the top tier and `Economy.luck.cap` are gone.
+- **Odds at luck x1:** best tier 2.0-2.1% in regions 1-3 and 5-7 (4.3% in region 4), Secrets 1.4% (regions 8-10), 2.9-3.0% (11-13), 4.5% (14-15) and 6.1% (16-20, all four together).
+- **Rods:** `real` is gone, each rod has a `region`. `rodFit = max(0.2, 0.75 ^ rods behind)` multiplies cast luck, pond Reach and catch Reach.
+- **Cast luck:** `(1 + zoneFrac) * rodFit`, then plants, timing grade, boosts, charms and collection luck as before.
+- **Catch Reach:** `gap * 0.0002 * (1 + 4 * tier) * (1 + 0.04 * hookLevel) * rodFit * plants`, at least 1 m. `gap` = metres to the next region, `tier` = 0 for the region's most common tier, 1 for its best (`Economy.catchReach`).
+- **Plants:** luck +25 / 50 / 100 / 150 / 200 / 300%, Reach +5 / 10 / 15 / 20 / 30 / 40%. The Hook gives +4% Reach per level, at the pond too.
+- **Quests:** 5 daily and 5 weekly. Reach quests pay `gap`: 3% or 4% (daily) or 10% (weekly) of the way to the next region.
+- **Prismatic Egg:** starts at `luckyWeights`, then each tier gets x luck^0.6 more than the one below (`Genetics.premiumEntries`).
+
 ## Gold tables
 Current values. `docs/GOLD_PRICES.xlsx` lists every coin price: edit its yellow Price column (25000, 25K and 1.5Qa all work), then run `python tools/gold_sheet.py import`. To rebuild the sheet from the config: `lune run tools/gold_sheet.luau`, then `python tools/gold_sheet.py export`. Edit in the Price column only: the import stops and writes nothing if a price is blank, unreadable or not higher than the one before it, or if only Price (short) was changed.
 

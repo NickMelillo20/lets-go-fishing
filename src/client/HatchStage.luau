@@ -1074,8 +1074,16 @@ local function perform(result: any, undo: { () -> () })
 	if xmas then
 		local rare = chance < 5
 		line(`{chance}% CHANCE`, 0.845, if rare then 0.05 else 0.04, if rare then XMAS_GOLD else Ui.colors.muted, lift)
-	elseif result.oneIn and result.oneIn > 1 then
-		line(oneInText(result.oneIn), 0.845, 0.04, Ui.colors.muted, lift)
+	else
+		-- the odds and the Reach this catch paid share one line: the KEEP / SELL row and BAG FULL sit right under it
+		local parts = {}
+		if result.oneIn and result.oneIn > 1 then
+			table.insert(parts, oneInText(result.oneIn))
+		end
+		if result.reach then -- not for the hourly item
+			table.insert(parts, `<font color="#7FD8FF">+{NumberFormat.meters(result.reach)} Reach</font>`)
+		end
+		line(table.concat(parts, "  •  "), 0.845, 0.04, Ui.colors.muted, lift).RichText = true
 	end
 	-- the luck word: only now, after the number counted up to the real odds. It is sized to the real odds and says nothing
 	-- about rarity. Above the fish, clear of the NEW IN INDEX line and the KEEP / SELL row.

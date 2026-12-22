@@ -68,7 +68,7 @@ EconModel.eggIndexAt = eggIndexAt
 
 -- Chance (0..1) that one fish of this egg at this luck is this species: tier chance x species share of its tier.
 function EconModel.chance(egg, speciesId: string, luck: number): number
-	local entries = Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil)
+	local entries = Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil, egg.luckyWeights)
 	local total, tierW = 0, 0
 	local rarity = speciesRarity[speciesId]
 	for _, e in entries do
@@ -124,6 +124,7 @@ function EconModel.new(opts)
 		soldCount = 0,
 		trainSeconds = 0,
 		rewardReach = 0, -- flat Reach from rewards
+		catchReach = 0, -- Reach from catches
 		achLuck = 0, -- permanent luck from claimed achievements
 	}
 	m.s = s
@@ -285,17 +286,25 @@ function EconModel.new(opts)
 		return cost
 	end
 
+	function m.rodFit(region)
+		return Formulas.rodFit(Economy.rods, s.levels.rod + 1, region, Economy.rodStep, Economy.rodFloor)
+	end
+
+	function m.reachBoost()
+		return (if m.boost.reach3 > s.t then 3 elseif m.boost.reach > s.t then 2 else 1)
+			* (1 + Aquarium.plants[s.levels.plants + 1].reach)
+			* (1 + Economy.upgrades.reel.reach * s.levels.reel)
+	end
+
 	function m.castLuck(depth, eggIndex)
 		local f = Economy.fishing
 		local egg = Eggs[eggIndex]
 		local nextDepth = if Eggs[eggIndex + 1] then Eggs[eggIndex + 1].minDepth else egg.minDepth * 2
 		local frac = (depth - egg.minDepth) / (nextDepth - egg.minDepth)
-		local luck = math.min(
-			Formulas.castLuck(frac, f.depthLuck, Economy.rods[s.levels.rod + 1].real, Economy.luck.cap)
-				* (1 + Aquarium.plants[s.levels.plants + 1].luck)
-				* (1 + (m.found // Economy.milestones.every) * Economy.milestones.luckEach + s.achLuck),
-			Economy.luck.cap
-		)
+		local luck = Formulas.castLuck(frac, f.depthLuck, m.rodFit(eggIndex))
+			* (o.passLuck or 1)
+			* (1 + Aquarium.plants[s.levels.plants + 1].luck)
+			* (1 + (m.found // Economy.milestones.every) * Economy.milestones.luckEach + s.achLuck)
 		if m.boost.luck > s.t then
 			luck *= 2
 		end
@@ -341,6 +350,7 @@ function EconModel.new(opts)
 				speciesWeights = egg.species,
 				speciesRarity = speciesRarity,
 				rarityWeights = egg.rarityWeights,
+				luckyWeights = egg.luckyWeights,
 				rarities = Rarities,
 				mutations = Mutations,
 				sizes = Sizes,
@@ -424,8 +434,20 @@ function EconModel.new(opts)
 		if reg.done and reg.secretFound and not wasSecret then
 			gain += rb.secretReach or 0
 		end
+		if gain > 0 then
+			local gap = Formulas.regionGap(Eggs, eggIndexAt(s.reach))
+			gain = math.max(gain, Formulas.niceRound(rb.gap * gap))
+		end
 		s.reach += gain
 		s.rewardReach += gain
+		local caught = Formulas.catchReach(
+			Economy.catchReach,
+			Formulas.regionGap(Eggs, eggIndex),
+			Formulas.tierPlace(Rarities, egg.rarityWeights, r.rarity),
+			m.rodFit(eggIndex)
+		) * m.reachBoost()
+		s.reach += caught
+		s.catchReach += caught
 		s.best = math.max(s.best, rarityById[r.rarity].order)
 		local income = Formulas.animalIncome(
 			{ speciesById[r.species].baseIncome },
@@ -458,7 +480,7 @@ function EconModel.new(opts)
 			emit("secret", { region = eggIndex, species = r.species })
 		end
 		if completed then
-			emit("region_complete", { region = eggIndex, reach = rb.completeReach or 0 })
+			emit("region_complete", { region = eggIndex, reach = rb.completeReach or 0, at0 = s.reach })
 		end
 		m.place(income)
 		local gap = f.swim.gap * Economy.upgrades.reel.perLevel ^ s.levels.reel
@@ -486,15 +508,23 @@ function EconModel.new(opts)
 		local coins = Formulas.rewardCoins(m.incomePerSecond(), r) -- the game's own rule (maxCoins cap included)
 		s.coins += coins
 		s.earned += coins
-		s.reach += r.reach or 0
-		s.rewardReach += r.reach or 0
+		local at0 = s.reach
+		local reach = math.max(
+			r.reach or 0,
+			if r.gap then Formulas.niceRound(r.gap * Formulas.regionGap(Eggs, eggIndexAt(s.reach))) else 0
+		)
+		s.reach += reach
+		s.rewardReach += reach
 		s.achLuck += r.luck or 0
 		for bid, n in r.boost or {} do
 			if m.boost[bid] then -- superCast tokens are not modelled
 				m.boost[bid] = math.max(m.boost[bid], s.t) + n
 			end
 		end
-		emit("claim", { reward = r, kind = kind, id = id or r.id or r.at or "milestone", coins = coins })
+		emit(
+			"claim",
+			{ reward = r, kind = kind, id = id or r.id or r.at or "milestone", coins = coins, reach = reach, at0 = at0 }
+		)
 		return coins
 	end
 
@@ -530,7 +560,11 @@ function EconModel.new(opts)
 	function m.claimRewards(t, skipPlaytime: boolean?)
 		local regionAch = {}
 		for i, r in m.regions do
-			regionAch[Eggs[i].id] = r.done and r.secretFound
+			local n = 0
+			for id in Eggs[i].species do
+				n += if s.species[id] then 1 else 0
+			end
+			regionAch[Eggs[i].id] = n
 		end
 		local stats = m.stats(t)
 		for k = 1, m.found // Economy.milestones.every do
@@ -548,7 +582,7 @@ function EconModel.new(opts)
 		end
 		for _, q in Quests.achievements do
 			local done = if q.kind == "region"
-				then regionAch[q.region]
+				then regionAch[q.region] >= q.goal
 				elseif q.kind == "collection" then count(s.species) >= q.goal
 				else (stats[q.stat] or 0) >= q.goal
 			if done and not m.claimed[q.id] then
@@ -591,10 +625,7 @@ function EconModel.new(opts)
 	-- One second at the training pond.
 	function m.train(t)
 		s.trainSeconds += 1
-		s.reach += Economy.pond[s.levels.train + 1].reach * (if m.boost.reach3 > t
-			then 3
-			elseif m.boost.reach > t then 2
-			else 1)
+		s.reach += Economy.pond[s.levels.train + 1].reach * m.reachBoost() * m.rodFit(eggIndexAt(s.reach))
 	end
 
 	-- Region unlocks (Reach passed its depth) and first catches in a new deepest region.
