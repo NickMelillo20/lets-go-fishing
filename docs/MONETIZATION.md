@@ -7,7 +7,7 @@ Guaranteed value only. One paid random item, the Prismatic Egg (user call 2026-1
 |---|---|---|
 | Lucky Charm | x1.5 luck forever | 199 |
 | Golden Charm | x2 luck forever (stacks with Lucky Charm: x3) | 449 |
-| Fast Reveal | skip the catch reveal | 149 |
+| Fast Reveal | skip the catch reveal, owners only: nobody else can tap to skip | 149 |
 | 2x Reach | doubles pond Reach per second | 99 (49 in the first hour, see offers) |
 
 Created 2026-12-19; ids in `Config/Shop.luau` (a new pass with `gamePassId = 0` is free in Studio only). Ownership is checked with Roblox on every join

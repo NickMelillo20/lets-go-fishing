@@ -3,6 +3,7 @@
 Older entries are in the git history.
 
 ## 1.0.0 (2026-12-21)
+- Only Fast Reveal owners can skip the egg hatch. Everyone else sees the full reveal and no "tap to skip" hint.
 - Reach hint: after 2.5 min of play, a player who has not trained at the pond gets one small toast per visit (`Economy.pondHint`), never during a dive or hatch.
 - Rare fish show up more (user playtest): Legendary 0.1% -> 3-5% in regions 1-3, Mythic 0.1% -> 4-6% in regions 5-7, Secrets 10% -> 12% per species. Index boost: each fish of a region in the player's index (Normal variant) makes the ones still missing there 50% more common, so the last one weighs x4.5 (`Economy.fishing.indexBoost`, `Genetics.indexBoost`; not for the Prismatic Egg, whose shop odds stay exact). The Index shows the player's real chance, marked BOOSTED.
 - Fresh start for everyone: saves moved to `PlayerData_v2`, leaderboards to `TopGold_v2`, `TopOdds_v2`, `TopGoldInfo_v2`. The v1 stores are kept, not read.

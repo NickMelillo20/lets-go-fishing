@@ -309,7 +309,8 @@ local function perform(result: any, undo: { () -> () })
 	local edges = vignette(screen)
 	edges.Visible = false
 	local hint = Fx.letterbox(screen, calm)
-	hint.Text = Ui.prompt("click to skip", "A to skip", "tap to skip")
+	local canSkip = player:GetAttribute("FastReveal") == true -- the Fast Reveal pass: nobody else can skip (user call)
+	hint.Text = if canSkip then Ui.prompt("click to skip", "A to skip", "tap to skip") else ""
 	local title = Ui.label("", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.175, 18), -- +18 px: clear of the Roblox top bar on phones (edge-to-edge gui)
@@ -457,10 +458,8 @@ local function perform(result: any, undo: { () -> () })
 		end
 	end
 
-	-- one tap skips to the result, the next one closes it. Fast Reveal (game pass + setting) starts skipped.
-	local skipped = State.data ~= nil
-		and State.data.settings.skipHatch == true
-		and player:GetAttribute("FastReveal") == true
+	-- Fast Reveal owners: one tap skips to the result, or it starts skipped (setting). A tap on the result closes it for all.
+	local skipped = canSkip and State.data ~= nil and State.data.settings.skipHatch == true
 	local openedAt = os.clock()
 	local landedAt: number? = nil
 	local closed = false
@@ -468,7 +467,7 @@ local function perform(result: any, undo: { () -> () })
 	local function press()
 		if landedAt then
 			closed = closed or (os.clock() - landedAt > 0.35 and not selling)
-		elseif os.clock() - openedAt > 0.8 then -- a stray tap from the dive doesn't count
+		elseif canSkip and os.clock() - openedAt > 0.8 then -- a stray tap from the dive doesn't count
 			skipped = true
 		end
 	end
