@@ -7,6 +7,7 @@ local Mutations = require("../src/shared/Config/Mutations")
 local Sizes = require("../src/shared/Config/Sizes")
 local Grades = require("../src/shared/Config/Grades")
 local Genetics = require("../src/shared/Util/Genetics")
+local Economy = require("../src/shared/Config/Economy")
 local Kit = require("../src/shared/Visual/Blocks/Kit")
 
 local groups = {}
@@ -31,6 +32,26 @@ local function sequence(values: { number }): () -> number
 end
 
 return function(test)
+	test("blocks: every rod has its own hook, on the line and inside the frame", function()
+		local hooks = require("../src/shared/Visual/Blocks/Hooks")(Kit)
+		local n = 0
+		for _ in hooks do
+			n += 1
+		end
+		assert(n == #Economy.rods, "one hook per rod")
+		for _, rod in Economy.rods do
+			assert(hooks[rod.id], rod.id)
+			local boxes, rings = Kit.build(hooks[rod.id]), 0
+			for _, b in boxes do
+				rings += if b.name == "Ring" then 1 else 0
+				local r = math.max(b.w, b.h) / 2 -- HookModel shows y -1.5..2.1 and x -1.8..1.8
+				assert(b.x - r > -1.8 and b.x + r < 1.9 and b.y - r > -1.75 and b.y + r < 2.1, `{rod.id}: out of view`)
+				assert(string.match(b.color, "^#%x%x%x%x%x%x$"), `{rod.id}: {b.color}`)
+			end
+			assert(rings == 4 and #boxes <= 60, `{rod.id}: {#boxes} boxes`)
+		end
+	end)
+
 	test("blocks: every species has exactly one model, on the ground, for phones", function()
 		local ids = {}
 		for _, list in { Species :: any, Christmas.species } do

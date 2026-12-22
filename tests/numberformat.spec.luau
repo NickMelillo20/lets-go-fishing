@@ -40,7 +40,18 @@ return function(test)
 	end)
 
 	test("odds are whole numbers", function()
-		for n, want in { [0.4] = "1", [3] = "3", [3.4] = "3", [14.6] = "15", [12400] = "12,400", [2500000] = "2.5M" } do
+		for n, want in
+			{
+				[0.4] = "1",
+				[3] = "3",
+				[3.4] = "3",
+				[14.6] = "15",
+				[12400] = "12,400",
+				[400] = "400",
+				[4096000] = "4,096,000",
+				[2500000000] = "2.5B",
+			}
+		do
 			assert(NumberFormat.odds(n) == want, `{n} -> {NumberFormat.odds(n)}`)
 		end
 	end)

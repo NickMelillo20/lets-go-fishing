@@ -176,7 +176,7 @@ local function card(parent: Instance, data: any, s: any, order: number, compact:
 			ZIndex = 3,
 			Parent = b,
 		}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-		-- an egg animal's coins depend on when it hatched: its share of your best fish is the same for all
+		-- an egg animal's coins follow your best fish, so its share is shown
 		local coins = if eggAnimals[s.id]
 			then `{eggAnimals[s.id].percent}%`
 			else `+{NumberFormat.short(AnimalStats.indexIncome(data, s.id, v))}/s`

@@ -124,6 +124,41 @@ return function(test)
 		end
 	end)
 
+	test("luckiest animal: a record on the old scale is set again from the animals owned", function()
+		local data = copy(Template)
+		AnimalStats.restoreRecord(data)
+		assert(data.stats.bestOdds == 0, "no animals, no record")
+		data.animals.plain = fish("SantaClownfish")
+		data.animals.golden = fish("CandyCaneEel")
+		data.animals.golden.mutation = "Golden"
+		data.animals.egg = fish("EggHollyDragon", 9)
+		data.animals.paid = fish("SantaClownfish", 5)
+		data.animals.paid.shine = "Prismatic"
+		AnimalStats.restoreRecord(data)
+		assert(data.stats.bestOdds == 14 and data.stats.bestOddsSpecies == "CandyCaneEel", data.stats.bestOdds)
+		data.stats.bestOdds = 0
+		data.animals.rarest = fish("SeaUnicorn")
+		AnimalStats.restoreRecord(data)
+		assert(data.stats.bestOdds == 40 and data.stats.bestOddsSpecies == "SeaUnicorn", "2.5% of its region")
+		data.stats.bestOdds = 500
+		AnimalStats.restoreRecord(data)
+		assert(data.stats.bestOdds == 500, "a record on the new scale stays")
+	end)
+
+	test("christmas egg: an animal keeps its share of your best fish, only ever up", function()
+		local data = copy(Template)
+		data.animals.best = fish("SantaClownfish") -- 150 coins/s
+		local dragon, fox = hatch(data, 6).animal, hatch(data, 1).animal
+		data.animals.paid = fish("SantaClownfish", 5) -- a Prismatic Egg animal: not the base, not changed
+		data.animals.better = fish("CandyCaneEel") -- 650 coins/s
+		AnimalStats.refreshEggs(data)
+		assert(AnimalStats.income(dragon) == 6500 and AnimalStats.income(fox) == 650)
+		assert(data.animals.paid.bonus == 5 and data.animals.better.bonus == nil)
+		data.animals.better = nil
+		AnimalStats.refreshEggs(data)
+		assert(AnimalStats.income(dragon) == 6500, "selling the best fish takes nothing away")
+	end)
+
 	test("christmas egg: income is exactly the percent shown, eggs never compound", function()
 		local data = copy(Template)
 		data.animals.best = fish("SantaClownfish") -- 150 coins/s
@@ -229,5 +264,17 @@ return function(test)
 		assert(res.lures ~= nil and next(data.pity) == nil and data.stats.discoveries == 1)
 		local normal = HatchService.commit(data, HatchService.candidate(data, "CoralCove", 1))
 		assert(normal.animal.bonus == nil and normal.lures ~= nil)
+		local score, total = Progress.luckScore({
+			oneIn = 400,
+			lures = { { id = "Jig", mult = 25 } },
+			luck = { { id = "cast", mult = 2 } },
+		})
+		assert(total == 50 and score == 20000, "1 in 400 at x50 luck scores 20,000")
+		assert(Progress.luckScore({ lures = { { id = "Jig", mult = 25 } } }) == nil, "no odds, no score")
+		assert(Progress.luckScore({ oneIn = 400 }) == nil, "no luck, no score")
+		local boosted = copy(Template)
+		assert(Progress.coinMult(boosted, 1000, true) == 1.25 and Progress.coinMult(boosted, 1000, false) == 1)
+		boosted.boosts.coins = 2000
+		assert(Progress.coinMult(boosted, 1000, true) == 2.5, "with the 2x Coins boost")
 	end)
 end

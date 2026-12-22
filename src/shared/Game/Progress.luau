@@ -5,6 +5,7 @@
 local Shared = script.Parent.Parent
 local AnimalStats = require(script.Parent.AnimalStats)
 local Economy = require(Shared.Config.Economy)
+local PrismaticOdds = require(Shared.Config.PrismaticOdds)
 local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
 local LureConfig = require(Shared.Config.Lures)
@@ -52,6 +53,11 @@ function Progress.boostMult(data: any, id: string, now: number): number
 	return if Progress.boostLeft(data, id, now) > 0 then Economy.boostMult else 1
 end
 
+-- What the tank income is multiplied by right now. withFriend = the player attribute "WithFriend" (FriendService).
+function Progress.coinMult(data: any, now: number, withFriend: boolean): number
+	return Progress.boostMult(data, "coins", now) * (if withFriend then Economy.friends.coins else 1)
+end
+
 -- Every timed boost in display order, and its name: "2x Luck", "3x Reach".
 Progress.boostIds = { "luck", "coins", "reach", "reach3" }
 function Progress.boostName(id: string): string
@@ -68,6 +74,8 @@ function Progress.luckBonus(data: any, now: number, passLuck: number, eventLuck:
 		* eventLuck
 end
 
+export type LuckPiece = { id: string, mult: number }
+
 -- The lures a player casts with, in shown order: those of the rod in hand, then the paid ones they own.
 -- perks[<lure id>] = true for an owned paid lure (server: data.receipts, client: the player attribute of that name).
 function Progress.lures(data: any, perks: { [string]: any }): { string }
@@ -80,26 +88,26 @@ function Progress.lures(data: any, perks: { [string]: any }): { string }
 	return ids
 end
 
--- The total these lures usually roll and the highest they can, for cards and the HUD (in place of Economy.rods luck).
--- Typical is rounded for display: one decimal under 10, then 2 digits.
-function Progress.lureLuck(ids: { string }): (number, number)
-	local typical = Lures.typical(LureConfig.types, ids)
-	local step = if typical < 10 then 0.1 else 10 ^ (math.floor(math.log10(typical)) - 1)
-	return math.floor(typical / step + 0.5) * step, Lures.best(LureConfig.types, ids)
+-- The total these lures usually roll (the middle one), for the HUD. Kept per set: the HUD asks every second.
+local usual: { [string]: number } = {}
+function Progress.lureLuck(ids: { string }): number
+	local key = table.concat(ids, ",")
+	usual[key] = usual[key] or Lures.median(LureConfig.types, ids)
+	return usual[key]
 end
 
--- What a lure roll does to the quality tables (Genetics.rollQuality luck).
-function Progress.lureQuality(data: any, rolled: { Lures.Rolled }): number
-	return Lures.quality(
-		LureConfig.types,
-		LureConfig.sets[AnimalStats.rod(data).id],
-		Lures.product(rolled),
-		LureConfig.quality
-	)
+-- The luck of a catch: its lures x its luck pieces. The number on screen, and what decides the quality of the fish.
+function Progress.luckTotal(rolled: { Lures.Rolled }?, pieces: { LuckPiece }?): number
+	local total = Lures.product(rolled or {})
+	for _, piece in pieces or {} do
+		total *= piece.mult
+	end
+	return total
 end
 
 -- Prismatic Egg: size, tag and mutation tables of one hatch at a lure roll's quality luck (HatchService rolls on these).
 function Progress.prismaticQuality(luck: number): { sizes: { any }, grades: { any }, mutations: { any } }
+	luck = math.max(1, luck) -- a paid egg never rolls worse than the plain tables
 	local boost = Economy.prismaticEgg.luck * luck
 	return {
 		sizes = Genetics.luckyEntries(Sizes, boost),
@@ -111,9 +119,8 @@ end
 -- The exact odds of those tables over every roll these lures can make: what the shop card shows. perks = the paid lures.
 function Progress.prismaticQualityOdds(data: any, perks: { [string]: any }): { [string]: { Genetics.Entry } }
 	local odds: { [string]: { Genetics.Entry } } = {}
-	local quality = Lures.qualityOf(LureConfig.types, LureConfig.sets[AnimalStats.rod(data).id], LureConfig.quality)
 	for total, p in Lures.totals(LureConfig.types, Progress.lures(data, perks)) do
-		for name, entries in Progress.prismaticQuality(quality(total)) do
+		for name, entries in Progress.prismaticQuality(Lures.quality(total, LureConfig.quality)) do
 			local sums = odds[name]
 			if not sums then
 				sums = {}
@@ -133,7 +140,6 @@ end
 -- they are played, at most 2 decimals each; anything at x1 is left out. The rod is not in it: its lures are
 -- (result.lures), and the total shown is product of lures x product of these. extras: the caller's own (cast grade,
 -- super cast, Prismatic Egg).
-export type LuckPiece = { id: string, mult: number }
 function Progress.luckPieces(
 	data: any,
 	depth: number,
@@ -192,7 +198,9 @@ function Progress.prismaticEggEntries(data: any, luckBonus: number): (any, { Gen
 	local cfg = Economy.prismaticEgg
 	local egg = AnimalStats.eggAt(data.reach)
 	local luck = AnimalStats.castLuck(data, AnimalStats.fishingDepth(data, egg.id)) * luckBonus * cfg.luck
-	return egg, Genetics.premiumEntries(Rarities, egg.rarityWeights, luck, cfg.topTiers, cfg.minTiers), luck
+	return egg,
+		Genetics.premiumEntries(Rarities, PrismaticOdds[egg.id].rarityWeights, luck, cfg.topTiers, cfg.minTiers),
+		luck
 end
 
 -- Christmas Egg: its animals in display order, with the income each would have if it hatched right now. One source for
@@ -333,6 +341,16 @@ end
 -- Seconds from the start of the hatch to the name landing (Economy.reveal); result = HatchService.commit's.
 -- HatchStage builds the same stages: the luck roll, then the tags below the real one are quick, then the real tag,
 -- Shiny, mutation and size.
+-- The luck score of a hatch: its "1 in X" times the shown luck total, and that total. A score, not a chance: more luck
+-- makes a fish more likely, so no text may put "1 in" before it. nil without odds or luck (a gift, a Christmas Egg).
+function Progress.luckScore(result: any): (number?, number)
+	local total = Progress.luckTotal(result.lures, result.luck)
+	if result.oneIn == nil or total <= 1 then
+		return nil, total
+	end
+	return result.oneIn * total, total
+end
+
 function Progress.revealSeconds(result: any): number
 	local r = Economy.reveal
 	local animal = result.animal
@@ -345,6 +363,7 @@ function Progress.revealSeconds(result: any): number
 		+ r.charge * quick
 		+ r.climb * long
 		+ r.tremble
+		+ (if Progress.luckScore(result) then r.multiply else 0)
 		+ (if order >= 5 then r.suspense else 0)
 		+ r.leap
 		+ r.name

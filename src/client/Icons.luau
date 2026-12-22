@@ -77,10 +77,8 @@ local IMAGES: { [string]: string } = {
 	["tank"] = "rbxassetid://111345141847555",
 	["title"] = "rbxassetid://102441327694327",
 	["upgrade"] = "rbxassetid://81411922288549",
-	-- catch art (assets/icons/hook.png, hook_gold.png, hook_glow.png, catch_burst.png, sparkle.png): "" until it is
-	-- uploaded; DiveScene / HookModel / CatchFx draw the old shapes while a value is empty
-	["hook"] = "rbxassetid://110161483626040",
-	["hookGold"] = "rbxassetid://135912460982767",
+	-- catch art (assets/icons/hook_glow.png, catch_burst.png, sparkle.png): DiveScene and CatchFx draw plain shapes while
+	-- a value is empty
 	["hookGlow"] = "rbxassetid://109568601277795",
 	["catchBurst"] = "rbxassetid://96191267846511",
 	["sparkle"] = "rbxassetid://120717420804112",

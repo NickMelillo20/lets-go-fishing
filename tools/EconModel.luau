@@ -370,8 +370,18 @@ function EconModel.new(opts)
 		r.pity = Genetics.nextPity(Economy.pity, s.pity, rarityById[r.rarity].order)
 		local rodLures = LureConfig.sets[Economy.rods[s.levels.rod + 1].id]
 		local total = Lures.product(Lures.roll(LureConfig.types, rodLures, math.random))
-		local lureLuck = Lures.quality(LureConfig.types, rodLures, total, LureConfig.quality)
-		local q = Genetics.rollQuality(Shines, Mutations, Sizes, Grades, grade, math.random, lureLuck)
+		total *= luck / Economy.rods[s.levels.rod + 1].real -- Progress.luckPieces, the cast grade included
+		local q = Genetics.rollQuality(
+			Shines,
+			Mutations,
+			Sizes,
+			Grades,
+			1,
+			math.random,
+			Lures.quality(total, LureConfig.quality),
+			1,
+			Lures.sure(LureConfig.sure, total)
+		)
 		if m.shinyFinds == 0 and q.shine == "None" and s.hatches + 1 >= Economy.firstShiny.sure then
 			q.shine = "Shiny"
 		end

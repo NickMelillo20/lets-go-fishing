@@ -1,7 +1,7 @@
 """Contact sheet of the block models in Visual/Blocks (a look check without Studio).
 
 lune run tools/export_blocks.luau models.json Regions01to04
-blender -b --python tools/blender/block_sheet.py -- models.json sheet.png [columns] [id,id,...]
+blender -b --python tools/blender/block_sheet.py -- models.json sheet.png [columns] [id,id,... or -] [turn: 143 = animals, 20 = hooks]
 """
 import json
 import math
@@ -13,7 +13,7 @@ from mathutils import Euler, Matrix, Vector
 args = sys.argv[sys.argv.index("--") + 1 :]
 models = json.load(open(args[0]))
 cols = int(args[2]) if len(args) > 2 else 6
-if len(args) > 3:
+if len(args) > 3 and args[3] != "-":
     models = sorted((m for m in models if m["id"] in args[3].split(",")), key=lambda m: args[3].split(",").index(m["id"]))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -68,7 +68,7 @@ for i, m in enumerate(models):
     # same 3/4 front view as AnimalPreview: the head comes toward the camera
     ob.matrix_world = (
         Matrix.Translation((col * CELL, 0, -row * CELL))
-        @ Matrix.Rotation(math.radians(143), 4, "Z")
+        @ Matrix.Rotation(math.radians(float(args[4]) if len(args) > 4 else 143), 4, "Z")
         @ Matrix.Scale(5.0 / size, 4)
         @ FLIP
         @ Matrix.Translation(-(lo + hi) / 2)

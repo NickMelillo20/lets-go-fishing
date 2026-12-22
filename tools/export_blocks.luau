@@ -1,4 +1,4 @@
--- Run: lune run tools/export_blocks.luau <out.json> [Regions01to04 | ... | Christmas]
+-- Run: lune run tools/export_blocks.luau <out.json> [Regions01to04 | ... | Christmas | Hooks]
 -- Block models (Visual/Blocks) as JSON for tools/blender/block_sheet.py; prints each model's box count and size.
 local fs = require("@lune/fs")
 local process = require("@lune/process")
@@ -10,6 +10,7 @@ local GROUPS = {
 	Regions09to12 = require("../src/shared/Visual/Blocks/Regions09to12"),
 	Regions13to16 = require("../src/shared/Visual/Blocks/Regions13to16"),
 	Christmas = require("../src/shared/Visual/Blocks/Christmas"),
+	Hooks = require("../src/shared/Visual/Blocks/Hooks"),
 }
 
 local list = {}

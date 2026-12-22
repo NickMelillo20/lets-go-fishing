@@ -33,6 +33,7 @@ local EggModel = require(script.Parent.EggModel)
 local Christmas = require(ReplicatedStorage.Shared.Config.Christmas)
 local Fx = require(script.Parent.RevealFx)
 local LuckRoll = require(script.Parent.LuckRoll)
+local LureTile = require(script.Parent.LureTile)
 
 local CFG = Economy.reveal
 local FISH_SIZE = 6.4 -- studs, longest side: every species fills the shot the same
@@ -262,13 +263,15 @@ local function perform(result: any, undo: { () -> () })
 			odds = 1,
 		})
 	end
-	-- the number over the egg: the server's own list, the odds at x1 luck (HatchService oddsClimb). It starts on the odds of the species, every
-	-- stage multiplies in the part it shows, and the tremble before the burst adds the plain parts: finalOdds.
+	-- the number over the egg: the server's own list, the odds at x1 luck (HatchService oddsClimb). It starts at 1 and
+	-- grows with every bounce: held back a little on the tags and the cracks (HOLD), exactly finalOdds before the burst.
 	local finalOdds: number? = if xmas then 100 / chance else result.oneIn -- nil for a gift: no odds to show
+	-- the odds times the luck total: a score, never called odds (Progress.luckScore)
+	local score, luckTotal = Progress.luckScore(result)
 	local climb: { number } = if xmas then {} else result.climb or {}
-	local startOdds = climb[1] or 1
+	local HOLD = 0.6
 	for i, step in steps do
-		step.odds = climb[i + 1] or 1
+		step.odds = (climb[i + 1] or 1) ^ HOLD
 	end
 	local shakeOn = not calm and (State.data == nil or State.data.settings.screenShake ~= false)
 
@@ -515,7 +518,9 @@ local function perform(result: any, undo: { () -> () })
 		Parent = screen,
 	}).Activated
 		:Connect(press)
-	local luckFrame: ((number, boolean) -> ())? = nil -- keeps the docked luck total hopping
+	type Dive = { at: Vector2, k: number }
+	local luckFrame: ((number, boolean, Dive?) -> ())? = nil -- keeps the docked luck total hopping
+	local dive: Dive? = nil -- the luck total on its way into the odds number
 	local named = false -- the name card is on
 	local conns = {
 		UserInputService.InputBegan:Connect(function(input)
@@ -530,7 +535,7 @@ local function perform(result: any, undo: { () -> () })
 			back += (backGoal - back) * ease
 			aim += (aimGoal - aim) * ease
 			if luckFrame then
-				luckFrame(os.clock(), named)
+				luckFrame(os.clock(), named, dive)
 			end
 			drift += if calm then 0 else dt * 0.035 -- a slow walk around the egg
 			eye = (
@@ -596,10 +601,11 @@ local function perform(result: any, undo: { () -> () })
 	})
 	local odds = Ui.label("", { Size = UDim2.fromScale(1, 1), Parent = tag })
 	local oddsScale = Ui.make("UIScale", { Parent = odds })
+	local real: TextLabel? = nil -- "1 in X" over the score: it stays on screen to the end (user 2026-12-22)
 	-- the number goes where the egg or fish takes it, but never up into the docked luck text
 	local function seat(at: Vector3)
 		local up, view = camera.CFrame.UpVector, camera.ViewportSize.Y
-		local top = camera:WorldToViewportPoint(at + up * 0.95) -- half its height and what its lean adds
+		local top = camera:WorldToViewportPoint(at + up * (if real then 1.75 else 0.95)) -- half its height, its lean and the line over a score
 		local over = view * LuckRoll.DOCK_Y + 4 - top.Y
 		if over > 0 then
 			at -= up * over * 2 * top.Z * math.tan(math.rad(camera.FieldOfView / 2)) / view
@@ -612,9 +618,24 @@ local function perform(result: any, undo: { () -> () })
 				then `[{(string.format(if n > 10 then "%.1f" else "%.0f", 100 / n):gsub("%.0$", ""))}%]`
 				else ""
 		else
-			odds.Text = if finalOdds then `[{oneInText(n)}]` else ""
+			odds.Text = if finalOdds and n > 1 then `[{oneInText(n)}]` else ""
 		end
 		odds.TextColor3 = color
+	end
+
+	local clover: ImageLabel? = nil
+	local function showScore(n: number)
+		odds.Text = NumberFormat.odds(n)
+		clover = clover or LureTile.clover(odds, -1)
+		if not real and finalOdds then
+			real = Ui.label(`[{oneInText(finalOdds)}]`, {
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.fromScale(0.5, 0),
+				Size = UDim2.fromScale(1, 0.6),
+				Parent = odds,
+			})
+		end
+		odds.TextColor3 = Ui.colors.money
 	end
 
 	RunService.RenderStepped:Wait() -- one frame with the camera in place, then lift the cover
@@ -627,6 +648,7 @@ local function perform(result: any, undo: { () -> () })
 			screen = screen,
 			lures = result.lures or {},
 			pieces = result.luck or {},
+			sure = result.sure,
 			seconds = luckSeconds,
 			pace = luckPace,
 			calm = calm,
@@ -703,7 +725,7 @@ local function perform(result: any, undo: { () -> () })
 			Parent = board,
 		})
 		local spokes = Fx.rays(glow, eggColor:Lerp(WHITE, 0.6), UDim2.fromScale(0.5, 0.5), 600)
-		count(startOdds, WHITE)
+		count(1, WHITE)
 		local twinkle = Instance.new("ParticleEmitter")
 		twinkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 		twinkle.Rate = if calm then 0 else 14
@@ -791,7 +813,7 @@ local function perform(result: any, undo: { () -> () })
 		end)
 
 		-- 3. the stages: it trembles and swells, then pops into the next look, larger, while the number counts up
-		local shownOdds = startOdds
+		local shownOdds = 1
 		for step, stage in steps do
 			if skipped then
 				break
@@ -891,9 +913,19 @@ local function perform(result: any, undo: { () -> () })
 				throw(folder, ground + Vector3.new(0, 2.5, 0), chips, if calm then 0 else 4 + i * 2, 0.45, 14)
 			end
 			local side, from = if i % 2 == 0 then 1 else -1, gap
+			local low = shownOdds
+			local high = if finalOdds and not xmas then finalOdds ^ (HOLD + (0.95 - HOLD) * i / last) else low
+			shownOdds = high
+			if high > low and not calm and not skipped then
+				oddsScale.Scale = 1.4
+				Fx.tween(oddsScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
+			end
 			run(CFG.bounce, function(k)
 				local wave = math.sin(k * math.pi)
 				gap = from + (i / last - from) * math.min(1, k * 3)
+				if high > low then
+					count(low * (high / low) ^ math.min(1, k * 2), steps[#steps].color)
+				end
 				setEgg(
 					0,
 					if calm then 1 else 1 - 0.16 * math.sin(k * math.pi * 2),
@@ -918,6 +950,42 @@ local function perform(result: any, undo: { () -> () })
 			light.Brightness = 0.7 + 0.5 * k
 			spokes.Rotation = os.clock() * 160
 		end)
+
+		-- the luck total leaves the dock, hits the number and multiplies it
+		if score and finalOdds then
+			local HIT = 0.4 -- share of the time it flies
+			local struck = false
+			run(CFG.multiply, function(k)
+				if k < HIT and not calm then
+					local at = camera:WorldToViewportPoint(anchor.Position)
+					dive = { at = Vector2.new(at.X, at.Y), k = k / HIT }
+					setEgg(0, 0.9, math.sin(os.clock() * 60) * 0.08)
+					return
+				end
+				if not struck then
+					struck = true
+					dive = { at = Vector2.zero, k = 1 }
+					if not skipped then
+						Sfx.play("luck_total", 1.15)
+						if not calm then
+							pop = if shakeOn then 6 else 0
+							local at = camera:WorldToViewportPoint(anchor.Position)
+							local spot = UDim2.fromOffset(at.X, at.Y)
+							Fx.shockwave(screen, spot, Ui.colors.money, 700)
+							Fx.sparks(screen, spot, Ui.colors.money, 14, 320)
+						end
+					end
+				end
+				local e = math.clamp((k - HIT) / (1 - HIT), 0, 1)
+				showScore(if e >= 1 then score else finalOdds * (score / finalOdds) ^ e)
+				oddsScale.Scale = if calm then 1 else 1 + 0.6 * (1 - e) ^ 2
+				setEgg(
+					0,
+					if calm then 1 else 1 + 0.12 * (1 - e),
+					if calm then 0 else math.sin(os.clock() * 60) * 0.08 * e
+				)
+			end)
+		end
 
 		-- a great one holds its breath: the lights go down, two heartbeats, then it goes off
 		if rarity.order >= 5 and not skipped then
@@ -986,7 +1054,11 @@ local function perform(result: any, undo: { () -> () })
 	end
 	edges.Visible = true
 	backGoal, aimGoal = 1, 4.4 -- room over the number
-	count(finalOdds or 1, if #steps > 0 then steps[#steps].color else WHITE)
+	if score then
+		showScore(score)
+	else
+		count(finalOdds or 1, if #steps > 0 then steps[#steps].color else WHITE)
+	end
 	odds.Rotation = 0
 	fish.model.Parent = folder
 	run(CFG.leap, function(k)
@@ -1075,11 +1147,25 @@ local function perform(result: any, undo: { () -> () })
 		local rare = chance < 5
 		line(`{chance}% CHANCE`, 0.845, if rare then 0.05 else 0.04, if rare then XMAS_GOLD else Ui.colors.muted, lift)
 	elseif result.oneIn and result.oneIn > 1 then
-		line(oneInText(result.oneIn), 0.845, 0.04, Ui.colors.muted, lift)
+		-- the real odds stay on screen, with the sum behind the score
+		local sum = line(
+			if score
+				then `{oneInText(result.oneIn)}  {LuckRoll.times(luckTotal)} luck = {NumberFormat.odds(score)}`
+				else oneInText(result.oneIn),
+			0.845,
+			0.04,
+			Ui.colors.muted,
+			lift
+		)
+		if score then
+			LureTile.clover(sum, 1)
+		end
 	end
 	-- the luck word: only now, after the number counted up to the real odds. It is sized to the real odds and says nothing
 	-- about rarity. Above the fish, clear of the NEW IN INDEX line and the KEEP / SELL row.
-	local luck = if finalOdds and not xmas then LuckWords.pick(finalOdds) else nil
+	-- A fish the player picked in the sea counts without its species: the word is for its lucky parts.
+	local picked = if result.prismaticEgg then 1 else climb[1] or 1
+	local luck = if finalOdds and not xmas then LuckWords.pick(finalOdds / picked) else nil
 	if luck then
 		local word = Ui.label(luck.text, {
 			AnchorPoint = Vector2.new(0.5, 0.5),

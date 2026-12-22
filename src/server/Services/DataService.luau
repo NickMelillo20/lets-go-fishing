@@ -121,6 +121,8 @@ local function load(player: Player)
 	-- species missing from Config/Species would crash every income lookup: their animals wait in data.lost
 	-- (never deleted) and come back into the bag when the species is known again
 	local parked, lostEntries, restored = Migrations.pruneSpecies(profile.Data, AnimalStats.species)
+	AnimalStats.refreshEggs(profile.Data)
+	AnimalStats.restoreRecord(profile.Data)
 	if lostEntries > 0 then -- event and egg entries are not discoveries
 		profile.Data.stats.discoveries = AnimalStats.discoveries(profile.Data)
 	end

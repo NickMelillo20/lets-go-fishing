@@ -131,12 +131,12 @@ function Genetics.mapEntries(map: { [string]: number }): { Entry }
 end
 
 -- Rarity entries for an egg after luck. minOrder (from pity) drops lower tiers.
--- Luck boosts the tiers that are rare in this region (base share <= LUCK_SHARE), never its bulk tiers, so Common
--- never vanishes, and at most up to the weight of the tier right below: rare tiers never swamp the Uncommons (playtest
--- 2026-12-22). `premium` (Prismatic Egg) lifts that limit. The region's top tier always feels luck: in full while rare, at most xTOP_LUCK_CAP once it is
--- common (deep regions: Secrets are 10-40% of catches), so luck still matters there without flooding it.
-Genetics.LUCK_SHARE = 0.15
-Genetics.TOP_LUCK_CAP = 2
+-- Luck lifts each tier by at most LUCK_STEP per tier above the region's most common one. Neighbors on the curve of
+-- Config/Eggs are further apart than that, so a rarer fish is always rarer, at any luck (user 2026-12-22).
+-- `premium` (Prismatic Egg) has its own rule: tiers up to PREMIUM_SHARE get all the luck, a common top tier at most x2.
+Genetics.LUCK_STEP = 1.35
+Genetics.PREMIUM_SHARE = 0.15
+Genetics.PREMIUM_TOP_CAP = 2
 
 function Genetics.rarityEntries(
 	rarities: { any },
@@ -154,19 +154,21 @@ function Genetics.rarityEntries(
 		end
 	end
 	local out: { Entry } = {}
-	local below = math.huge
+	local cap = 1
 	for _, r in rarities do
+		local w = weights[r.id] or 0
 		if minOrder == nil or r.order >= minOrder then
-			local w = weights[r.id] or 0
-			if w <= Genetics.LUCK_SHARE * sum then
-				w = if premium then w * luck else math.max(w, math.min(w * luck, below))
-			elseif r.order == top then
-				w *= math.min(luck, Genetics.TOP_LUCK_CAP)
+			local mult = math.clamp(luck, 1, cap)
+			if premium then
+				mult = if w <= Genetics.PREMIUM_SHARE * sum
+					then luck
+					elseif r.order == top then math.min(luck, Genetics.PREMIUM_TOP_CAP)
+					else 1
 			end
-			table.insert(out, { id = r.id, weight = w })
-			if w > 0 then
-				below = w
-			end
+			table.insert(out, { id = r.id, weight = w * mult })
+		end
+		if w > 0 then
+			cap *= Genetics.LUCK_STEP
 		end
 	end
 	return out
@@ -224,6 +226,16 @@ function Genetics.qualityEntries(entries: { any }, luck: number): { Entry }
 		out[i] = { id = e.id, weight = e.weight * (if e.incomeMult > 1 then luck else 1) }
 	end
 	return out
+end
+
+-- The entries from this id on (every quality table is lowest first); all of them without an id.
+function Genetics.atLeast(entries: { any }, id: string?): { any }
+	for i, e in entries do
+		if e.id == id then
+			return table.move(entries, i, #entries, 1, {})
+		end
+	end
+	return entries
 end
 
 -- Highest minOrder whose counter hits its threshold on this hatch, or nil.
@@ -344,7 +356,8 @@ function Genetics.rollHatch(input: HatchInput): HatchResult
 end
 
 -- The egg's quality roll, independent of the hooked species: variant (rarest first, 1 in oneIn/shineMult),
--- size, mutation and tag (Config/Grades). luck: the lure roll (Util/Lures.quality), nil = the plain tables.
+-- size, mutation and tag (Config/Grades). luck: the luck total (Util/Lures.quality), nil = the plain tables.
+-- sure: the lowest tag, size, mutation and variant it can be (Util/Lures.sure).
 -- prismaticMult: extra chance for the Prismatic kinds (Christmas Tree).
 function Genetics.rollQuality(
 	shines: { any },
@@ -354,7 +367,8 @@ function Genetics.rollQuality(
 	shineMult: number,
 	rng: () -> number,
 	luck: number?,
-	prismaticMult: number?
+	prismaticMult: number?,
+	sure: { [string]: any }?
 ): { shine: string, size: string, mutation: string, grade: string }
 	if luck then
 		shineMult *= luck
@@ -365,10 +379,16 @@ function Genetics.rollQuality(
 	local shine = "None"
 	for _, s in shines do
 		local mult = shineMult * (if s.indexAs == "Prismatic" then prismaticMult or 1 else 1)
-		if s.oneIn <= 1 or rng() < mult / s.oneIn then
+		-- sure.shine: every rarer one missed, so it is this one
+		if s.oneIn <= 1 or rng() < mult / s.oneIn or (sure and sure.shine == s.id) then
 			shine = s.id
 			break
 		end
+	end
+	if sure then
+		mutations = Genetics.atLeast(mutations, sure.mutation)
+		sizes = Genetics.atLeast(sizes, sure.size)
+		grades = Genetics.atLeast(grades, sure.grade)
 	end
 	return {
 		shine = shine,
@@ -376,6 +396,18 @@ function Genetics.rollQuality(
 		mutation = Genetics.pick(mutations, rng()),
 		grade = Genetics.pick(grades, rng()),
 	}
+end
+
+-- Chance of this variant or a rarer one (1 for None).
+function Genetics.shineOrRarer(shines: { any }, id: string): number
+	local missed = 1
+	for _, s in shines do
+		missed *= if s.oneIn <= 1 then 0 else 1 - 1 / s.oneIn
+		if s.id == id then
+			break
+		end
+	end
+	return 1 - missed
 end
 
 -- Chance of a variant when rollQuality rolls it: rarest first, each one 1 in oneIn / shineMult.
@@ -392,7 +424,7 @@ function Genetics.shineChance(shines: { any }, id: string, shineMult: number): n
 end
 
 export type OddsTables = {
-	tiers: { Entry }, -- rarity table
+	tiers: { Entry }?, -- rarity table the species came from; nil = its species does not count
 	speciesWeights: { [string]: number },
 	speciesRarity: { [string]: string },
 	grades: { Entry }, -- lowest first
@@ -401,52 +433,63 @@ export type OddsTables = {
 	shine: number, -- chance of its variant (shineChance; 1 when it is certain)
 }
 
--- "1 in X" of one exact fish on the tables given (HatchService passes the ones at x1 luck): species x tag x variant x mutation x size, every roll that made it. Returned as the numbers
--- the hatch counts through, each true for what is on screen: { its species, then with each tag up to its own,
--- then with its variant, mutation and size where those are special, and last everything (Normal parts included) }.
+-- "1 in X" of a fish on the tables given (HatchService passes the ones at x1 luck): how many catches it takes to get
+-- this tag or better x this variant or rarer x this mutation or better x this size or larger. What is ordinary (None,
+-- Normal size or smaller, the lowest tag) counts as nothing, so a plain common fish stays at about 1 in 3 and a big number means luck.
+-- The species counts by its exact chance: every catch has a number to count up to (user 2026-12-22). The numbers the hatch counts through, never falling:
+-- { its species, then with each tag up to its own, then with its variant, mutation and size where those are special,
+-- and last everything }.
 function Genetics.oddsClimb(t: OddsTables, a: any): { number }
-	local function chanceOf(entries: { Entry }, id: string): number
+	-- this id or better; 1 at or below `plain`
+	local function chanceOf(entries: { Entry }, id: string, plain: string): number
+		local sum, seen, special = 0, false, false
 		for _, c in Genetics.chances(entries) do
-			if c.id == id then
-				return c.chance
+			seen = seen or c.id == id
+			if c.id == plain and seen then
+				return 1
 			end
+			special = special or c.id == id
+			sum += if special then c.chance else 0
 		end
-		return 1
+		return if special then sum else 1
 	end
-	local tier = t.speciesRarity[a.species]
-	local tierWeight = 0
-	for id, w in t.speciesWeights do
-		tierWeight += if t.speciesRarity[id] == tier then w else 0
+	local p = 1
+	if t.tiers then
+		local tier = t.speciesRarity[a.species]
+		local tierWeight = 0
+		for id, w in t.speciesWeights do
+			tierWeight += if t.speciesRarity[id] == tier then w else 0
+		end
+		for _, c in Genetics.chances(t.tiers) do
+			p *= if c.id == tier then c.chance * t.speciesWeights[a.species] / tierWeight else 1
+		end
 	end
-	local p = chanceOf(t.tiers, tier) * t.speciesWeights[a.species] / tierWeight
 	local out = {}
 	local function push(chance: number)
 		table.insert(out, math.max(1, math.floor(1 / chance + 0.5)))
 	end
 	push(p)
+	local lowest = (t.grades[1] :: any).id
 	for _, g in t.grades do
-		push(p * chanceOf(t.grades, g.id))
+		push(p * chanceOf(t.grades, g.id, lowest))
 		if g.id == a.grade then
 			break
 		end
 	end
-	p *= chanceOf(t.grades, a.grade)
-	local plain = 1
+	p *= chanceOf(t.grades, a.grade, lowest)
 	for _, part in
 		{
 			{ chance = t.shine, special = a.shine ~= "None" },
-			{ chance = chanceOf(t.mutations, a.mutation), special = a.mutation ~= "None" },
-			{ chance = chanceOf(t.sizes, a.size), special = a.size ~= "Normal" },
+			{ chance = chanceOf(t.mutations, a.mutation, "None"), special = a.mutation ~= "None" },
+			{ chance = chanceOf(t.sizes, a.size, "Normal"), special = a.size ~= "Normal" },
 		}
 	do
 		if part.special then
 			p *= part.chance
 			push(p)
-		else
-			plain *= part.chance
 		end
 	end
-	push(p * plain)
+	push(p)
 	return out
 end
 

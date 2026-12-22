@@ -384,7 +384,7 @@ local function christmasOdds(owner: Instance)
 	line(
 		`The second % is of your best fish's coins. Your best fish is the one that earns the most, in your tank or bag, without the animals from paid eggs. It counts as at least {Christmas.egg.floor} coins/s.`
 	)
-	line("The coins/s are set when the egg hatches and never change after that.")
+	line("Catch a better fish and these animals earn more too, by themselves. Their coins/s never go down.")
 	line("Luck, lures and boosts do not change these chances. Each egg rolls on its own.", Ui.colors.muted)
 	line("Eggs you did not open stay yours: hatch them on the dock, also after the event.", Ui.colors.muted)
 end

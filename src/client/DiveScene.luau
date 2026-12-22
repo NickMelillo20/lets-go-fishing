@@ -1,6 +1,6 @@
 --!strict
 -- The underwater view of a cast: one still page per region, stacked like the sea. Fish swim in from the left and
--- right and out the other side; there is no timer. The hook hangs in the water and glides after your pointer.
+-- right and out the other side; there is no timer. The hook (each rod has its own) follows your pointer.
 --   * Tap / click a fish: the hook whips to it, the hit lands (hit-stop, flash, burst, shake: CatchFx, bigger for
 --     rarer tiers), the fish fights on the hook and the other fish dart away, then the line rips it up.
 --   * Opening it sinks past the older regions down to yours (longer, with a banner, the first time in a new region).
@@ -32,11 +32,11 @@ local Sfx = require(script.Parent.Sfx)
 
 local CROSS = Economy.fishing.swim.cross
 local CATCH_BEAT = 1.3 -- matches FishingService
-local LURE_Y = 0.27 -- the hook hangs above the fish
+local LURE_Y = 0.27 -- where the hook hangs until there is a pointer to follow
 local SKY_IMAGE = "rbxassetid://138446689298308" -- assets/backgrounds/Sky.png (ChatGPT, 2026-12-21)
-local STEER = 5 -- steering spring frequency: higher = snappier
+local STEER = 16 -- how fast the hook catches up with the pointer: higher = snappier
 local HOLD_STEP = 0.5 -- s per region while W / S is held
-local HOOK = 0.15 -- size of the hook, part of the screen height
+local HOOK = 0.2 -- size of the hook, part of the screen height
 local WHIP = 0.14 -- s the hook takes to snap to a tapped fish (ease in)
 local LANES = { 0.5, 0.7, 0.42, 0.6 } -- heights fish swim at, in turn, so they rarely cover each other
 local YAW_RIGHT, YAW_LEFT = math.rad(25), math.rad(-99) -- side view turned a little to the camera (AnimalPreview)
@@ -434,9 +434,10 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 	end
 
 	-- ---------------------------------------------------------------- the hook
-	-- the line from the surface and the hook; it glides after your pointer. The Hook upgrade sets its color
+	-- the line from the surface and the hook of the equipped rod; its bend follows the pointer. The Fishing Hook upgrade
+	-- colors its ring, glow and line
 	local line = Ui.make("Frame", {
-		AnchorPoint = Vector2.new(0.5, 0),
+		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundColor3 = WHITE,
 		BorderSizePixel = 0,
 		ZIndex = 5,
@@ -444,7 +445,9 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 	})
 	local hookLevel = if State.data then State.data.upgrades.reel else 0
 	local hookColor = Color3.fromHex(Economy.upgrades.reel.colors[hookLevel + 1])
-	local lure = HookModel.new(hookColor, {
+	line.BackgroundColor3 = hookColor:Lerp(WHITE, 0.6)
+	local rodId = if State.data then AnimalStats.rod(State.data).id else "Twig"
+	local lure = HookModel.new(rodId, hookColor, {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Size = UDim2.fromScale(HOOK, HOOK),
 		SizeConstraint = Enum.SizeConstraint.RelativeYY,
@@ -481,7 +484,10 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 		}
 	end
 	local trailNext, trailIndex = 0, 0
-	local lureX, lureY, velX, aimX = 0.5, -0.1, 0, 0.5
+	-- the middle of the hook, its speed, and where the pointer wants the bend (all scale); lineX = the top of the line,
+	-- which trails behind
+	local lureX, lureY, velX, velY, lineX = 0.5, -0.1, 0, 0, 0.5
+	local aimX, aimY = 0.5, LURE_Y
 	local seenInput = Ui.input
 	local strike: Vector2? = nil -- where the hook shoots to (scale); nil = it hangs and follows the pointer
 	local strikeFrom, strikeAt = Vector2.zero, 0
@@ -491,10 +497,19 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 	local hookedAt, freezeUntil = 0, 0
 	local function placeLure()
 		lure.holder.Position = UDim2.fromScale(lureX, lureY)
-		lure.holder.Size = UDim2.fromScale(HOOK * (1 - stretch * 0.4), HOOK * (1 + stretch))
-		line.Position = UDim2.fromScale(lureX, 0)
-		line.Size =
-			UDim2.new(0, 3 + math.max(0, stretch) * 8, math.max(0, lureY - HookModel.EYE * HOOK * (1 + stretch)), 0)
+		local grown = HOOK * (1 + stretch * 0.4)
+		lure.holder.Size = UDim2.fromScale(grown, grown)
+	end
+	-- a straight line from the surface to the ring, wherever the hook hangs and however it leans
+	local function placeLine()
+		local area = root.AbsoluteSize
+		local lean, reach = math.rad(lure.holder.Rotation), HookModel.EYE * lure.holder.Size.Y.Scale * area.Y
+		local ring = Vector2.new(lureX * area.X + math.sin(lean) * reach, lureY * area.Y - math.cos(lean) * reach)
+		local top = Vector2.new(lineX * area.X, -4)
+		line.Visible = ring.Y > 0
+		line.Position = UDim2.fromOffset((top.X + ring.X) / 2, (top.Y + ring.Y) / 2)
+		line.Size = UDim2.fromOffset(3 + math.max(0, stretch) * 6, (ring - top).Magnitude)
+		line.Rotation = math.deg(math.atan2(top.X - ring.X, ring.Y - top.Y))
 	end
 	local function moveLure(now: number, dt: number, sink: number)
 		if reeling then
@@ -506,7 +521,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 			local e = k * k * k
 			lureX = strikeFrom.X + (strike.X - strikeFrom.X) * e
 			lureY = strikeFrom.Y + (strike.Y - strikeFrom.Y) * e
-			velX = 0
+			velX, velY = 0, 0
 			local tilt = 0
 			if calm then
 				stretch = 0
@@ -519,17 +534,28 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 			placeLure()
 			lure.holder.Rotation = tilt + tug
 		else
-			-- critically damped spring with a speed cap: eases in, glides, settles without overshoot
+			-- critically damped spring: right behind the pointer, settles without overshoot
 			local step = math.min(dt, 1 / 30)
-			velX += (STEER * STEER * (aimX - lureX) - 2 * STEER * velX) * step
-			velX = math.clamp(velX, -0.75, 0.75)
+			local bend = HookModel.BEND * HOOK
+			local toX = aimX - bend.X * root.AbsoluteSize.Y / math.max(1, root.AbsoluteSize.X)
+			local toY = aimY - bend.Y + (if calm then 0 else math.sin(now * 1.6) * 0.006)
+			if plunging then -- it hangs in the middle of the view while the sea rushes by
+				toX, toY = 0.5, LURE_Y + sink * 0.1
+			end
+			local spring = if plunging then 5 else STEER
+			velX += (spring * spring * (toX - lureX) - 2 * spring * velX) * step
+			velY += (spring * spring * (toY - lureY) - 2 * spring * velY) * step
 			lureX += velX * step
-			local bob = if calm then 0 else math.sin(now * 1.6) * 0.012
-			lureY += (LURE_Y + sink * 0.1 + bob - lureY) * (1 - math.exp(-5 * dt))
+			lureY += velY * step
 			stretch = 0
 			placeLure()
-			lure.holder.Rotation = velX * -14 + (if calm then 0 else math.sin(now * 1.6) * 3)
+			-- it swings back against the move, and turns so its side shows
+			local swing = if calm then 0 else math.clamp(velX * -16, -24, 24) + math.sin(now * 1.6) * 3
+			lure.holder.Rotation += (swing - lure.holder.Rotation) * (1 - math.exp(-14 * dt))
+			lure:turn(if calm then 0.3 else 0.3 + math.sin(now * 0.9) * 0.25 + math.clamp(velX * 0.5, -0.6, 0.6))
 		end
+		lineX += (lureX - lineX) * (1 - math.exp(-6 * dt))
+		placeLine()
 		lureGlow.Rotation = now * 60
 		trailNext -= dt
 		if trailNext <= 0 then
@@ -672,7 +698,6 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 		local lift = UDim2.fromScale(0, -center.Y / area.Y - 0.35)
 		TweenService:Create(f.holder, info, { Position = f.holder.Position + lift }):Play()
 		TweenService:Create(lure.holder, info, { Position = lure.holder.Position + lift }):Play()
-		TweenService:Create(line, info, { Size = UDim2.new(0, 3, 0, 0) }):Play()
 		task.wait(0.2)
 		outcome = answer
 		done = true
@@ -723,7 +748,19 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 	local function isPointer(input: InputObject): boolean
 		return input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
 	end
+	local function aimAt(point: Vector2)
+		local area = root.AbsoluteSize
+		aimX, aimY = math.clamp(point.X / area.X, 0.02, 0.98), math.clamp(point.Y / area.Y, 0.1, 0.95)
+	end
 	local conns = {
+		UserInputService.InputChanged:Connect(function(input) -- a finger that slides pulls the hook along
+			if input.UserInputType == Enum.UserInputType.Touch then
+				local point = Vector2.new(input.Position.X, input.Position.Y)
+				if not onButton(point) then
+					aimAt(point - root.AbsolutePosition) -- input positions leave out the top bar
+				end
+			end
+		end),
 		UserInputService.InputBegan:Connect(function(input, processed)
 			-- typing in chat must not change region or catch a fish
 			if
@@ -737,7 +774,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 				local point = Vector2.new(input.Position.X, input.Position.Y)
 				if not onButton(point) then
 					if input.UserInputType == Enum.UserInputType.Touch then
-						aimX = math.clamp(point.X / root.AbsoluteSize.X, 0.04, 0.96)
+						aimAt(point - root.AbsolutePosition) -- input positions leave out the top bar
 					end
 					take(fishAt(point))
 				end
@@ -937,11 +974,11 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 				end
 			end
 
-			-- the hook glides after the mouse, the finger or the gamepad aim
+			-- the hook follows the mouse, the finger or the gamepad aim
 			if Ui.input == "Gamepad" then
-				aimX = reticle.Position.X.Scale
+				aimX, aimY = reticle.Position.X.Scale, reticle.Position.Y.Scale
 			elseif Ui.input ~= "Touch" then
-				aimX = math.clamp(UserInputService:GetMouseLocation().X / root.AbsoluteSize.X, 0.04, 0.96)
+				aimAt(UserInputService:GetMouseLocation())
 			end
 			if Ui.input ~= seenInput then -- the player picked up another device
 				seenInput = Ui.input

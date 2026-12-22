@@ -109,6 +109,7 @@ Font: Luckiest Guy (Apache License 2.0), in `tools/blender/fonts/`.
 
 ## Christmas event pictures (2026-12-22)
 All five are in `assets/thumbnails/2026-12-22-christmas/`, with `contact_sheet.png`.
+The three thumbnails were remade the same day in `assets/thumbnails/2026-12-22-christmas-v2/` because the first ones got few clicks: ChatGPT, GPT-6.3 Astra, with `06_twig_to_void`, `02_deepest_50m` and `05_leviathan_pull` as style references (painted look, same fisherman, night scene). Same names and texts. Two new icons (512 x 512) in the same folder: `xmas_icon_01_fisherman_santa_fish`, `xmas_icon_02_holly_dragon`. Raw files: `assets/source/chatgpt/thumbs_2026-12-22-christmas/`. AI art: the creatures are drawn freely, not the block models.
 Take them down when the event ends: December 26, 12:00 UTC. The Christmas Egg costs Robux, so never write FREE on it.
 
 | File | Idea | Why it is true in the game |

@@ -14,7 +14,9 @@ local Economy = require(Shared.Config.Economy)
 local Quests = require(Shared.Config.Quests)
 local Aquarium = require(Shared.Config.Aquarium)
 local Christmas = require(Shared.Config.Christmas)
+local ChristmasRules = require(Shared.Util.Christmas)
 local Formulas = require(Shared.Util.Formulas)
+local Genetics = require(Shared.Util.Genetics)
 local Milestones = (Economy :: any).milestones -- { every, luckEach, rewards = { [k] = {coins?, title?, decoration?} } }
 
 local function byId<T>(list: { T }): { [string]: T }
@@ -118,6 +120,55 @@ function AnimalStats.bestPlainIncome(data: any): number
 		end
 	end
 	return best
+end
+
+-- Christmas Egg animals keep their share of the best plain fish (user 2026-12-22): call it when a fish came in and at load.
+-- Only ever up, so selling that fish never takes away from a paid animal.
+function AnimalStats.refreshEggs(data: any)
+	local best = AnimalStats.bestPlainIncome(data)
+	for _, a in data.animals do
+		if a.bonus and AnimalStats.christmasEgg[a.species] then
+			for _, e in Christmas.egg.animals do
+				if e.species == a.species then
+					a.bonus = math.max(a.bonus, ChristmasRules.eggIncome(Christmas.egg, best, e.percent))
+				end
+			end
+		end
+	end
+end
+
+-- A save without a record: the luckiest animal it owns becomes the record (LUCKIEST ANIMAL board). Counts tag, variant,
+-- mutation, size and the chance of a region fish; the odds of an egg or event species are not in the save. The variant of a
+-- paid egg is certain.
+function AnimalStats.restoreRecord(data: any)
+	if data.stats.bestOdds > 0 then
+		return
+	end
+	local uids = {}
+	for uid in data.animals do
+		table.insert(uids, uid)
+	end
+	table.sort(uids)
+	for _, uid in uids do
+		local a = data.animals[uid]
+		if not AnimalStats.christmasEgg[a.species] then
+			local shine = a.shine or "None"
+			local home = AnimalStats.speciesRegion[a.species]
+			local wild = not a.bonus and home ~= nil and home.species[a.species] ~= nil
+			local climb = Genetics.oddsClimb({
+				tiers = if wild then Genetics.rarityEntries(Rarities, home.rarityWeights, 1, nil) else nil,
+				speciesWeights = if wild then home.species else {},
+				speciesRarity = AnimalStats.speciesRarity,
+				grades = Grades :: any,
+				mutations = Mutations :: any,
+				sizes = Sizes :: any,
+				shine = if a.bonus then 1 else Genetics.shineOrRarer(Shines, shine),
+			}, { species = a.species, grade = a.grade or "Good", shine = shine, mutation = a.mutation, size = a.size })
+			if climb[#climb] > data.stats.bestOdds then
+				data.stats.bestOdds, data.stats.bestOddsSpecies = climb[#climb], a.species
+			end
+		end
+	end
 end
 
 -- Variant rank: 0 = Normal .. #Shines - 1.

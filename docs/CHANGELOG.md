@@ -2,6 +2,21 @@
 
 Older entries are in the git history.
 
+## Next update (not published yet)
+- Playtime gifts are easier to notice: the top bar button fills up pink toward the next gift, then turns green and wiggles. A card with CLAIM pops up when a gift is ready, and the next gift shows when a player opens the Roblox menu, the step before leaving (`GiftCard`).
+- The luck roll, the luck number after a hatch and its result line show our gem clover instead of the clover emoji (`LureTile.clover`).
+- Luck matters: one luck number (lures x every boost, the total on screen) decides how good the fish is, the same on every rod. A plain catch is plainer, and big totals make something certain, shown in the luck roll: x10 a Super tag, x50 Big, x100 Golden, x1,000 Diamond, x10,000 Huge + Shiny, x100,000 Godly + Radiant, or better (`Config/Lures.sure`).
+- Lures roll small numbers most of the time, so a big one stands out: usual total x1 on the Twig Rod (a new player starts at x1 luck) up to x30 on the Void Rod. Jackpots x25 / x100 / x1,000 stay on every rod. Paid lures about +10 / 20 / 35%, x1.6 to x1.9 with all three.
+- "1 in X" = how rare the fish is in its region times its lucky parts, each as "this good or better": about 1 in 3 for a plain common, 1 in 222 for the rarest one of region 16. It starts at 1 over the egg and grows with every bounce. Old LUCKIEST ANIMAL records are set again from the animals each player owns, and the board starts empty (`TopOdds_v3`, save schema 12).
+- Christmas Egg animals follow your best fish: their coins/s rise with it, also for animals hatched before, and never go down (`AnimalStats.refreshEggs`).
+- Analytics: funnels `Actions` (every player action, 10 areas, 1st / 2nd / 5th / 20th time) and `Menus` (opened, then did something). That is 10 funnels, the Roblox maximum.
+- Spawn chances redone: one smooth curve in every region, so a rarer fish is always rarer, at any luck (deep Secrets were 12% each and rose above the Mythics). The best fish is 2.5% in region 1 and 0.45% in region 16; missing fish still get up to x4.5 more common. The Prismatic Egg keeps its odds (`Config/PrismaticOdds`).
+- Fish income lowered by x0.8 per region after region 1 (Christmas fish too).
+- Economy sim (24 seeds, median): region 5 at 9 min, region 8 at 49 min, region 12 at 2 h 56, region 16 at 6 h 12; a third fewer upgrades in minutes 2-10, the first 2 minutes unchanged.
+- Every rod fishes with its own hook: 29 block models in the look of the rod (`Visual/Blocks/Hooks`). The hook follows the cursor (finger or stick) in every direction, swings and turns; the line follows it. The Fishing Hook upgrade colors its ring, glow and line; a Super Lucky Cast turns the hook gold.
+- +25% gold while a Roblox friend is in the same server (`FriendService`, `Economy.friends`); one friend is enough, more do not add up. It counts for the tank income while you play, not for offline income or rewards.
+- At the end of a hatch your luck total flies into the "1 in X" number and multiplies it to a luck score (🍀, `Progress.luckScore`). The result card keeps the real odds next to it.
+
 ## Unreleased (2026-12-22)
 - Lures are real dice now: every rod lure can hit x25, x100 or x1,000 (5% together), and Prismatic Eggs roll the lures too (before, their luck was the same number every time). Average income per catch stays within 5%. The luck animation jumps about half as much. The arrow from the spawn to the aquarium is gone.
 - Balance (playtest): luck raises a rare tier at most to the share of the tier below it, so Uncommons keep showing up and more luck never means fewer Secrets; Leafy Sea Dragon is more common; Aquarium Ads levels 7-46 give more (same prices, still +500% at the end); most pond levels from 4 up give more Reach per second.

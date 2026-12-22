@@ -6,13 +6,13 @@
 export type LuckWord = { from: number, text: string, color: string }
 
 local list: { LuckWord } = {
-	{ from = 15, text = "NICE!", color = "#C9D6E8" },
-	{ from = 120, text = "LUCKY!", color = "#FF9F43" },
-	{ from = 700, text = "WOW!", color = "#C6F135" },
-	{ from = 2500, text = "JACKPOT!", color = "#00D1FF" },
-	{ from = 30000, text = "MYTHICAL LUCK!", color = "#D9A5FF" },
-	{ from = 350000, text = "MIRACLE!", color = "#FF5A1F" },
-	{ from = 3500000, text = "ONCE IN A LIFETIME!", color = "#FFFFFF" },
+	{ from = 10, text = "NICE!", color = "#C9D6E8" },
+	{ from = 40, text = "LUCKY!", color = "#FF9F43" },
+	{ from = 200, text = "WOW!", color = "#C6F135" },
+	{ from = 1000, text = "JACKPOT!", color = "#00D1FF" },
+	{ from = 10000, text = "MYTHICAL LUCK!", color = "#D9A5FF" },
+	{ from = 100000, text = "MIRACLE!", color = "#FF5A1F" },
+	{ from = 1000000, text = "ONCE IN A LIFETIME!", color = "#FFFFFF" },
 }
 
 -- the word for these real odds, or nil when the roll was not lucky enough

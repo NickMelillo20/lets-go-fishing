@@ -34,6 +34,8 @@ local PER_PLAYER, BURST, QUEUE_MAX = 20, 60, 500
 type Run = { id: string, step: number, fields: { [string]: any }?, skip: boolean?, at: number }
 
 type State = {
+	acts: { [string]: { id: string, n: number } }, -- area -> its Actions funnel session and how often
+	menu: { name: string, at: number, run: Run }?, -- the menu opened last
 	seen: { [string]: boolean },
 	last: string, -- last funnel step reached
 	joinedAt: number,
@@ -145,23 +147,6 @@ local function log(player: Player, name: string, value: number, fields: { [strin
 	end, urgent)
 end
 
--- Counts something that can happen often: batched, sent as one event with value = the total (n, default 1).
--- fields: at most 3, sorted by key, few distinct values (Funnel.EVENTS).
-function AnalyticsService.count(player: Player, name: string, fields: { [string]: any }?, n: number?)
-	local st = states[player]
-	if st == nil then
-		return
-	elseif Funnel.EVENTS[name] == nil then
-		drop("unknown_event")
-		return
-	end
-	if not Funnel.PASSIVE[name] then
-		st.lastAction = name
-	end
-	Funnel.tally(st.batch, name, fields, n or 1)
-end
-local count = AnalyticsService.count
-
 local function regionOf(data: any): number
 	return Funnel.regionIndex(data.reach, depths)
 end
@@ -210,6 +195,43 @@ local function advance(player: Player, funnel: string, r: Run?, step: number)
 	end
 end
 
+-- Funnels "Actions" and "Menus": called for every player action, name = a key of Funnel.AREAS.
+local function act(player: Player, st: State, name: string)
+	local area = Funnel.AREAS[name]
+	if area == nil then
+		return
+	end
+	local done = st.acts[area] or { id = HttpService:GenerateGUID(false), n = 0 }
+	st.acts[area] = done
+	done.n += 1
+	local step = table.find(Funnel.TIMES, done.n)
+	if step then
+		funnelStep(player, "Actions", done.id, step, Funnel.FUNNELS.Actions[step], { a_area = area, b_action = name })
+	end
+	local menu = st.menu
+	if menu and os.clock() - menu.at < Funnel.MENU_SECONDS and table.find(Funnel.PANELS[menu.name], area) then
+		advance(player, "Menus", menu.run, 2)
+	end
+end
+
+-- Counts something that can happen often: batched, sent as one event with value = the total (n, default 1).
+-- fields: at most 3, sorted by key, few distinct values (Funnel.EVENTS).
+function AnalyticsService.count(player: Player, name: string, fields: { [string]: any }?, n: number?)
+	local st = states[player]
+	if st == nil then
+		return
+	elseif Funnel.EVENTS[name] == nil then
+		drop("unknown_event")
+		return
+	end
+	if not Funnel.PASSIVE[name] then
+		st.lastAction = name
+		act(player, st, name)
+	end
+	Funnel.tally(st.batch, name, fields, n or 1)
+end
+local count = AnalyticsService.count
+
 local function purchaseStep(player: Player, id: string, step: number, itemId: string)
 	funnelStep(player, "RobuxPurchase", id, step, Funnel.FUNNELS.RobuxPurchase[step], { item = itemId }, true)
 end
@@ -224,6 +246,7 @@ function AnalyticsService.buyPressed(player: Player, itemId: string)
 		return
 	end
 	st.lastAction = "buy_pressed"
+	act(player, st, "buy_pressed")
 	local id = HttpService:GenerateGUID(false)
 	st.buyId, st.buyItem = id, itemId
 	st.cancelled = false
@@ -239,6 +262,9 @@ end
 function AnalyticsService.purchase(player: Player, itemId: string, robux: number)
 	log(player, "robux_purchase", robux, { item = itemId }, true)
 	local st = states[player]
+	if st then
+		act(player, st, "robux_purchase")
+	end
 	if st and st.buyId and st.buyItem == itemId then
 		purchaseStep(player, st.buyId, 2, itemId)
 		advance(player, "Shop", st.shop, 3)
@@ -287,6 +313,7 @@ function AnalyticsService.sink(player: Player, itemSku: string, amount: number, 
 		return
 	end
 	st.lastAction = "upgrade_bought"
+	act(player, st, if itemSku == "rod" then "rod_bought" else "upgrade_bought")
 	economy(
 		player,
 		Enum.AnalyticsEconomyFlowType.Sink,
@@ -484,6 +511,7 @@ local function places(player: Player, data: any, st: State, now: number)
 		st.visit = newRun({ a_region = st.region, b_session = Funnel.timeBand(now - st.joinedAt) })
 		st.visitReach, st.visitTrain, st.visitClaims = data.reach, data.stats.trainSeconds, 0
 		st.lastAction = "pond_visit"
+		act(player, st, "pond_visit")
 		advance(player, "PondVisit", st.visit, 1)
 	elseif pond == "leave" then
 		leavePond(player, data, st)
@@ -598,6 +626,7 @@ local function onLoaded(player: Player, data: any)
 		buy = { tokens = 5, at = now },
 		cancelled = false,
 		region = regionOf(data),
+		acts = {},
 		batch = {},
 		coins = {},
 		earned = data.stats.coinsEarned,
@@ -678,6 +707,12 @@ local function onTrack(player: Player, kind: string, name: string)
 		return
 	end
 	count(player, "panel_opened", { a_panel = name })
+	st.menu = nil
+	if #Funnel.PANELS[name] > 0 then
+		local menu = { name = name, at = os.clock(), run = newRun({ a_menu = name }) }
+		st.menu = menu
+		advance(player, "Menus", menu.run, 1)
+	end
 	st.shop = nil
 	if name == "ShopPanel" then
 		st.shop = newRun({ a_region = st.region, b_session = Funnel.timeBand(sessionSeconds(st)) })

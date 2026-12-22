@@ -385,6 +385,7 @@ return {
 		bounce = 0.4, -- per wobble
 		bounces = 3, -- one after it lands, the rest crack it open after the last rank-up
 		tremble = 0.4, -- held breath before the burst: the number runs up to the full odds
+		multiply = 0.9, -- the luck total flies into the number and multiplies it (only with odds and luck: Progress.luckScore)
 		leap = 0.6, -- the fish jumps out of the shell
 		charge = 0.5, -- per tag the egg passes on the way to the real one
 		suspense = 1.1, -- Legendary and up: the lights go down just before it bursts
@@ -411,6 +412,9 @@ return {
 	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return (user kept 25%, 2026-12-21)
 
 	luck = { cap = 15 },
+
+	-- a Roblox friend in the same server (FriendService): income x coins, once, however many friends (user call 2026-12-22)
+	friends = { coins = 1.25 },
 
 	-- server-wide timed events from os.time, same on every server (Formulas.eventWindow)
 	events = {

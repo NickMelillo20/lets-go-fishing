@@ -55,6 +55,32 @@ function LureTile.picture(label: ImageLabel, id: string): boolean
 	return true
 end
 
+-- The luck clover right before (side -1) or after (1) the centered text of a label, as high as the text; it follows the
+-- text. Shares of the label, so a UIScale on the label does not push it away.
+function LureTile.clover(label: TextLabel, side: number): ImageLabel
+	local icon = Ui.make("ImageLabel", {
+		AnchorPoint = Vector2.new(if side < 0 then 1.12 else -0.12, 0.5),
+		BackgroundTransparency = 1,
+		SizeConstraint = Enum.SizeConstraint.RelativeYY,
+		ZIndex = label.ZIndex,
+		Parent = label,
+	})
+	LureTile.picture(icon, "charms")
+	local function place()
+		local text, all = label.TextBounds, label.AbsoluteSize
+		icon.Visible = text.X > 0 and all.X > 0 and all.Y > 0
+		if icon.Visible then
+			local high = math.min(1, text.Y / all.Y)
+			icon.Size = UDim2.fromScale(high, high)
+			icon.Position = UDim2.fromScale(0.5 + side * text.X / all.X / 2, 0.5)
+		end
+	end
+	label:GetPropertyChangedSignal("TextBounds"):Connect(place)
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+	place()
+	return icon
+end
+
 -- The empty tile. props: any Frame property (Size, Position, LayoutOrder, Parent, ...). Default 40 px square.
 function LureTile.plate(main: Color3, dark: Color3, props: { [string]: any }?, rich: number?): Frame
 	local level = rich or 0

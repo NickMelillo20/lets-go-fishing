@@ -6,8 +6,10 @@ The client reports only two things (remote `Track`: a panel opened, the odds of 
 the name against a fixed list and the rate, and treats it as untrusted: an exploiter can fake those two events.
 
 ## Set up by hand in Creator Hub (once data has arrived, up to 24 h after the first publish)
-1. Analytics > Funnels: add one tab for each of `FishingLoop`, `PondVisit`, `Shop`, `Rods`, `Upgrades`, `Regions` and,
-   if it is not there yet, `RobuxPurchase`. That is 8 funnels with Onboarding; Roblox allows 10, so 2 are free.
+1. Analytics > Funnels: add one tab for each of `FishingLoop`, `PondVisit`, `Shop`, `Rods`, `Upgrades`, `Regions`,
+   `Actions`, `Menus` and, if it is not there yet, `RobuxPurchase`. That is 10 funnels with Onboarding, the maximum.
+   `Actions`: every player action, step 1 / 2 / 3 / 4 = the 1st / 2nd / 5th / 20th action of that area in a play session.
+   Break down by custom field 1 (area) or 2 (action). `Menus`: break down by custom field 1 (menu).
 2. `Upgrades`: always break down or filter by custom field 1 (the track). Without it all six tracks are mixed.
 3. Analytics > Explore: pick the event, then the aggregation. **Use Sum, not Count**, for every event marked "batched".
 4. To see events within minutes: the View Events button on the Funnels, Economy and Explore pages.
@@ -18,13 +20,13 @@ From https://create.roblox.com/docs/production/analytics/event-types :
 | Limit | Roblox | We use |
 | --- | --- | --- |
 | Calls per minute | 120 + 20 x players | at most 20 x players, plus a burst of 60 |
-| Custom event names | 100 | 40 |
-| Funnels | 10 | 8 |
+| Custom event names | 100 | 41 |
+| Funnels | 10 | 10 |
 | Steps per funnel | 100 | 47 at most (Upgrades) |
 | Custom fields per event | 3 | 3 |
 | Field combinations in the whole game | 8,000, then "Other" | about 5,000 (estimate, in `Funnel.EVENTS`) |
 | Economy item skus | 100, then "Other" | 11 |
-| Funnel sessions kept per player and funnel | 10 latest | 6 for Upgrades, 1 for Rods and Regions |
+| Funnel sessions kept per player and funnel | 10 latest | 10 for Actions (one per area), 6 for Upgrades, 1 for Rods and Regions |
 
 No page gives a maximum name length; we cut at 50 characters. The API reference forbids commas, quotes and newlines in
 some names, so `Funnel.clean` removes them everywhere. The docs do not say if "players" means one server or the whole

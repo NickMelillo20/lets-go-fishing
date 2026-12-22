@@ -24,6 +24,7 @@ local ChristmasPanel = require(script.Parent.ChristmasPanel)
 local RewardsPanel = require(script.Parent.RewardsPanel)
 local QuestPanel = require(script.Parent.QuestPanel)
 local SettingsPanel = require(script.Parent.SettingsPanel)
+local GiftCard = require(script.Parent.GiftCard)
 local PlaytimePanel = require(script.Parent.PlaytimePanel)
 local ProfilePanel = require(script.Parent.ProfilePanel)
 local FishPanel = require(script.Parent.FishPanel)
@@ -76,10 +77,23 @@ Ui.make("ImageLabel", { -- your own face
 	Size = UDim2.fromOffset(TOP - 8, TOP - 8),
 	Parent = topButton("Profile", 3, Ui.toggle("ProfilePanel", ProfilePanel.open)),
 }, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
--- playtime gift: counts down to the next one, then turns green and reads CLAIM!
+-- playtime gift: a pink bar fills up to the next one, then the button turns green, wiggles and reads CLAIM!
 local giftButton = topButton("PlaytimeGift", 4, Ui.toggle("PlaytimePanel", PlaytimePanel.open))
 giftButton.Size = UDim2.fromOffset(128, TOP)
 giftButton.Visible = false
+local GIFT_PINK = Color3.fromHex("#FF6FB5")
+local giftStroke = Ui.make("UIStroke", {
+	Color = GIFT_PINK,
+	Thickness = 3,
+	ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+	Parent = giftButton,
+})
+local giftFill = Ui.make("Frame", { -- grows from the left, in the button's own round shape
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = GIFT_PINK,
+	Parent = giftButton,
+}, { Ui.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+local giftGradient = Ui.make("UIGradient", { Parent = giftFill })
 topIcon(giftButton, "gift")
 local giftCaption = Ui.label("", {
 	Position = UDim2.fromOffset(TOP, 10),
@@ -87,6 +101,7 @@ local giftCaption = Ui.label("", {
 	Parent = giftButton,
 })
 local giftReady = false
+GiftCard.start(giftButton)
 
 -- top right: the Lucky Waters chip, boost timers under it
 local topRight = Ui.make("Frame", {
@@ -343,6 +358,12 @@ RunService.RenderStepped:Connect(function()
 			if Ui.calm() then 0 else 0.15 + 0.15 * math.sin(os.clock() * math.pi * 2)
 		)
 		else TOP_COLOR
+	local giftW = os.clock() % 2.5
+	giftButton.Rotation = if giftReady
+			and giftW < 0.7
+			and not Ui.calm()
+		then 7 * math.sin(giftW * math.pi * 8) * (1 - giftW / 0.7)
+		else 0
 	-- gentle 2 s pulse on the Lucky chip while the event is live
 	luckyScale.Scale = if luckyActive and not Ui.calm() then 1 + 0.04 * math.sin(os.clock() * math.pi) else 1
 	-- almost at the next region: a quicker 1 s pulse on the zone bar
@@ -728,9 +749,11 @@ local function onData(d: any)
 	end
 	firstSync = false
 	baseCoins = d.coins
-	rate = AnimalStats.playerRate(d) * Progress.boostMult(d, "coins", os.time())
+	local withFriend = Players.LocalPlayer:GetAttribute("WithFriend") == true
+	rate = AnimalStats.playerRate(d) * Progress.coinMult(d, os.time(), withFriend)
 	syncedAt = os.clock()
-	rateLabel.Text = `+{NumberFormat.short(rate)}/s`
+	local friendGold = if withFriend then ` 👥 +{math.floor((Economy.friends.coins - 1) * 100 + 0.5)}%` else ""
+	rateLabel.Text = `+{NumberFormat.short(rate)}/s{friendGold}`
 	Sfx.setVolumes(d.settings.music, d.settings.sfx)
 	-- reach chip: growth since the last sync means the player is training at the pond
 	if lastReach and d.reach > lastReach then
@@ -755,6 +778,11 @@ local function onData(d: any)
 	lastExtra = extra
 end
 State.Changed:Connect(onData)
+Players.LocalPlayer:GetAttributeChangedSignal("WithFriend"):Connect(function()
+	if State.data then
+		onData(State.data)
+	end
+end)
 State.Changed:Connect(function()
 	if eventButton then
 		local have, total = ChristmasPanel.progress()
@@ -792,6 +820,15 @@ task.spawn(function()
 			local ready, nextIn, allDone = PlaytimePanel.status()
 			giftReady = ready
 			giftButton.Visible = not allDone
+			giftStroke.Color = if ready then Color3.new(1, 1, 1) else GIFT_PINK
+			giftFill.Visible = not ready
+			local part = math.clamp(PlaytimePanel.progress(), 0.001, 0.998)
+			giftGradient.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.25),
+				NumberSequenceKeypoint.new(part, 0.25),
+				NumberSequenceKeypoint.new(part + 0.001, 1),
+				NumberSequenceKeypoint.new(1, 1),
+			})
 			giftCaption.Text = if ready then "CLAIM!" elseif nextIn then clock(math.max(0, math.ceil(nextIn))) else ""
 			-- the cast meter / dive / reveal own the screen: hide the goal so it never touches the meter's region tag
 			local playerGui = Players.LocalPlayer:FindFirstChild("PlayerGui")
@@ -815,7 +852,7 @@ task.spawn(function()
 			zoneBar.Visible = atPond and not casting
 			local event = if luckyActive then Economy.events.lucky.luck else 1
 			local passLuck = Players.LocalPlayer:GetAttribute("PassLuck") or 1
-			-- usual total of the player's own lures (paid ones are player attributes) x their luck sources
+			-- the usual total of the player's own lures (paid ones are player attributes) x their luck sources
 			local usual = Progress.lureLuck(Progress.lures(d, Players.LocalPlayer:GetAttributes()))
 			luckStat.Text = `x{NumberFormat.short(usual * Progress.luckBonus(d, now, passLuck, event))}`
 			luckStatNote.Text = "luck"

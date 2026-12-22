@@ -10,6 +10,7 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
+local PrismaticOdds = require(ReplicatedStorage.Shared.Config.PrismaticOdds)
 local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
 local Shines = require(ReplicatedStorage.Shared.Config.Shines)
 local Grades = require(ReplicatedStorage.Shared.Config.Grades)
@@ -39,11 +40,11 @@ local function oddsClimb(c: any, animal: any): { number }
 		mutations = c.mutations or Mutations,
 		sizes = c.sizes or Sizes,
 		-- a paid egg: the variant is certain, so it adds nothing
-		shine = if c.bonus then 1 else Genetics.shineChance(Shines, animal.shine, 1),
+		shine = if c.bonus then 1 else Genetics.shineOrRarer(Shines, animal.shine),
 	}, animal)
 end
 
-local ANNOUNCE_SHARE = 0.05 -- a tier announces only where it is at most 1 in 20 of the region's catches
+local ANNOUNCE_SHARE = 0.05 -- a fish announces only if it is at most 1 in 20 of its region's catches
 
 local HatchService = {}
 
@@ -60,26 +61,31 @@ local function rollLures(data: any): { Lures.Rolled }
 end
 
 -- The egg's own quality roll (variant, size, mutation), made at hatch and hidden until the egg pops.
--- The player's lures are rolled first and their total is its luck (Config/Lures.quality). prismatic = a Prismatic Egg:
+-- The player's lures are rolled first. Their total x the luck pieces of the catch is its luck: better odds
+-- (Config/Lures.quality) and, from x10 on, something certain (Config/Lures.sure). prismatic = a Prismatic Egg:
 -- the lures move the boosted tables of its shop card (Progress.prismaticQuality), which shows the odds over every roll.
--- shineMult (Super Lucky Cast) multiplies the shine chances.
+-- shineMult multiplies the shine chances (event fish: they have no luck pieces, only the cast grade).
 -- New players (no Shiny yet) get a sure Shiny by catch Economy.firstShiny.sure,
 -- or on their first Super Lucky Cast (sure = true).
 function HatchService.rollQuality(
 	data: any,
 	shineMult: number?,
 	sure: boolean?,
-	prismatic: boolean?
+	prismatic: boolean?,
+	pieces: { Progress.LuckPiece }?
 ): {
 	shine: string,
 	size: string,
 	mutation: string,
 	grade: string,
 	lures: { Lures.Rolled }?,
+	sure: string?, -- Config/Lures.sure text
 }
 	local newbie = data and data.stats.shinyFinds == 0
 	local lures = if data == nil then nil else rollLures(data)
-	local luck = if lures then Progress.lureQuality(data, lures) else nil
+	local total = Progress.luckTotal(lures, if prismatic then nil else pieces)
+	local luck = if lures then Lures.quality(total, LureConfig.quality) else nil
+	local sureOf = if lures and not prismatic then Lures.sure(LureConfig.sure, total) else nil
 	local egg = if prismatic then Progress.prismaticQuality(luck or 1) else nil
 	local q: any = Genetics.rollQuality(
 		Shines,
@@ -89,9 +95,11 @@ function HatchService.rollQuality(
 		shineMult or 1,
 		nextNumber,
 		if egg then nil else luck, -- the egg's tables already have it
-		if data then AnimalStats.prismaticMult(data) else 1
+		if data then AnimalStats.prismaticMult(data) else 1,
+		sureOf
 	)
 	q.lures = lures
+	q.sure = if sureOf then sureOf.text else nil
 	if newbie and q.shine == "None" and (sure or data.stats.hatches + 1 >= Economy.firstShiny.sure) then
 		q.shine = "Shiny"
 	end
@@ -113,10 +121,11 @@ function HatchService.candidate(
 	local egg = AnimalStats.egg[eggId]
 	-- a Prismatic Egg rolls on the odds its shop card shows: no index boost there
 	local found = if entries then nil else AnimalStats.foundIn(data, egg)
+	local odds: any = if entries then PrismaticOdds[eggId] else egg
 	local r = Genetics.rollHatch({
-		speciesWeights = egg.species,
+		speciesWeights = odds.species,
 		speciesRarity = AnimalStats.speciesRarity,
-		rarityWeights = egg.rarityWeights,
+		rarityWeights = odds.rarityWeights,
 		rarities = Rarities,
 		mutations = Mutations,
 		sizes = Sizes,
@@ -135,6 +144,7 @@ function HatchService.candidate(
 		luck = luck,
 		shineMult = shineMult or 1,
 		entries = entries, -- nil for a normal catch
+		species = if entries then odds.species else nil,
 	}
 end
 
@@ -203,7 +213,8 @@ end
 -- Save a hooked species: rolls its quality (unless given), new uid, pity, stats, index.
 -- No yields: the caller's commit stays atomic.
 function HatchService.commit(data: any, c: any, quality: any?): any
-	local q = quality or HatchService.rollQuality(data, c.shineMult, c.super, c.prismatic)
+	local q = quality
+		or HatchService.rollQuality(data, if c.pieces then 1 else c.shineMult, c.super, c.prismatic, c.pieces)
 	local animal = {
 		species = c.animal.species,
 		rarity = c.animal.rarity,
@@ -222,6 +233,7 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 	local odds = climb[#climb]
 	local uid = HttpService:GenerateGUID(false)
 	data.animals[uid] = animal
+	AnimalStats.refreshEggs(data)
 	local order = AnimalStats.rarity[animal.rarity].order
 	if not c.bonus and not c.event then -- a bought egg or an event catch does not use up (or reset) your pity
 		data.pity = Genetics.nextPity(Economy.pity, data.pity, order)
@@ -280,6 +292,7 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		oneIn = odds, -- odds at x1 luck (oddsClimb)
 		climb = climb, -- the numbers the hatch counts through, the last one is oneIn
 		lures = q.lures, -- { { id, mult } } in shown order: the roll behind this quality; nil for a Christmas Egg
+		sure = q.sure, -- what that luck made certain, shown in the luck roll
 		luck = c.pieces, -- Progress.luckPieces of the species roll; total shown = lures x these
 		quality = { shine = q.shine, size = q.size, mutation = q.mutation, grade = q.grade },
 		newShine = new,
@@ -328,11 +341,11 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 			end
 			local rarity = AnimalStats.rarity[res.animal.rarity]
 			local shine = AnimalStats.shine[res.animal.shine]
-			-- the region's bulk tiers never announce (from region 12 on almost every catch is Legendary)
+			-- only the rarest animals of a region announce, by their own chance: deep down the tier alone says little
 			local home = AnimalStats.speciesRegion[res.animal.species] -- nil: the Christmas Tree, always news
 			local rareHere = if res.christmasEgg
 				then 1 / res.oneIn <= ANNOUNCE_SHARE
-				else home == nil or AnimalStats.tierShare(home, res.animal.rarity) <= ANNOUNCE_SHARE
+				else home == nil or home.species[res.animal.species] / 100 <= ANNOUNCE_SHARE
 			if (rarity.announce ~= "none" and rareHere) or shine.indexAs == "Prismatic" then
 				-- shortcut: "global" announces only to this server; cross-server needs MessagingService (post-MVP)
 				local news = {

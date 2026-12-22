@@ -4,6 +4,7 @@ local Sizes = require("../src/shared/Config/Sizes")
 local Grades = require("../src/shared/Config/Grades")
 local Species = require("../src/shared/Config/Species")
 local Eggs = require("../src/shared/Config/Eggs")
+local PrismaticOdds = require("../src/shared/Config/PrismaticOdds")
 local Shines = require("../src/shared/Config/Shines")
 local Quests = require("../src/shared/Config/Quests")
 local Cosmetics = require("../src/shared/Config/Cosmetics")
@@ -177,25 +178,27 @@ return function(test)
 				-- a tier is rolled only if the region has a species of it
 				assert(((egg.rarityWeights[r.id] or 0) > 0) == (mix[i][k] > 0), `{egg.id}: {r.id} weight`)
 			end
-			-- Secrets: about their share of the 8 animals (1 = 12%, 4 = 48%; user playtest 2026-12-21: rare fish must be seen)
-			local secret = egg.rarityWeights.Secret or 0
-			assert(math.abs(secret - (n.Secret or 0) * 12) < 1e-6, `{egg.id}: Secret share {secret}`)
-			assert(egg.rarityWeights.Legendary == 0 or egg.rarityWeights.Legendary >= 3, `{egg.id}: Legendary too rare`)
-			assert(egg.rarityWeights.Mythic == 0 or egg.rarityWeights.Mythic >= 4, `{egg.id}: Mythic too rare`)
-			-- every other tier is at most as common as the cheaper tier below it
-			local prev = math.huge
-			for _, r in Rarities do
-				local w = egg.rarityWeights[r.id] or 0
-				if r.id ~= "Secret" and w > 0 then
-					assert(w <= prev + 1e-9, `{egg.id}: {r.id} more common than the tier below`)
-					prev = w
-				end
-			end
 			table.sort(list, function(a, b)
 				return a.baseIncome < b.baseIncome
 			end)
 			for k = 2, #list do
 				assert(order[list[k].rarity] >= order[list[k - 1].rarity], `{list[k].id}: rarer = more income`)
+			end
+			-- one curve everywhere: a tail nobody is stuck on, and a best fish that is a real event
+			local best = egg.species[list[#list].id]
+			assert(best >= 0.4 and best <= 2.5, `{egg.id}: best fish {best}%`)
+			assert(egg.species[list[1].id] <= 40, `{egg.id}: too much of one fish`)
+			local paid = PrismaticOdds[egg.id]
+			for id in egg.species do
+				assert((paid.species[id] or 0) > 0, `{id} is not in the Prismatic Egg table`)
+			end
+			local tiers = {}
+			for id, w in paid.species do
+				assert(egg.species[id], `{id} is in the wrong Prismatic Egg table`)
+				tiers[byId[id].rarity] = (tiers[byId[id].rarity] or 0) + w
+			end
+			for tier, w in paid.rarityWeights do
+				assert(math.abs(w - (tiers[tier] or 0)) < 1e-6, `{egg.id}: Prismatic Egg {tier}`)
 			end
 		end
 		for _, s in Species do
@@ -217,14 +220,14 @@ return function(test)
 
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
-			Clownfish = { 32.8, 2 },
-			Piggyfin = { 22.1, 3 },
-			Pufferfish = { 13.1, 5 },
-			Cluckfish = { 13.8, 15 },
-			Lionfish = { 6.2, 20 },
-			MooShark = { 5, 30 },
-			GoldenMantaRay = { 4, 45 },
-			SeaUnicorn = { 3, 100 },
+			Clownfish = { 33, 2 },
+			Piggyfin = { 22.5, 3 },
+			Pufferfish = { 15.5, 5 },
+			Cluckfish = { 10.8, 15 },
+			Lionfish = { 7.3, 20 },
+			MooShark = { 4.9, 30 },
+			GoldenMantaRay = { 3.5, 45 },
+			SeaUnicorn = { 2.5, 100 },
 		}
 		local byId = {}
 		for _, s in Species do

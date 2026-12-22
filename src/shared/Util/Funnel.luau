@@ -72,6 +72,7 @@ Funnel.EVENTS = {
 	robux_purchase = 30,
 	setting_changed = 10,
 	plot_visit = 1,
+	feedback_sent = 1,
 	-- session
 	session_start = 32,
 	session_last_action = 200,
@@ -100,6 +101,8 @@ Funnel.FUNNELS = {
 	PondVisit = { "entered_pond", "stayed_30s", "boost_offered", "boost_claimed" },
 	Shop = { "shop_opened", "buy_pressed", "purchased" },
 	RobuxPurchase = { "buy_pressed", "purchased" },
+	Actions = { "did_once", "did_twice", "did_5_times", "did_20_times" }, -- TIMES
+	Menus = { "menu_opened", "did_something" },
 }
 -- Funnels whose steps come from the config: Rods (28, one per rod bought), Upgrades (level_1..), Regions (16).
 Funnel.GROWING = { "Rods", "Upgrades", "Regions" }
@@ -114,23 +117,62 @@ Funnel.TRACKS = {
 	plants = "plants",
 }
 
--- Panels the client may report as opened (their ScreenGui names).
-Funnel.PANELS = {
-	ChristmasPanel = true,
-	FeedbackPanel = true,
-	AquariumPanel = true,
-	FishPanel = true,
-	IndexPanel = true,
-	InventoryPanel = true,
-	PlaytimePanel = true,
-	ProfilePanel = true,
-	QuestPanel = true,
-	RewardsPanel = true,
-	RodPanel = true,
-	SettingsPanel = true,
-	ShopPanel = true,
-	UpgradePanel = true,
+-- Every player action -> its area. Funnel "Actions": one funnel session per area and play session (Roblox keeps the 10
+-- latest of a player, so at most 10 areas), steps = the TIMES-th action in it, breakdown fields = area and action.
+-- tests/funnel.spec.luau: every event that is not in PASSIVE and is counted for a player has an area.
+Funnel.AREAS = {
+	cast = "fishing",
+	region_pick = "fishing",
+	fish_picked = "fishing",
+	fish_got_away = "fishing",
+	dive_closed = "fishing",
+	hatch = "fishing",
+	super_cast = "fishing",
+	free_item_claimed = "fishing",
+	pond_visit = "pond",
+	pond_boost = "pond",
+	tank_change = "tank",
+	fish_sold = "selling",
+	catch_outcome = "selling",
+	rod_bought = "rods",
+	rod_equipped = "rods",
+	upgrade_bought = "upgrades",
+	upgrade_refused = "upgrades",
+	quest_claimed = "rewards",
+	daily_claimed = "rewards",
+	playtime_claimed = "rewards",
+	milestone_claimed = "rewards",
+	cosmetic_equipped = "rewards",
+	shop_item_viewed = "shop",
+	buy_pressed = "shop",
+	buy_cancelled = "shop",
+	robux_purchase = "shop",
+	panel_opened = "menus",
+	setting_changed = "social",
+	plot_visit = "social",
+	feedback_sent = "social",
 }
+Funnel.TIMES = { 1, 2, 5, 20 }
+
+-- Panels the client may report as opened (their ScreenGui names) -> the areas a player can act in from there.
+-- Funnel "Menus": opened, then an action in one of them within MENU_SECONDS. {} = only for reading, no funnel.
+Funnel.PANELS = {
+	ChristmasPanel = { "shop" },
+	FeedbackPanel = { "social" },
+	AquariumPanel = { "upgrades", "tank" },
+	FishPanel = { "tank", "selling" },
+	IndexPanel = {},
+	InventoryPanel = { "tank", "selling" },
+	PlaytimePanel = { "rewards" },
+	ProfilePanel = {},
+	QuestPanel = { "rewards" },
+	RewardsPanel = { "rewards" },
+	RodPanel = { "rods" },
+	SettingsPanel = { "social" },
+	ShopPanel = { "shop" },
+	UpgradePanel = { "upgrades" },
+} :: { [string]: { string } }
+Funnel.MENU_SECONDS = 120
 
 local INDEX: { [string]: number } = {}
 for i, name in Funnel.STEPS do

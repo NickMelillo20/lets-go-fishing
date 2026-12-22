@@ -55,6 +55,7 @@ type Stage = {
 	screen: ScreenGui,
 	lures: { Lures.Rolled },
 	pieces: { Progress.LuckPiece },
+	sure: string?, -- what this luck makes certain (result.sure)
 	seconds: number,
 	pace: { intro: number, first: number, lure: number, piece: number, outro: number },
 	calm: boolean,
@@ -233,6 +234,7 @@ end
 
 local LuckRoll = {}
 
+LuckRoll.times = times
 LuckRoll.DOCK_Y = 0.205 -- the bottom edge of the docked total (share of the screen); HatchStage keeps the odds number under it
 
 -- Yields until the total has docked. Returns the function that keeps it hopping; call it every frame.
@@ -256,10 +258,11 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 	})
 	local totalScale = Ui.make("UIScale", { Parent = total })
 	local function setTotal(value: number)
-		total.Text = `🍀 Luck {times(value)} 🍀`
+		total.Text = `Luck {times(value)}`
 		total.TextColor3 = heat(value)
 	end
 	setTotal(1)
+	local rolling = { LureTile.clover(total, -1), LureTile.clover(total, 1) } -- until the total slams
 
 	-- the same sums as Progress.luckSeconds
 	local slots: { Slot } = {}
@@ -280,10 +283,23 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 	local full = at + pace.outro
 	local slamAt = at + FLY + 0.02
 	local dockAt = full - 0.3
+	-- what this much luck makes certain (Config/Lures.sure), under the slammed total
+	local sure = if stage.sure
+		then Ui.label(`SURE: {stage.sure}!`, {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, SLAM_Y + 0.17),
+			Size = UDim2.fromScale(0.8, 0.065),
+			TextColor3 = Ui.colors.accent,
+			Visible = false,
+			ZIndex = 6,
+			Parent = screen,
+		})
+		else nil
+	local sureScale = if sure then Ui.make("UIScale", { Parent = sure }) else nil
 
 	local product, bumpAt, bump, slammed = 1, -1, 0, false
 	local power = 0 -- 0..1: how much luck, x1 to x128. Sizes the docked text and its hops
-	local clovers: { TextLabel } = {}
+	local clovers: { ImageLabel } = {}
 	-- the docked text in pixels: as high as its band allows, as wide as the screen allows. Returns the screen and the height.
 	local function fit(): (Vector2, number)
 		local view, wide = screen.AbsoluteSize, #total.Text * LETTER
@@ -295,17 +311,16 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 		if #clovers == 0 then
 			total.Text = `Luck {times(product)}`
 			for side = -1, 1, 2 do
-				local clover = Ui.make("TextLabel", { -- beside the text, not in it: the rainbow would dye them
+				local clover = Ui.make("ImageLabel", { -- beside the text, not in it: the rainbow would dye them
 					AnchorPoint = Vector2.new(0.5, 0.5),
 					Position = UDim2.new(0.5, 0, 0.5, 0),
 					Size = UDim2.fromScale(1, 1),
 					SizeConstraint = Enum.SizeConstraint.RelativeYY,
 					BackgroundTransparency = 1,
-					Text = "🍀",
-					TextScaled = true,
 					ZIndex = 6,
 					Parent = total,
 				})
+				LureTile.picture(clover, "charms")
 				table.insert(clovers, clover)
 				local _, h = fit()
 				clover.Position = UDim2.new(0.5, side * (#total.Text * LETTER / 2 + 0.75) * h, 0.5, 0)
@@ -394,6 +409,9 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 			slammed = true
 			power = math.clamp(math.log(math.max(product, 1), 2) / 7, 0, 1)
 			total.Text = times(product)
+			for _, icon in rolling do
+				icon:Destroy()
+			end
 			total.Size = UDim2.fromScale(0.38, 0.1) -- x2.4 below: the longest total still fits a narrow screen
 			for _, s in slots do
 				s.fly.Visible = false
@@ -439,6 +457,11 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 				total.Position = UDim2.fromScale(0.5, SLAM_Y)
 			end
 			row.BackgroundTransparency = lerp(0.5, 1, dock)
+			if sure and sureScale then
+				local since = t - slamAt - 0.15
+				sure.Visible = since >= 0 and dock == 0
+				sureScale.Scale = if calm then 1 else 1 + 0.8 * math.exp(-14 * math.max(0, since))
+			end
 		else
 			local settle = math.clamp(t / pace.intro, 0, 1) ^ 2
 			total.Position = UDim2.fromScale(0.5, if calm then TOTAL_Y else lerp(0.4, TOTAL_Y, settle))
@@ -448,11 +471,19 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 		end
 	end)
 	row:Destroy()
+	if sure then
+		sure:Destroy()
+	end
 
 	-- docked: it hops from foot to foot under the black bar for the rest of the hatch, higher with more luck.
 	-- card = the fish's name is on screen: a little smaller and higher, clear of it.
 	local last, small = os.clock(), 0
-	return function(now: number, card: boolean)
+	-- dive = it leaves the dock and flies into the odds number at `at` (px), k 0..1; gone at 1.
+	return function(now: number, card: boolean, dive: { at: Vector2, k: number }?)
+		if dive and dive.k >= 1 then
+			total.Visible = false
+			return
+		end
 		local dt = now - last
 		last = now
 		local view, h = fit()
@@ -479,6 +510,11 @@ function LuckRoll.play(stage: Stage): (now: number, card: boolean) -> ()
 		end
 		totalScale.Scale = size
 		total.Position = UDim2.fromOffset(view.X / 2, middle - up)
+		if dive then -- a short wind-up, then it shoots in
+			local e = dive.k * dive.k * (2.6 * dive.k - 1.6)
+			total.Position = UDim2.fromOffset(lerp(view.X / 2, dive.at.X, e), lerp(middle - up, dive.at.Y, e))
+			totalScale.Scale = size * (1 + 0.5 * math.sin(dive.k * math.pi))
+		end
 		if rainbow then
 			local keys = {}
 			for i = 0, 6 do

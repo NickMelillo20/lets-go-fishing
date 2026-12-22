@@ -82,6 +82,51 @@ function PlaytimePanel.status(): (boolean, number?, boolean)
 	return ready, nextIn, allDone
 end
 
+-- The gift to show next: (index or nil when all are claimed, ready to claim, seconds left)
+function PlaytimePanel.nextGift(): (number?, boolean, number)
+	local d = State.data
+	if d == nil or d.playtime == nil then
+		return nil, false, 0
+	end
+	local ready = Progress.playtimeClaimable(d)[1]
+	if ready then
+		return ready, true, 0
+	end
+	for i, tier in Economy.playtime do
+		if not claimedAt(d, i) then
+			return i, false, math.max(0, tier.at - played())
+		end
+	end
+	return nil, false, 0
+end
+
+PlaytimePanel.clock = clock
+
+-- 0 to 1: how far from the gift before it to the next one
+function PlaytimePanel.progress(): number
+	local i, ready, left = PlaytimePanel.nextGift()
+	if i == nil or ready then
+		return 1
+	end
+	local from = if i > 1 then Economy.playtime[i - 1].at else 0
+	return 1 - left / (Economy.playtime[i].at - from)
+end
+
+-- "2x Luck 5 min + 500 m Reach"
+function PlaytimePanel.rewardText(i: number): string
+	local tier = Economy.playtime[i] :: any
+	local text = Progress.describeGrants(tier.boost)
+	return if tier.reach then `{text} + {tier.reach} m Reach` else text
+end
+
+function PlaytimePanel.claim(i: number)
+	local remote = remotes:FindFirstChild("ClaimPlaytime") :: RemoteEvent?
+	if remote then
+		remote:FireServer(i)
+		Sfx.play("quest_done")
+	end
+end
+
 local function card(list: Instance, i: number, tier: any, d: any, isNext: boolean): GuiObject?
 	local claimed = claimedAt(d, i)
 	local ready = not claimed and table.find(Progress.playtimeClaimable(d), i) ~= nil
@@ -149,12 +194,8 @@ local function card(list: Instance, i: number, tier: any, d: any, isNext: boolea
 	elseif ready then
 		local b: TextButton
 		b = Ui.button("CLAIM!", Ui.colors.good, function()
-			local remote = remotes:FindFirstChild("ClaimPlaytime") :: RemoteEvent?
-			if remote then
-				remote:FireServer(i)
-				Sfx.play("quest_done")
-				b.Interactable = false -- the server's sync re-renders the card
-			end
+			PlaytimePanel.claim(i)
+			b.Interactable = false -- the server's sync re-renders the card
 		end, slot)
 		table.insert(pulses, Ui.make("UIScale", { Parent = frame }))
 		return b

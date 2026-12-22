@@ -157,6 +157,32 @@ return function(test)
 		end
 	end)
 
+	test("funnel: every player action has a funnel, in at most 10 areas", function()
+		local areas, n, counted = {}, 0, {}
+		for _, area in Funnel.AREAS do
+			n += if areas[area] then 0 else 1
+			areas[area] = true
+		end
+		assert(n <= 10, "Roblox keeps the 10 latest funnel sessions of a player")
+		assert(#Funnel.FUNNELS.Actions == #Funnel.TIMES)
+		local dir = "src/server/Services"
+		for _, file in fs.readDir(dir) do
+			for name in string.gmatch(fs.readFile(`{dir}/{file}`), 'count%(%s*player,%s*"([%w_]+)"') do
+				counted[name] = true
+				assert(Funnel.PASSIVE[name] or Funnel.AREAS[name], `{file}: {name} has no area`)
+			end
+		end
+		local source = fs.readFile(`{dir}/AnalyticsService.luau`)
+		for name in Funnel.AREAS do
+			assert(counted[name] or string.find(source, `"{name}"`, 1, true), `{name} never happens`)
+		end
+		for panel, list in Funnel.PANELS do
+			for _, area in list do
+				assert(areas[area], `{panel}: {area}`)
+			end
+		end
+	end)
+
 	test("funnel: clean drops what Roblox refuses", function()
 		assert(Funnel.clean("a,b\"c'd\r\ne") == "abcde")
 		assert(#Funnel.clean(string.rep("x", 80)) == 50)

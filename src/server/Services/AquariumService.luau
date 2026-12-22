@@ -197,7 +197,8 @@ function AquariumService.accrue(player: Player)
 	end
 	local now = os.time()
 	-- shortcut: the coin boost applies to the whole interval since lastCollect (at most ~1 s off at expiry)
-	local earned = Formulas.accrued(rates[player] or 0, data.lastCollect, now) * Progress.boostMult(data, "coins", now)
+	local earned = Formulas.accrued(rates[player] or 0, data.lastCollect, now)
+		* Progress.coinMult(data, now, player:GetAttribute("WithFriend") == true)
 	data.lastCollect = now
 	if earned > 0 then
 		data.coins += earned

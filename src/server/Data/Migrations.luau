@@ -3,7 +3,7 @@
 -- A save shape change: append a step, bump CURRENT and Template.schemaVersion, add a test.
 -- A step that changes the shape of an animal must walk data.lost as well as data.animals.
 
-local CURRENT = 11
+local CURRENT = 12
 
 -- Takes species not in `known` (set of Config/Species ids) out of play. Their animals are parked, never deleted:
 -- they move to data.lost ([uid] = animal, server-only) and leave the tank (slot and spot). A parked animal whose
@@ -176,6 +176,13 @@ local steps: { [number]: (data: any, known: { [string]: any }?) -> () } = {
 	-- 10 -> 11: Christmas Egg tokens (Robux)
 	[10] = function(data)
 		data.christmasEggs = data.christmasEggs or 0
+	end,
+	-- 11 -> 12: "1 in X" counts only the lucky parts now (Genetics.oddsClimb), so a record on the old scale could never be
+	-- beaten. DataService sets it again from the animals the player owns (AnimalStats.restoreRecord). User 2026-12-22.
+	[11] = function(data)
+		if data.stats then
+			data.stats.bestOdds, data.stats.bestOddsSpecies = 0, ""
+		end
 	end,
 }
 

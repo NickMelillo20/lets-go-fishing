@@ -9,23 +9,23 @@ Current values. `docs/GOLD_PRICES.xlsx` lists every coin price: edit its yellow 
 | Region | 1st (cheapest) | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th (rarest) |
 |---|---|---|---|---|---|---|---|---|
 | Coral Cove | 2 | 3 | 5 | 15 | 20 | 30 | 45 | 100 |
-| Kelpwood Forest | 15 | 18 | 25 | 35 | 40 | 60 | 120 | 300 |
-| Sapphire Reef | 45 | 50 | 70 | 100 | 120 | 170 | 350 | 850 |
-| Sunken Shipwreck | 150 | 180 | 250 | 350 | 400 | 600 | 1,200 | 3,000 |
-| Twilight Waters | 600 | 700 | 950 | 1,400 | 1,600 | 2,500 | 4,500 | 12,000 |
-| Midnight Trench | 2,000 | 2,500 | 3,500 | 4,500 | 5,500 | 8,000 | 16,000 | 40,000 |
-| Abyssal Kingdom | 8,500 | 9,500 | 12,000 | 19,000 | 20,000 | 30,000 | 60,000 | 160,000 |
-| The Forgotten Deep | 35,000 | 45,000 | 60,000 | 85,000 | 95,000 | 140,000 | 300,000 | 700,000 |
-| Magma Rift | 140,000 | 170,000 | 250,000 | 350,000 | 400,000 | 550,000 | 1,100,000 | 3,000,000 |
-| Glacier Depths | 500,000 | 600,000 | 800,000 | 1,100,000 | 1,300,000 | 1,900,000 | 4,000,000 | 9,500,000 |
-| Lost Atlantis | 1,900,000 | 2,000,000 | 3,000,000 | 4,500,000 | 5,000,000 | 7,500,000 | 15,000,000 | 35,000,000 |
-| Boneyard Abyss | 6,500,000 | 8,000,000 | 11,000,000 | 15,000,000 | 17,000,000 | 25,000,000 | 50,000,000 | 130,000,000 |
-| Dragon Trench | 25,000,000 | 30,000,000 | 42,500,000 | 60,000,000 | 67,500,000 | 100,000,000 | 200,000,000 | 500,000,000 |
-| Thunder Fjord | 75,000,000 | 90,000,000 | 125,000,000 | 175,000,000 | 200,000,000 | 300,000,000 | 600,000,000 | 1,500,000,000 |
-| Starfall Rift | 250,000,000 | 300,000,000 | 425,000,000 | 600,000,000 | 675,000,000 | 1,000,000,000 | 2,000,000,000 | 5,000,000,000 |
-| The Dreaming Void | 750,000,000 | 900,000,000 | 1,250,000,000 | 1,750,000,000 | 2,000,000,000 | 3,000,000,000 | 6,000,000,000 | 15,000,000,000 |
+| Kelpwood Forest | 12 | 14 | 20 | 30 | 35 | 50 | 95 | 250 |
+| Sapphire Reef | 30 | 35 | 45 | 65 | 75 | 110 | 225 | 550 |
+| Sunken Shipwreck | 75 | 90 | 130 | 180 | 200 | 300 | 600 | 1,500 |
+| Twilight Waters | 250 | 275 | 400 | 550 | 650 | 1,000 | 1,800 | 5,000 |
+| Midnight Trench | 650 | 800 | 1,100 | 1,500 | 1,800 | 2,500 | 5,000 | 13,000 |
+| Abyssal Kingdom | 2,250 | 2,500 | 3,250 | 5,000 | 5,500 | 8,000 | 16,000 | 42,500 |
+| The Forgotten Deep | 7,500 | 9,500 | 13,000 | 18,000 | 20,000 | 30,000 | 65,000 | 150,000 |
+| Magma Rift | 22,500 | 27,500 | 42,500 | 60,000 | 65,000 | 90,000 | 180,000 | 500,000 |
+| Glacier Depths | 65,000 | 80,000 | 110,000 | 150,000 | 170,000 | 250,000 | 550,000 | 1,300,000 |
+| Lost Atlantis | 200,000 | 225,000 | 325,000 | 475,000 | 550,000 | 800,000 | 1,600,000 | 3,750,000 |
+| Boneyard Abyss | 550,000 | 700,000 | 950,000 | 1,300,000 | 1,500,000 | 2,250,000 | 4,250,000 | 11,000,000 |
+| Dragon Trench | 1,700,000 | 2,000,000 | 3,000,000 | 4,000,000 | 4,750,000 | 7,000,000 | 14,000,000 | 35,000,000 |
+| Thunder Fjord | 4,000,000 | 5,000,000 | 7,000,000 | 9,500,000 | 11,000,000 | 16,000,000 | 32,500,000 | 80,000,000 |
+| Starfall Rift | 11,000,000 | 13,000,000 | 19,000,000 | 27,500,000 | 30,000,000 | 45,000,000 | 90,000,000 | 225,000,000 |
+| The Dreaming Void | 27,500,000 | 32,500,000 | 45,000,000 | 60,000,000 | 70,000,000 | 110,000,000 | 200,000,000 | 550,000,000 |
 
-Edit these in `Config/Species.luau` (`baseIncome`). The user set regions 1 and 2 by hand (2026-12-20). Income curve (user, 2026-12-21): regions 1-2 unchanged; region 3 x1.16 rising smoothly (x1.55 region 5, x2.4 region 8, x4.3 region 12) to x5 in regions 13-16, on top of the older shape. Spreadsheet: `docs/FISH_INCOME.xlsx`, `python tools/income_sheet.py import`. A region's Secret is still out-earned by the Epic 3 regions deeper and the Common 4 regions deeper (tests/config.spec.luau).
+Edit these in `Config/Species.luau` (`baseIncome`). The user set regions 1 and 2 by hand (2026-12-20). Income curve (user, 2026-12-22): lowered by x0.8 per region after region 1, on top of the older numbers (region 2 x0.8, region 5 x0.41, region 8 x0.21, region 16 x0.035); Christmas fish the same. Spreadsheet: `docs/FISH_INCOME.xlsx`, `python tools/income_sheet.py import`. A region's Secret is still out-earned by the Epic 3 regions deeper and the Common 4 regions deeper (tests/config.spec.luau).
 
 Each fish rolls four things on its own, and the income is multiplied by all of them:
 - Tag (`Config/Grades.luau`, every fish has one): Good 1 (40%), Great 1.1 (25%), Super 1.25 (16%), Amazing 1.4 (10%), Unreal 1.6 (5.5%), Insane 1.8 (3%), Godly 2 (0.5%).
@@ -219,30 +219,30 @@ The user's price sheet (2026-12-21).
 | Golden Abyss | Water | 100B | +250% coins |
 
 ### Rarity mix and chances (luck x1; the user's chart, 2026-12-21)
-Odds raised after the user's playtest (2026-12-21): Legendary 3-36%, Mythic from 4%, Secrets 12% per species. Index boost: each fish of a region in the player's index (Normal variant) makes the ones still missing there 50% more common, so the last one weighs x4.5 (`Economy.fishing.indexBoost`, `Genetics.indexBoost`; not for the Prismatic Egg, whose shop odds stay exact).
+One curve in every region (user, 2026-12-22): each of the 8 fish is clearly rarer than the one before it, from 33% down to 2.5% in region 1 and from 37% down to 0.45% in region 16. Index boost: each fish of a region in the player's index (Normal variant) makes the ones still missing there 50% more common, so the last one weighs x4.5 (`Economy.fishing.indexBoost`, `Genetics.indexBoost`). Simulated (8 fish seen per cast, one catch each): the best fish takes 2 casts in region 1 and 9 in region 16 (median; 16 for the unluckiest 10%), the whole region 8 to 9. The Prismatic Egg has its own table (`Config/PrismaticOdds`: the odds from before this curve), so tuning the sea never changes a paid egg.
 
 Each region has 8 animals; the counts are the user's chart (totals C 6, U 8, R 10, E 20, L 33, M 32, S 19). No Mythic before region 5, no Secret before region 8, no Legendary in region 16. Species keep their income: rarities follow income rank inside each region (the best earner is the rarest). Secrets are about their share of the 8 animals, tuned down: count / 8 x 0.8, so 1 Secret = 10% of catches, 2 = 20%, 3 = 30%, 4 = 40% (user call), cheaper Secrets a little more often. The other tiers keep roughly the old per-rank chances (40 / 26.9 / 16 / 9 / 4 / 2.5 / 1.5 / 0.1 %), reshaped so no tier is more common than a cheaper one (Secret excepted). Species weight in `Config/Eggs` = its chance; rarityWeights = the sum per tier.
 
-| Region | C | U | R | E | L | M | S | Tier chances C / U / R / E / L / M / S (%) | Each Secret |
+| Region | C | U | R | E | L | M | S | Tier chances C / U / R / E / L / M / S (%) | Each fish, cheapest to best (%) |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 CoralCove | 3 | 2 | 1 | 1 | 1 | 0 | 0 | 68 / 20 / 5 / 4 / 3 / - / - | - |
-| 2 KelpwoodForest | 2 | 2 | 2 | 1 | 1 | 0 | 0 | 52 / 28 / 11 / 5 / 4 / - / - | - |
-| 3 SapphireReef | 1 | 2 | 2 | 2 | 1 | 0 | 0 | 38 / 32 / 17 / 8 / 5 / - / - | - |
-| 4 SunkenShipwreck | 0 | 1 | 2 | 3 | 2 | 0 | 0 | - / 42 / 34 / 17 / 7 / - / - | - |
-| 5 TwilightWaters | 0 | 1 | 1 | 3 | 2 | 1 | 0 | - / 38 / 28 / 20 / 10 / 4 / - | - |
-| 6 MidnightTrench | 0 | 0 | 1 | 3 | 3 | 1 | 0 | - / - / 44 / 33 / 18 / 5 / - | - |
-| 7 AbyssalKingdom | 0 | 0 | 1 | 2 | 4 | 1 | 0 | - / - / 38 / 32 / 24 / 6 / - | - |
-| 8 ForgottenDeep | 0 | 0 | 0 | 2 | 4 | 1 | 1 | - / - / - / 48 / 32 / 8 / 12 | TheForgottenOne 12% (1 in 8) |
-| 9 MagmaRift | 0 | 0 | 0 | 1 | 4 | 2 | 1 | - / - / - / 42 / 34 / 12 / 12 | MoltenIfrit 12% (1 in 8) |
-| 10 GlacierDepths | 0 | 0 | 0 | 1 | 3 | 3 | 1 | - / - / - / 42 / 34 / 12 / 12 | Ymir 12% (1 in 8) |
-| 11 LostAtlantis | 0 | 0 | 0 | 1 | 2 | 3 | 2 | - / - / - / 34 / 28 / 14 / 24 | Scylla 14.4% (1 in 7), TritonKing 9.6% (1 in 10) |
-| 12 BoneyardAbyss | 0 | 0 | 0 | 0 | 2 | 4 | 2 | - / - / - / - / 42 / 34 / 24 | NecroKraken 14.4% (1 in 7), ReaperOfTheDeep 9.6% (1 in 10) |
-| 13 DragonTrench | 0 | 0 | 0 | 0 | 2 | 4 | 2 | - / - / - / - / 42 / 34 / 24 | ElderSeaDragon 14.4% (1 in 7), Bahamut 9.6% (1 in 10) |
-| 14 ThunderFjord | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 36 / 28 / 36 | Fenrir 15.6% (1 in 6), StormRoc 12% (1 in 8), Jormungandr 8.4% (1 in 12) |
-| 15 StarfallRift | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 36 / 28 / 36 | StarPegasus 15.6% (1 in 6), GalaxyWhale 12% (1 in 8), Ryujin 8.4% (1 in 12) |
-| 16 DreamingVoid | 0 | 0 | 0 | 0 | 0 | 4 | 4 | - / - / - / - / - / 52 / 48 | VoidWatcher 15.6% (1 in 6), ElderKraken 13.2% (1 in 8), Leviathan 10.8% (1 in 9), TheDreamer 8.4% (1 in 12) |
+| 1 CoralCove | 3 | 2 | 1 | 1 | 1 | 0 | 0 | 71 / 18.1 / 4.9 / 3.5 / 2.5 / - / - | 33 / 22.5 / 15.5 / 10.8 / 7.3 / 4.9 / 3.5 / 2.5 |
+| 2 KelpwoodForest | 2 | 2 | 2 | 1 | 1 | 0 | 0 | 56 / 26.3 / 12 / 3.35 / 2.35 / - / - | 33.3 / 22.7 / 15.5 / 10.8 / 7.2 / 4.8 / 3.35 / 2.35 |
+| 3 SapphireReef | 1 | 2 | 2 | 2 | 1 | 0 | 0 | 33.5 / 38.5 / 17.9 / 7.85 / 2.25 / - / - | 33.5 / 22.9 / 15.6 / 10.7 / 7.2 / 4.65 / 3.2 / 2.25 |
+| 4 SunkenShipwreck | 0 | 1 | 2 | 3 | 2 | 0 | 0 | - / 33.9 / 38.6 / 22.35 / 5.15 / - / - | 33.9 / 23 / 15.6 / 10.7 / 7.1 / 4.55 / 3.05 / 2.1 |
+| 5 TwilightWaters | 0 | 1 | 1 | 3 | 2 | 1 | 0 | - / 34.2 / 23.2 / 33.3 / 7.35 / 1.95 / - | 34.2 / 23.2 / 15.7 / 10.6 / 7 / 4.4 / 2.95 / 1.95 |
+| 6 MidnightTrench | 0 | 0 | 1 | 3 | 3 | 1 | 0 | - / - / 34.5 / 49.7 / 14 / 1.8 / - | 34.5 / 23.4 / 15.7 / 10.6 / 6.9 / 4.3 / 2.8 / 1.8 |
+| 7 AbyssalKingdom | 0 | 0 | 1 | 2 | 4 | 1 | 0 | - / - / 34.65 / 39.4 / 24.25 / 1.7 / - | 34.65 / 23.6 / 15.8 / 10.5 / 6.9 / 4.2 / 2.65 / 1.7 |
+| 8 ForgottenDeep | 0 | 0 | 0 | 2 | 4 | 1 | 1 | - / - / - / 58.8 / 37.15 / 2.5 / 1.55 | 35 / 23.8 / 15.8 / 10.5 / 6.8 / 4.05 / 2.5 / 1.55 |
+| 9 MagmaRift | 0 | 0 | 0 | 1 | 4 | 2 | 1 | - / - / - / 35.4 / 56.9 / 6.3 / 1.4 | 35.4 / 23.9 / 15.9 / 10.4 / 6.7 / 3.95 / 2.35 / 1.4 |
+| 10 GlacierDepths | 0 | 0 | 0 | 1 | 3 | 3 | 1 | - / - / - / 35.75 / 50.4 / 12.6 / 1.25 | 35.75 / 24.1 / 15.9 / 10.4 / 6.6 / 3.8 / 2.2 / 1.25 |
+| 11 LostAtlantis | 0 | 0 | 0 | 1 | 2 | 3 | 2 | - / - / - / 35.9 / 40.3 / 20.6 / 3.2 | 35.9 / 24.3 / 16 / 10.3 / 6.6 / 3.7 / 2.05 / 1.15 |
+| 12 BoneyardAbyss | 0 | 0 | 0 | 0 | 2 | 4 | 2 | - / - / - / - / 60.7 / 36.4 / 2.9 | 36.2 / 24.5 / 16 / 10.3 / 6.5 / 3.6 / 1.9 / 1 |
+| 13 DragonTrench | 0 | 0 | 0 | 0 | 2 | 4 | 2 | - / - / - / - / 61.2 / 36.15 / 2.65 | 36.5 / 24.7 / 16.1 / 10.2 / 6.4 / 3.45 / 1.8 / 0.85 |
+| 14 ThunderFjord | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 36.9 / 57.4 / 5.7 | 36.9 / 24.8 / 16.1 / 10.2 / 6.3 / 3.35 / 1.65 / 0.7 |
+| 15 StarfallRift | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 37.1 / 57.6 / 5.3 | 37.1 / 25 / 16.2 / 10.1 / 6.3 / 3.2 / 1.5 / 0.6 |
+| 16 DreamingVoid | 0 | 0 | 0 | 0 | 0 | 4 | 4 | - / - / - / - / - / 88.9 / 11.1 | 37.4 / 25.2 / 16.2 / 10.1 / 6.2 / 3.1 / 1.35 / 0.45 |
 
-Luck (`Genetics.rarityEntries`): a tier that is at most 15% of a region's catches gets the luck multiplier, but at most up to the weight of the tier right below it (2026-12-22, a playtest saw 43% Rares and 7% Uncommons at x15 luck; the Prismatic Egg has no such limit); the region's top tier always gets luck, but at most x2 once it is more than 15% (deep Secrets). Bulk tiers get none, so Common never vanishes. A tier is announced to the server only where it is at most 5% of the region's catches (`HatchService`), so deep Secrets (10-40%) are not announced. Regions 1-7 have no Secret: their completion needs their top animal (0.1% in regions 1-3 and 5-7), and they give no Secret award. The first Secret found in a region pays the Secret award once. The odds panel reads the same table.
+Luck (`Genetics.rarityEntries`): each tier is lifted by at most x1.35 per tier above the region's most common one (`LUCK_STEP`). Neighbors on the curve are further apart than that, so a rarer fish stays rarer at any luck. The Prismatic Egg has its own rule. A fish is announced to the server only if it is at most 5% of its region's catches by itself (`HatchService`): the top few fish of each region. The first Secret found in a region pays the Secret award once. The odds panel reads the same table.
 
 ## Formulas
 | Name | Formula | Constants |
@@ -300,7 +300,10 @@ Luau numbers are doubles: integers exact to 2^53 (~9e15), max ~1.8e308. Soft des
 Display via `NumberFormat.short` (floors, never rounds up). Values under 10 keep decimals ("2.5", "0.25") and a positive value never reads "0" (smallest shown: "0.01").
 
 ## Simulation
-### Pacing v10 (2026-12-21, income curve; current)
+### Pacing v12 (2026-12-22, new spawn curve and lower incomes; current)
+Sim median of 24 seeds: region 5 at 9 min, region 8 at 49 min, region 12 at 2 h 56, region 16 at 6 h 12. Buys: 19 in minutes 0-2, 16 in 2-10 (24 with the old incomes, 8 seeds), 22 in 10-30, 14 in 30-60. Longest wait between buys: 1.0 min in minutes 0-10, 2.8 in 10-30, 4.0 in 30-60, 11.5 in hour 2, 17.9 in hours 3-5.
+
+### Pacing v10 (2026-12-21, income curve)
 Sim median of 5 seeds: region 8 at 56 min, region 12 at 2 h 28, region 16 at 5 h 55, Void Rod about 5 h 45; longest wait 96-188 s in minutes 1-30, then 19-26 min, around hours 4.5-6.
 
 ### Pacing v9 (2026-12-21, user price sheet, before the income curve)

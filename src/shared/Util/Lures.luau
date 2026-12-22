@@ -95,26 +95,44 @@ function Lures.typical(types: { any }, ids: { string }): number
 	return math.exp(log)
 end
 
--- A total as luck for the quality roll (Genetics.rollQuality). rodIds = the ROD's lures only, without the paid ones.
--- q = Config/Lures.quality.
-function Lures.quality(types: { any }, rodIds: { string }, total: number, q: any): number
-	return Lures.qualityOf(types, rodIds, q)(total)
+-- The middle total: half of all rolls are at or below it.
+function Lures.median(types: { any }, ids: { string }): number
+	local list = {}
+	for total, p in Lures.totals(types, ids) do
+		table.insert(list, { total = total, p = p })
+	end
+	table.sort(list, function(a, b)
+		return a.total < b.total
+	end)
+	local sum = 0
+	for _, e in list do
+		sum += e.p
+		if sum >= 0.5 then
+			return e.total
+		end
+	end
+	return 1
 end
 
--- The same for many totals on one rod.
-function Lures.qualityOf(types: { any }, rodIds: { string }, q: any): (total: number) -> number
-	local average = 1 -- of total ^ exponent over this rod's rolls
-	for _, id in rodIds do
-		local sum = 0
-		for _, c in Lures.chances(types, id) do
-			sum += c.chance * c.mult ^ q.exponent
+-- A luck total as luck for the quality tables (Genetics.rollQuality). q = Config/Lures.quality.
+function Lures.quality(total: number, q: any): number
+	return math.min(q.base * total ^ q.exponent, q.max)
+end
+
+export type Sure = { grade: string?, size: string?, mutation: string?, shine: string?, text: string }
+
+-- What a luck total makes certain (rules = Config/Lures.sure), nil below the first rule.
+function Lures.sure(rules: { any }, total: number): Sure?
+	local out: any = nil
+	for _, rule in rules do
+		if total >= rule.from then
+			out = out or {}
+			for key, value in rule do
+				out[key] = value
+			end
 		end
-		average *= sum
 	end
-	local base = q.center * Lures.typical(types, rodIds) ^ q.drift
-	return function(total)
-		return math.clamp(base * total ^ q.exponent / average, q.min, q.max)
-	end
+	return out
 end
 
 return Lures

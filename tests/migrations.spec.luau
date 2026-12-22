@@ -207,6 +207,19 @@ return function(test)
 		assert(assert(Migrations.run({ schemaVersion = 10, christmasEggs = 4 })).christmasEggs == 4)
 	end)
 
+	test("11 -> 12: only the record on the old odds scale goes", function()
+		local save = {
+			schemaVersion = 11,
+			coins = 7,
+			animals = { a = { species = "Clownfish" } },
+			stats = { bestOdds = 123456, bestOddsSpecies = "Clownfish", hatches = 9 },
+		}
+		local out = assert(Migrations.run(save))
+		assert(out.stats.bestOdds == 0 and out.stats.bestOddsSpecies == "" and out.stats.hatches == 9)
+		assert(out.coins == 7 and out.animals.a.species == "Clownfish" and save.stats.bestOdds == 123456)
+		assert(Migrations.run({ schemaVersion = 11 }))
+	end)
+
 	test("a new save starts at the current version with 0 m of Reach", function()
 		local Template = require("../src/server/Data/Template")
 		local out = Migrations.run(Template)

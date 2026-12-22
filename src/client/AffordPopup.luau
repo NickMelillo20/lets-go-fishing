@@ -99,6 +99,7 @@ local function blocked(): boolean
 		or playerGui:FindFirstChild("Reveal") ~= nil
 		or Workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable -- dive, hatch
 		or Ui.openScreen() ~= nil
+		or player:GetAttribute("GiftCard") == true -- the playtime gift card has the top of the screen
 		-- short screens: the dock buttons (CAST, SUPER, HATCH EGG) and the PLACE bar fill the center, and a card over
 		-- them would take their taps. It waits in `pending` until the player leaves the dock / puts the fish down.
 		or (Ui.small() and (player:GetAttribute("OnDock") == true or HoldFish.uid() ~= nil))
