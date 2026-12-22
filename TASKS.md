@@ -35,6 +35,7 @@
 
 ## Now
 - [ ] New animal models are in the game (64, sculpted, they swim). Left: look at them on a phone (frame rate), and tap a fish in the dive on a phone to catch it
+- [x] User price sheet applied (2026-12-21, pacing v9): Aquarium Ads 43 levels, new Fishing Hook, tank slot, water and plants prices, save schema 10
 - [ ] User playtest of the new pacing: rods, slots, plants and water at the times in docs/ECONOMY.md (simulated so far)
 - [x] 4 starter rods between Bamboo and Driftwood (Willow, Reed, Cork, Brass), one every 2-4 min in the first 15 min (2026-12-20)
 - [ ] Rod sculpts 18..29 (Willow, Reed, Cork, Brass, Ember..Void) are built (`rods.glb`); import it in Studio and run `tools/pack_rods.luau` so `RodModels.rbxm` has them (until then they borrow an older sculpt, see `RodBuilder` BORROW)

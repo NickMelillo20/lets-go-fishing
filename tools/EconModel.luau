@@ -186,7 +186,7 @@ function EconModel.new(opts)
 			t += v
 		end
 		return t
-			* Formulas.incomeMultiplier(s.levels.income, Economy.upgrades.income.perLevel)
+			* Formulas.incomeMultiplier(s.levels.income, Economy.upgrades.income.totals)
 			* (1 + Aquarium.water[s.levels.water + 1].coins + m.regionBonus())
 	end
 

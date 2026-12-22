@@ -30,6 +30,7 @@ Original Roblox ocean aquarium simulator (working title). Fish animals from 16 o
 ## Checks
 - `lune run tests/run.luau` pure-module tests
 - `lune run tools/simulate_economy.luau` economy simulation, writes `out/economy.csv`
+- Coin prices as a spreadsheet: edit the yellow Price column of `docs/GOLD_PRICES.xlsx`, then `python tools/gold_sheet.py import`. Rebuild the sheet with `lune run tools/gold_sheet.luau` and `python tools/gold_sheet.py export`
 - `stylua --check src tests tools` and `selene src`
 
 See `CLAUDE.md` for layout and rules, `docs/` for design. ProfileStore license: `third_party/`.

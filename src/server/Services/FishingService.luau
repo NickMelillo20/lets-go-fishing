@@ -53,6 +53,9 @@ type Session = {
 local sessions: { [Player]: Session } = {}
 local meterStart: { [Player]: number } = {}
 local lastBurst: { [Player]: number } = {}
+-- per player and region: when its last fish was sent (onZone seeds the fish missed since). Kept across casts, so a
+-- recast gives no new first look
+local lastFish: { [Player]: { [string]: number } } = {}
 local busyUntil: { [Player]: number } = {}
 local superArmed: { [Player]: boolean } = {} -- Super Lucky Cast armed for the next cast (not saved)
 -- session.pity of a dive closed without a catch: the next cast starts with it, so stop + recast (2 s) cannot
@@ -131,6 +134,9 @@ local function sendFish(player: Player, data: any, session: Session, now: number
 	session.pity = false
 	local id = session.nextId
 	session.nextId += 1
+	local last = lastFish[player] or {}
+	lastFish[player] = last
+	last[egg.id] = now
 	-- a seeded fish has less of the way left, but the client starts it only when the view opens (CAST_ANIM)
 	session.fish[id] = {
 		candidate = c,
@@ -218,6 +224,16 @@ local function onZone(player: Player, eggId: string)
 	-- remembered for the next cast; "" = always the deepest
 	data.settings.region = if AnimalStats.eggAt(data.reach).id == eggId then "" else eggId
 	enter(player, data, session, AnimalStats.egg[eggId])
+	-- a region is never empty (user 2026-12-21): the fish that would have swum by since its last one are already
+	-- spread across the view, at most SWIM.burst (all of them on the first look). One per gap per region, so
+	-- hopping gives no more rolls than each region's own stream of fish.
+	local now = os.clock()
+	session.burst = 0
+	local last = (lastFish[player] or {})[eggId] or -math.huge
+	local seeds = math.min(SWIM.burst, (now - last) // AnimalStats.fishGap(data))
+	for i = 1, seeds do
+		sendFish(player, data, session, now, 0.08 + 0.7 * (i - 0.5) / seeds)
+	end
 end
 
 -- Sends the next fish of every open view when its time has come.
@@ -529,6 +545,7 @@ function FishingService.start()
 		sessions[player] = nil
 		meterStart[player] = nil
 		lastBurst[player] = nil
+		lastFish[player] = nil
 		busyUntil[player] = nil
 		superArmed[player] = nil
 		carryPity[player] = nil

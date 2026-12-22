@@ -365,7 +365,8 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 	local laneAt = rng:NextInteger(1, #LANES)
 	local function spawn(msg: any, at: number)
 		local page = table.find(eggs, AnimalStats.egg[msg.egg])
-		if page ~= current or os.clock() - at > CROSS then
+		-- a fish of a region just left still swims there, so hopping back never finds it empty
+		if page == nil or os.clock() - at > CROSS then
 			return
 		end
 		local rarity = AnimalStats.rarity[msg.tier]
@@ -880,7 +881,7 @@ function DiveScene.play(dive: any, onZone: (string) -> (), pick: (number) -> any
 			for index = #fishes, 1, -1 do
 				local f = fishes[index]
 				local k = (now - f.at) / CROSS
-				if k >= 1 or (f.page ~= current and math.abs(f.page - pos) >= 1) then
+				if k >= 1 then -- fish of the other regions keep swimming, so a region you hop back to is not empty
 					f.holder:Destroy()
 					table.remove(fishes, index)
 					continue

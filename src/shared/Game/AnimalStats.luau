@@ -281,7 +281,7 @@ function AnimalStats.regionBonus(data: any): number
 end
 
 function AnimalStats.coinMult(data: any): number
-	return Formulas.incomeMultiplier(data.upgrades.income, Economy.upgrades.income.perLevel)
+	return Formulas.incomeMultiplier(data.upgrades.income, Economy.upgrades.income.totals)
 		* (1 + AnimalStats.water(data).coins + AnimalStats.regionBonus(data))
 end
 

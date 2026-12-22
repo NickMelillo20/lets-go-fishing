@@ -26,8 +26,9 @@ function Formulas.animalIncome(
 	return math.max(1, math.floor((sum / #partBases) * rarityMult * mutationMult * sizeMult + 0.5))
 end
 
-function Formulas.incomeMultiplier(incomeLevel: number, perLevel: number): number
-	return 1 + perLevel * incomeLevel
+-- totals[level] = the total bonus at that level (Economy.upgrades.income.totals); level 0 = none
+function Formulas.incomeMultiplier(incomeLevel: number, totals: { number }): number
+	return 1 + (totals[math.min(incomeLevel, #totals)] or 0)
 end
 
 -- Coins earned between two timestamps. Clock going backwards earns nothing.

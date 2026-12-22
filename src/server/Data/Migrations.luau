@@ -3,7 +3,7 @@
 -- A save shape change: append a step, bump CURRENT and Template.schemaVersion, add a test.
 -- A step that changes the shape of an animal must walk data.lost as well as data.animals.
 
-local CURRENT = 9
+local CURRENT = 10
 
 -- Takes species not in `known` (set of Config/Species ids) out of play. Their animals are parked, never deleted:
 -- they move to data.lost ([uid] = animal, server-only) and leave the tank (slot and spot). A parked animal whose
@@ -110,6 +110,68 @@ local steps: { [number]: (data: any, known: { [string]: any }?) -> () } = {
 	-- 8 -> 9: animals of a species the server does not know are parked in `lost`, no longer deleted (pruneSpecies)
 	[8] = function(data)
 		data.lost = data.lost or {}
+	end,
+	-- 9 -> 10: Aquarium Ads went from 100 levels of +5% to 47 bigger ones (user price sheet 2026-12-21). An old level
+	-- (its bonus / 5%) becomes the first new level with at least that bonus, so nobody loses income.
+	[9] = function(data)
+		local upgrades = data.upgrades
+		if type(upgrades) ~= "table" then
+			return
+		end
+		local oldLevels = {
+			1,
+			2,
+			3,
+			4,
+			5,
+			6,
+			7,
+			8,
+			10,
+			12,
+			15,
+			20,
+			27,
+			29,
+			30,
+			32,
+			34,
+			38,
+			43,
+			45,
+			50,
+			54,
+			55,
+			58,
+			63,
+			66,
+			67,
+			69,
+			72,
+			75,
+			79,
+			80,
+			81,
+			82,
+			83,
+			84,
+			85,
+			87,
+			89,
+			90,
+			92,
+			93,
+			95,
+			96,
+			97,
+			98,
+			100,
+		}
+		local old, new = tonumber(upgrades.income) or 0, 0
+		while new < #oldLevels and (oldLevels[new] or 0) < old do
+			new += 1
+		end
+		upgrades.income = new
 	end,
 }
 

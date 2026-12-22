@@ -370,7 +370,7 @@ local function run(persona: string, seed: number, hours: number)
 		local base = math.max(m.incomePerSecond(), 1)
 		local L = s.levels
 		if name == "income" then
-			local p = Economy.upgrades.income.perLevel
+			local p = Economy.upgrades.income.totals
 			return base * (Formulas.incomeMultiplier(L.income + 1, p) / Formulas.incomeMultiplier(L.income, p) - 1)
 		elseif name == "pens" then
 			local best = 0
@@ -379,7 +379,7 @@ local function run(persona: string, seed: number, hours: number)
 					best = math.max(best, e[2])
 				end
 			end
-			return best * Formulas.incomeMultiplier(L.income, Economy.upgrades.income.perLevel)
+			return best * Formulas.incomeMultiplier(L.income, Economy.upgrades.income.totals)
 		elseif name == "water" then
 			local A = require("../src/shared/Config/Aquarium")
 			local w, w2 = A.water[L.water + 1].coins, A.water[L.water + 2].coins

@@ -379,7 +379,7 @@ local achievements = {
 		reach = 1000,
 		coinSeconds = 600,
 	},
-	{ id = "slots25", text = "Max out your aquarium capacity", stat = "capacityUpgrades", goal = 11, luck = 0.05 },
+	{ id = "slots25", text = "Upgrade your aquarium 15 times", stat = "capacityUpgrades", goal = 15, luck = 0.05 },
 	{
 		id = "aqua1",
 		text = "Buy new water or plants",

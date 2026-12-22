@@ -3,29 +3,29 @@
 Single currency: coins. Constants: `src/shared/Config/Economy.luau`. Formulas: `src/shared/Util/Formulas.luau`.
 
 ## Gold tables
-Current values, generated from `Config/Economy.luau`. Edit prices there. Both times are simulator medians, explained under Results.
+Current values. `docs/GOLD_PRICES.xlsx` lists every coin price: edit its yellow Price column (25000, 25K and 1.5Qa all work), then run `python tools/gold_sheet.py import`. To rebuild the sheet from the config: `lune run tools/gold_sheet.luau`, then `python tools/gold_sheet.py export`. Edit in the Price column only: the import stops and writes nothing if a price is blank, unreadable or not higher than the one before it, or if only Price (short) was changed.
 
 ### Income per animal (coins/s, Normal quality, Normal size)
 | Region | 1st (cheapest) | 2nd | 3rd | 4th | 5th | 6th | 7th | 8th (rarest) |
 |---|---|---|---|---|---|---|---|---|
 | Coral Cove | 2 | 3 | 5 | 15 | 20 | 30 | 45 | 100 |
 | Kelpwood Forest | 15 | 18 | 25 | 35 | 40 | 60 | 120 | 300 |
-| Sapphire Reef | 40 | 45 | 60 | 90 | 100 | 150 | 300 | 750 |
-| Sunken Shipwreck | 110 | 135 | 190 | 260 | 300 | 450 | 900 | 2,250 |
-| Twilight Waters | 400 | 450 | 600 | 900 | 1,000 | 1,500 | 3,000 | 7,500 |
-| Midnight Trench | 1,100 | 1,350 | 1,900 | 2,600 | 3,000 | 4,500 | 9,000 | 22,500 |
-| Abyssal Kingdom | 4,000 | 4,500 | 6,000 | 9,000 | 10,000 | 15,000 | 30,000 | 75,000 |
-| The Forgotten Deep | 15,000 | 18,000 | 25,000 | 35,000 | 40,000 | 60,000 | 120,000 | 300,000 |
-| Magma Rift | 50,000 | 60,000 | 85,000 | 120,000 | 135,000 | 200,000 | 400,000 | 1,000,000 |
-| Glacier Depths | 150,000 | 180,000 | 250,000 | 350,000 | 400,000 | 600,000 | 1,200,000 | 3,000,000 |
-| Lost Atlantis | 500,000 | 600,000 | 850,000 | 1,200,000 | 1,350,000 | 2,000,000 | 4,000,000 | 10,000,000 |
-| Boneyard Abyss | 1,500,000 | 1,800,000 | 2,500,000 | 3,500,000 | 4,000,000 | 6,000,000 | 12,000,000 | 30,000,000 |
-| Dragon Trench | 5,000,000 | 6,000,000 | 8,500,000 | 12,000,000 | 13,500,000 | 20,000,000 | 40,000,000 | 100,000,000 |
-| Thunder Fjord | 15,000,000 | 18,000,000 | 25,000,000 | 35,000,000 | 40,000,000 | 60,000,000 | 120,000,000 | 300,000,000 |
-| Starfall Rift | 50,000,000 | 60,000,000 | 85,000,000 | 120,000,000 | 135,000,000 | 200,000,000 | 400,000,000 | 1,000,000,000 |
-| The Dreaming Void | 150,000,000 | 180,000,000 | 250,000,000 | 350,000,000 | 400,000,000 | 600,000,000 | 1,200,000,000 | 3,000,000,000 |
+| Sapphire Reef | 45 | 50 | 70 | 100 | 120 | 170 | 350 | 850 |
+| Sunken Shipwreck | 150 | 180 | 250 | 350 | 400 | 600 | 1,200 | 3,000 |
+| Twilight Waters | 600 | 700 | 950 | 1,400 | 1,600 | 2,500 | 4,500 | 12,000 |
+| Midnight Trench | 2,000 | 2,500 | 3,500 | 4,500 | 5,500 | 8,000 | 16,000 | 40,000 |
+| Abyssal Kingdom | 8,500 | 9,500 | 12,000 | 19,000 | 20,000 | 30,000 | 60,000 | 160,000 |
+| The Forgotten Deep | 35,000 | 45,000 | 60,000 | 85,000 | 95,000 | 140,000 | 300,000 | 700,000 |
+| Magma Rift | 140,000 | 170,000 | 250,000 | 350,000 | 400,000 | 550,000 | 1,100,000 | 3,000,000 |
+| Glacier Depths | 500,000 | 600,000 | 800,000 | 1,100,000 | 1,300,000 | 1,900,000 | 4,000,000 | 9,500,000 |
+| Lost Atlantis | 1,900,000 | 2,000,000 | 3,000,000 | 4,500,000 | 5,000,000 | 7,500,000 | 15,000,000 | 35,000,000 |
+| Boneyard Abyss | 6,500,000 | 8,000,000 | 11,000,000 | 15,000,000 | 17,000,000 | 25,000,000 | 50,000,000 | 130,000,000 |
+| Dragon Trench | 25,000,000 | 30,000,000 | 42,500,000 | 60,000,000 | 67,500,000 | 100,000,000 | 200,000,000 | 500,000,000 |
+| Thunder Fjord | 75,000,000 | 90,000,000 | 125,000,000 | 175,000,000 | 200,000,000 | 300,000,000 | 600,000,000 | 1,500,000,000 |
+| Starfall Rift | 250,000,000 | 300,000,000 | 425,000,000 | 600,000,000 | 675,000,000 | 1,000,000,000 | 2,000,000,000 | 5,000,000,000 |
+| The Dreaming Void | 750,000,000 | 900,000,000 | 1,250,000,000 | 1,750,000,000 | 2,000,000,000 | 3,000,000,000 | 6,000,000,000 | 15,000,000,000 |
 
-Edit these in `Config/Species.luau` (`baseIncome`). The user set regions 1 and 2 by hand (2026-12-20); regions 3 to 8 copy the shape of region 2. Regions 9 to 16 (roster v5) go on x3.3 then x3 per region, like 4 to 8: region 9 is set by hand, region 10 = region 8 x10, region 11 = region 9 x10, and so on. A region's Secret is still out-earned by the Epic 3 regions deeper and the Common 4 regions deeper (tests/config.spec.luau).
+Edit these in `Config/Species.luau` (`baseIncome`). The user set regions 1 and 2 by hand (2026-12-20). Income curve (user, 2026-12-21): regions 1-2 unchanged; region 3 x1.16 rising smoothly (x1.55 region 5, x2.4 region 8, x4.3 region 12) to x5 in regions 13-16, on top of the older shape. Spreadsheet: `docs/FISH_INCOME.xlsx`, `python tools/income_sheet.py import`. A region's Secret is still out-earned by the Epic 3 regions deeper and the Common 4 regions deeper (tests/config.spec.luau).
 
 Each fish rolls four things on its own, and the income is multiplied by all of them:
 - Tag (`Config/Grades.luau`, every fish has one): Good 1 (40%), Great 1.1 (25%), Super 1.25 (16%), Amazing 1.4 (10%), Unreal 1.6 (5.5%), Insane 1.8 (3%), Godly 2 (0.5%).
@@ -36,165 +36,187 @@ Each fish rolls four things on its own, and the income is multiplied by all of t
 With 128 species that is 193,536 different fish.
 
 ### Rods (28 to buy)
-Prices rebalanced 2026-12-20 (pacing v5): the user's list for Bamboo (100) and the late rods; Willow to Nautilus cheaper. `luck` is the number shown to the player; `real` is what the rolls use (the old x1 to x10 ladder). Rods give no Reach (the pond does). Times are the sim median of seeds 1-3.
+Prices rebalanced 2026-12-20 (pacing v5): the user's list for Bamboo (100) and the late rods; Willow to Nautilus cheaper. `luck` is the number shown to the player; `real` is what the rolls use (the old x1 to x10 ladder). Rods give no Reach (the pond does).
 
-| Rod | Price | Luck shown | Real luck | Bought |
-|---|---|---|---|---|
-| Twig Rod | free | x1 | x1 | start |
-| Bamboo Rod | 100 | x5 | x1.1 | under 1 min |
-| Willow Rod | 500 | x10 | x1.15 | under 1 min |
-| Reed Rod | 2.5K | x15 | x1.2 | under 1 min |
-| Cork Rod | 5K | x20 | x1.25 | under 1 min |
-| Brass Rod | 10K | x25 | x1.3 | 2 min |
-| Driftwood Rod | 25K | x30 | x1.35 | 2 min |
-| Fiberglass Rod | 250K | x35 | x1.4 | 5 min |
-| Seaglass Rod | 2.5M | x40 | x1.45 | 11 min |
-| Carbon Rod | 5M | x45 | x1.5 | 13 min |
-| Coral Rod | 7.5M | x50 | x1.75 | 13 min |
-| Tidecaller Rod | 10M | x55 | x2 | 14 min |
-| Pearl Rod | 5M | x60 | x2.25 | 8 min |
-| Riptide Rod | 15M | x65 | x2.5 | 11 min |
-| Storm Rod | 100M | x70 | x2.75 | 23 min |
-| Nautilus Rod | 1B | x75 | x3 | 43 min |
-| Abyssal Rod | 10B | x80 | x3.25 | 1 h 05 |
-| Kraken Rod | 100B | x85 | x3.5 | 2 h 27 |
-| Maelstrom Rod | 500B | x90 | x4 | 2 h 53 |
-| Leviathan Rod | 1T | x95 | x4.5 | 3 h 19 |
-| Trident Rod | 5T | x100 | x5 | 4 h 18 |
-| Ember Rod | 10T | x150 | x5.5 | 4 h 45 |
-| Glacier Rod | 50T | x200 | x6 | 5 h 40 |
-| Atlantean Rod | 100T | x250 | x6.5 | 6 h 18 |
-| Bone Rod | 250T | x300 | x7 | 6 h 52 |
-| Dragonscale Rod | 500T | x350 | x7.5 | 7 h 43 |
-| Stormforged Rod | 1Qa | x400 | x8 | 8 h 57 |
-| Starlight Rod | 5Qa | x450 | x9 | 11 h 14 |
-| Void Rod | 10Qa | x500 | x10 | 14 h 20 |
+| Rod | Price | Luck shown | Real luck |
+|---|---|---|---|
+| Twig Rod | free | x1 | x1 |
+| Bamboo Rod | 100 | x5 | x1.1 |
+| Willow Rod | 500 | x10 | x1.15 |
+| Reed Rod | 2.5K | x15 | x1.2 |
+| Cork Rod | 5K | x20 | x1.25 |
+| Brass Rod | 10K | x25 | x1.3 |
+| Driftwood Rod | 25K | x30 | x1.35 |
+| Fiberglass Rod | 250K | x35 | x1.4 |
+| Seaglass Rod | 2.5M | x40 | x1.45 |
+| Carbon Rod | 5M | x45 | x1.5 |
+| Coral Rod | 7.5M | x50 | x1.75 |
+| Tidecaller Rod | 10M | x55 | x2 |
+| Pearl Rod | 15M | x60 | x2.25 |
+| Riptide Rod | 70M | x65 | x2.5 |
+| Storm Rod | 600M | x70 | x2.75 |
+| Nautilus Rod | 1B | x75 | x3 |
+| Abyssal Rod | 10B | x80 | x3.25 |
+| Kraken Rod | 100B | x85 | x3.5 |
+| Maelstrom Rod | 500B | x90 | x4 |
+| Leviathan Rod | 1T | x95 | x4.5 |
+| Trident Rod | 5T | x100 | x5 |
+| Ember Rod | 10T | x150 | x5.5 |
+| Glacier Rod | 50T | x200 | x6 |
+| Atlantean Rod | 100T | x250 | x6.5 |
+| Bone Rod | 250T | x300 | x7 |
+| Dragonscale Rod | 500T | x350 | x7.5 |
+| Stormforged Rod | 1Qa | x400 | x8 |
+| Starlight Rod | 5Qa | x450 | x9 |
+| Void Rod | 10Qa | x500 | x10 |
 
 The 4 starter rods (Willow, Reed, Cork, Brass) fill the gap between Bamboo and Driftwood; rods 22 to 29 (Ember to Void) come after Trident. Rod Shop: rods you own can be equipped in any order (`EquipRod`, save key `rodEquipped`, schema 5).
 
 
 ### Tank slots
-The user's list (2026-12-20): 1K, 10K, 50K, 100K, 500K, 1M, 2M, then x10 steps up to 100T (slot 18), 500T (slot 19) and 1Qa (slot 20). 20 slots at most (was 14).
+The user's price sheet (2026-12-21). 3 slots at the start, 20 at most.
 
-| Slot | Price | Bought (sim median) |
+| Slot | Price |
+|---|---|
+| 4 | 1K |
+| 5 | 10K |
+| 6 | 100K |
+| 7 | 500K |
+| 8 | 1M |
+| 9 | 10M |
+| 10 | 100M |
+| 11 | 1B |
+| 12 | 10B |
+| 13 | 100B |
+| 14 | 500B |
+| 15 | 1T |
+| 16 | 100T |
+| 17 | 500T |
+| 18 | 1Qa |
+| 19 | 1Qi |
+| 20 | 1Sx |
+
+### Income upgrade ("Aquarium Ads", 47 levels, +500% in total)
+The user's price sheet (2026-12-21) merged 100 levels of +5% into 43 bigger steps; 4 more (250T, 2Qa, 3.5Qa, 7.5Qa) were added the same day to shorten the waits after hour 4. `upgrades.income.prices` is the price of each level, `upgrades.income.totals` the total income bonus after it.
+
+| Level | Price | Total income bonus |
 |---|---|---|
-| 4 | 1K | under 1 min |
-| 5 | 10K | 2 min |
-| 6 | 50K | 2 min |
-| 7 | 100K | 3 min |
-| 8 | 500K | 4 min |
-| 9 | 1M | 4 min |
-| 10 | 2M | 5 min |
-| 11 | 20M | 12 min |
-| 12 | 200M | 24 min |
-| 13 | 2B | 49 min |
-| 14 | 25B | 1 h 38 |
-| 15 | 250B | 2 h 43 |
-| 16 | 3T | 3 h 52 |
-| 17 | 30T | 5 h 21 |
-| 18 | 100T | 6 h 24 |
-| 19 | 500T | 7 h 57 |
-| 20 | 1Qa | 9 h 12 |
+| 1 | 500 | +5% |
+| 2 | 1K | +10% |
+| 3 | 5K | +15% |
+| 4 | 10K | +20% |
+| 5 | 25K | +25% |
+| 6 | 100K | +30% |
+| 7 | 500K | +35% |
+| 8 | 1M | +40% |
+| 9 | 5M | +50% |
+| 10 | 15M | +60% |
+| 11 | 30M | +75% |
+| 12 | 50M | +100% |
+| 13 | 100M | +135% |
+| 14 | 250M | +145% |
+| 15 | 500M | +150% |
+| 16 | 750M | +160% |
+| 17 | 1B | +170% |
+| 18 | 5B | +190% |
+| 19 | 10B | +215% |
+| 20 | 25B | +225% |
+| 21 | 50B | +250% |
+| 22 | 100B | +270% |
+| 23 | 500B | +275% |
+| 24 | 1T | +290% |
+| 25 | 5T | +315% |
+| 26 | 15T | +330% |
+| 27 | 25T | +335% |
+| 28 | 50T | +345% |
+| 29 | 150T | +360% |
+| 30 | 250T | +375% |
+| 31 | 500T | +395% |
+| 32 | 1Qa | +400% |
+| 33 | 2Qa | +405% |
+| 34 | 3.5Qa | +410% |
+| 35 | 5Qa | +415% |
+| 36 | 7.5Qa | +420% |
+| 37 | 15Qa | +425% |
+| 38 | 50Qa | +435% |
+| 39 | 150Qa | +445% |
+| 40 | 500Qa | +450% |
+| 41 | 1Qi | +460% |
+| 42 | 25Qi | +465% |
+| 43 | 50Qi | +475% |
+| 44 | 95Qi | +480% |
+| 45 | 100Qi | +485% |
+| 46 | 500Qi | +490% |
+| 47 | 1Sx | +500% |
 
-### Income upgrade ("Aquarium Ads", +5% each, 100 levels)
-Fixed `prices` list, the user's first 20 prices (2026-12-20): 500, 1K, 5K, 10K, 25K, 100K, 500K, 1M, then x2-2.5 per level to 10B at level 20; levels 21-100 grow x1.3 to x1.45 per level (the grind).
-
-| Level | Price | Bought (sim median) |
-|---|---|---|
-| 1 | 500 | under 1 min |
-| 2 | 1K | under 1 min |
-| 3 | 5K | under 1 min |
-| 4 | 10K | 2 min |
-| 5 | 25K | 2 min |
-| 6 | 100K | 3 min |
-| 7 | 500K | 4 min |
-| 8 | 1M | 4 min |
-| 9 | 2M | 5 min |
-| 10 | 5M | 8 min |
-| 11 | 10M | 9 min |
-| 12 | 25M | 14 min |
-| 13 | 50M | 17 min |
-| 14 | 100M | 22 min |
-| 15 | 250M | 26 min |
-| 16 | 500M | 33 min |
-| 17 | 1B | 41 min |
-| 18 | 2.5B | 49 min |
-| 19 | 5B | 53 min |
-| 20 | 10B | 58 min |
-| 25 | 40B | 1 h 46 |
-| 30 | 150B | 2 h 33 |
-| 40 | 2.5T | 3 h 45 |
-| 50 | 50T | 5 h 35 |
-| 60 | 1Qa | 8 h 40 |
-| 70 | 30Qa | 19 h 29 |
-| 80 | 850Qa | 101 h 58 |
-| 90 | 30Qi | not in 10 h |
-| 100 | 1000Qi | not in 10 h |
-
-Level 100 costs 1Sx (1e21). The display uses suffixes (K M B T Qa Qi Sx Sp Oc No Dc).
+The display uses suffixes (K M B T Qa Qi Sx Sp Oc No Dc).
 
 ### Fishing Hook (`reel` in code, 20 levels: fish swim by 5% more often each, new hook color)
-| Level | Price | Bought (sim median) |
-|---|---|---|
-| 1 | 25 | under 1 min |
-| 2 | 100 | under 1 min |
-| 3 | 500 | under 1 min |
-| 4 | 2.5K | under 1 min |
-| 5 | 4K | under 1 min |
-| 6 | 5K | under 1 min |
-| 7 | 15K | 2 min |
-| 8 | 30K | 2 min |
-| 9 | 2.5M | 9 min |
-| 10 | 4M | 11 min |
-| 11 | 5M | 12 min |
-| 12 | 6.5M | 12 min |
-| 13 | 7.5M | 12 min |
-| 14 | 5M | 8 min |
-| 15 | 15M | 10 min |
-| 16 | 25M | 14 min |
-| 17 | 75M | 17 min |
-| 18 | 400M | 30 min |
-| 19 | 1B | 38 min |
-| 20 | 2B | 47 min |
+The user's price sheet (2026-12-21).
+
+| Level | Price |
+|---|---|
+| 1 | 1K |
+| 2 | 25K |
+| 3 | 100K |
+| 4 | 1M |
+| 5 | 10M |
+| 6 | 100M |
+| 7 | 500M |
+| 8 | 1B |
+| 9 | 5B |
+| 10 | 25B |
+| 11 | 100B |
+| 12 | 500B |
+| 13 | 1T |
+| 14 | 100T |
+| 15 | 500T |
+| 16 | 1Qa |
+| 17 | 100Qa |
+| 18 | 1Qi |
+| 19 | 10Qi |
+| 20 | 100Qi |
 
 ### Pond (16 levels, one per region; `Economy.pond`, upgrade id `train`)
 Rods no longer give Reach (2026-12-20): the pond level does. Level n is the pond of region n + 1; each level raises Reach per second. Prices are the user's list for levels 1-11 (500, 1K, 10K, 50K, 100K, 1M, 5M, 10M, 50M, 100M, 1B); levels 12-15 are 15B, 150B, 1.5T, 15T (my extension: the user said to keep scaling). Reach per second was lowered so cheap Reach does not open the regions too fast.
 
-| Level | Price | Reach/s | Bought (sim median) |
-|---|---|---|---|
-| 0 | 0 | 1 | start |
-| 1 | 500 | 5 | under 1 min |
-| 2 | 1K | 10 | under 1 min |
-| 3 | 10K | 15 | 1 min |
-| 4 | 50K | 20 | 2 min |
-| 5 | 100K | 25 | 3 min |
-| 6 | 1M | 30 | 4 min |
-| 7 | 5M | 35 | 7 min |
-| 8 | 10M | 40 | 9 min |
-| 9 | 50M | 45 | 17 min |
-| 10 | 100M | 50 | 19 min |
-| 11 | 1B | 75 | 36 min |
-| 12 | 15B | 150 | 1 h 13 |
-| 13 | 150B | 500 | 2 h 30 |
-| 14 | 1.5T | 2500 | 3 h 28 |
-| 15 | 15T | 8000 | 4 h 52 |
+| Level | Price | Reach/s |
+|---|---|---|
+| 0 | 0 | 1 |
+| 1 | 500 | 5 |
+| 2 | 1K | 10 |
+| 3 | 10K | 15 |
+| 4 | 50K | 20 |
+| 5 | 100K | 25 |
+| 6 | 1M | 30 |
+| 7 | 5M | 35 |
+| 8 | 10M | 40 |
+| 9 | 50M | 45 |
+| 10 | 100M | 50 |
+| 11 | 1B | 75 |
+| 12 | 15B | 150 |
+| 13 | 150B | 500 |
+| 14 | 1.5T | 2500 |
+| 15 | 15T | 8000 |
 
 ### Water and plants
-| Look | Type | Price | Effect (total) | Bought (sim median) |
-|---|---|---|---|---|
-| Lagoon Blue | Water | 1K | +10% coins | under 1 min |
-| Tropical Teal | Water | 5K | +25% coins | under 1 min |
-| Seagrass | Plants | 1K | +5% luck | under 1 min |
-| Kelp Patch | Plants | 5K | +10% luck | under 1 min |
-| Coral Pink | Water | 15K | +50% coins | 2 min |
-| Deep Sapphire | Water | 35K | +75% coins | 2 min |
-| Twilight Violet | Water | 65K | +100% coins | 2 min |
-| Soft Coral | Plants | 15K | +20% luck | 2 min |
-| Sea Anemones | Plants | 35K | +30% luck | 2 min |
-| Glow Coral Reef | Plants | 65K | +50% luck | 2 min |
-| Bioluminescent | Water | 100K | +150% coins | 3 min |
-| Ancient Garden | Plants | 100K | +75% luck | 3 min |
-| Golden Abyss | Water | 500K | +250% coins | 4 min |
+The user's price sheet (2026-12-21).
+
+| Look | Type | Price | Effect (total) |
+|---|---|---|---|
+| Lagoon Blue | Water | 1K | +10% coins |
+| Seagrass | Plants | 1K | +5% luck |
+| Tropical Teal | Water | 50K | +25% coins |
+| Kelp Patch | Plants | 50K | +10% luck |
+| Coral Pink | Water | 500K | +50% coins |
+| Soft Coral | Plants | 500K | +20% luck |
+| Deep Sapphire | Water | 5M | +75% coins |
+| Sea Anemones | Plants | 5M | +30% luck |
+| Twilight Violet | Water | 100M | +100% coins |
+| Glow Coral Reef | Plants | 100M | +50% luck |
+| Bioluminescent | Water | 1B | +150% coins |
+| Ancient Garden | Plants | 1B | +75% luck |
+| Golden Abyss | Water | 100B | +250% coins |
 
 ### Rarity mix and chances (luck x1; the user's chart, 2026-12-21)
 Each region has 8 animals; the counts are the user's chart (totals C 6, U 8, R 10, E 20, L 33, M 32, S 19). No Mythic before region 5, no Secret before region 8, no Legendary in region 16. Species keep their income: rarities follow income rank inside each region (the best earner is the rarest). Secrets are about their share of the 8 animals, tuned down: count / 8 x 0.8, so 1 Secret = 10% of catches, 2 = 20%, 3 = 30%, 4 = 40% (user call), cheaper Secrets a little more often. The other tiers keep roughly the old per-rank chances (40 / 26.9 / 16 / 9 / 4 / 2.5 / 1.5 / 0.1 %), reshaped so no tier is more common than a cheaper one (Secret excepted). Species weight in `Config/Eggs` = its chance; rarityWeights = the sum per tier.
@@ -223,7 +245,7 @@ Luck (`Genetics.rarityEntries`): a tier that is at most 15% of a region's catche
 ## Formulas
 | Name | Formula | Constants |
 |---|---|---|
-| Upgrade cost | `niceRound(base * growth^level)` (second digit 0 or 5, the rest 0: 15K, 20K, 250K), or a fixed `prices` list | income: fixed list of 100 prices (25 ... 75T, see table); Fishing Hook fixed, 20 levels: 25, 100, 500, 2.5K, 4K, 5K, 15K, 30K, 2.5M, 4M, 5M, 6.5M, 7.5M, 9.5M (Pacing v7), 15M, 25M, 75M, 400M, 1B, 2B |
+| Upgrade cost | a fixed `prices` list per upgrade (tables above) | income 47 levels, Fishing Hook 20, tank slots 17, water 7, plants 6 |
 | Tank capacity | start 3 slots, +1 per upgrade, at most 20. Fixed prices: 1K, 10K, 50K, 100K, 500K, 1M, 2M, 20M, 200M, 2B, 25B, 250B, 3T, 30T, 100T, 500T, 1Qa | `upgrades.pens.prices`, `startingPens` |
 | Water (tank color) | 8 tiers, fixed prices: 1K, 5K, 15K, 35K, 65K, 100K, 500K; tier adds +0.10 / 0.25 / 0.50 / 0.75 / 1 / 1.5 / 2.5 to the coin multiplier | `Config/Aquarium.water`, `upgrades.water.prices` |
 | Plants | 7 tiers, fixed prices: 1K, 5K, 15K, 35K, 65K, 100K; tier multiplies cast luck by 1.05 / 1.1 / 1.2 / 1.3 / 1.5 / 1.75 | `Config/Aquarium.plants`, `upgrades.plants.prices` |
@@ -239,12 +261,12 @@ Luck (`Genetics.rarityEntries`): a tier that is at most 15% of a region's catche
 | Milestones | every 5 unique discoveries (species x variant), forever; hand-claimed; +1% luck each, plus coins (250 / 1K / 5K / 25K / 100K / 500K / 2.5M), titles, a decoration, a hook, and flat Reach on every one (see Flat Reach) | `Economy.milestones` |
 | Boosts | 2x luck / 2x coins; time stacks | potions cost Robux only |
 | Quests | coin rewards = `coinSeconds` of current income, at least `minCoins` (`Progress.rewardCoins`). Bands: daily 120-180 s (floor 50-100), weekly 600-1200 s (floor 250-500), achievements 120-600 s (floor 50-500), login streak day 1 60 s .. day 7 a 2x coin boost of 600 s plus 2x luck 30 min. A 2x coin boost of s seconds counts as s seconds of income. One-purchase weeklies (upgrade aquarium, buy water/plants) give 2x luck, not gold. Big achievements give luck, titles and decorations. `tests/config.spec.luau` caps each kind. Coin-earning goals use `goalSeconds` (10 min / 30 min / 5 h of current income, at least the fixed `goal`; `Progress.questTarget`); the streak resets on a missed day | `Config/Quests` |
-| Time between fish | `2.2 * 0.9^reelLevel` s after a first burst of 4; each takes 8 s to cross | `fishing.swim` |
+| Time between fish | `2.2 * 0.95^reelLevel` s after a first burst of 4; each takes 8 s to cross | `fishing.swim` |
 | Free item (lake floor) | every 3,600 s per player: boost 35% (2x luck, coins or Reach, 10 min), Reach 30% (180 s of training), coins 25% (600 s of income, at least 500), egg 10% (best region, at least Shiny) | `Economy.pickup` |
 | Pond minigame | a new one 15 to 21 s after the last | `Economy.training` |
 | Animal income | `round(species.baseIncome * rarity * mutation * size)`, at least 1, then `* variant`: always a whole number. Income climbs with rarity inside a region, and each animal earns more than the same rarity one region up (tests check both) | `baseIncome` in `Config/Species.luau`, table above |
 | Daily rewards | 7-day week, then it starts over: 2x luck 10 min; coins (5 min of income, at least 500); 2x Reach 15 min; 1 Super Lucky Cast; coins (10 min, at least 1K); 3x Reach 10 min; day 7: 2x luck and Reach 30 min, 2x coins 10 min, 3 Super Lucky Casts | `Quests.streak` |
-| Player income | `sum(placed) * (1 + 0.1 * incomeLevel) * (1 + water.coins + regionAwards)` | `AnimalStats.coinMult` |
+| Player income | `sum(placed) * (1 + income.totals[incomeLevel]) * (1 + water.coins + regionAwards)` | `AnimalStats.coinMult` |
 | Accrued | `rate * max(0, now - last)` | |
 | Offline | `rate * 0.25 * clamp(now - max(lastLogout, lastCollect), 0, 8h)`: at most 2 h of income per return | `Economy.offline` |
 
@@ -276,7 +298,13 @@ Luau numbers are doubles: integers exact to 2^53 (~9e15), max ~1.8e308. Soft des
 Display via `NumberFormat.short` (floors, never rounds up). Values under 10 keep decimals ("2.5", "0.25") and a positive value never reads "0" (smallest shown: "0.01").
 
 ## Simulation
-### Launch check (2026-12-21, after pacing v7, the new rarity mix and the Prismatic Egg)
+### Pacing v10 (2026-12-21, income curve; current)
+Sim median of 5 seeds: region 8 at 56 min, region 12 at 2 h 28, region 16 at 5 h 55, Void Rod about 5 h 45; longest wait 96-188 s in minutes 1-30, then 19-26 min, around hours 4.5-6.
+
+### Pacing v9 (2026-12-21, user price sheet, before the income curve)
+One sim run (seed 1, 8 fish): region 5 at 10 min, region 8 at 1 h 00, region 12 at 3 h 10, region 16 at 7 h 11; longest wait between two buys 118 s in minutes 1-30 and 18.1 min after (old prices: 91 s and 30.3 min). Rods and pond are unchanged; Aquarium Ads, Fishing Hook, tank slots, water and plants follow the user's sheet. The sections below were measured with older prices and are kept as history.
+
+### Launch check (old prices, 2026-12-21, after pacing v7, the new rarity mix and the Prismatic Egg)
 `simulate_economy` seeds 1-3 (8 fish / 3 fish) and `playtest_bot` seeds 1-20. This run replaces the region times in the v5 table below.
 
 | Region | First catch, 8 fish: median (range) | 3 fish: median |
@@ -315,7 +343,7 @@ Read: at region 8 one purchase gives the income of a free player at about hour 3
 The x5 bonus is the user's call (2026-12-21, was x2). Design suggestion (not applied): `bonus = 2`, at most 3 (x16-28 tank at x2 instead of x40-70, still a clear jump), `luck = 10`, `topTiers = 3`, `minTiers = 2` unchanged; shop text "x2 income".
 `lune run tools/simulate_economy.luau [seed] [fish the player can reach, default 8]` plays a greedy always-active player against the real config and RNG, printing every buy in the first hour, rods / water / plants after that, checkpoints at 5, 15, 30, 45, 60 min and 2-200 h (coins held and lifetime earned), and the first-catch and completion time of each region. Writes `out/economy.csv`.
 
-### Results (seeds 1-3, medians and range, 2026-12-20, pacing v5)
+### Results (old prices, seeds 1-3, medians and range, 2026-12-20, pacing v5)
 Player model: a fast player, always active. In each 2-minute cycle the player fishes first, then trains the last 40% while a region is still out of reach. The player buys the cheapest affordable upgrade. Every 4th cast goes to the shallowest region that is not complete. One catch takes 22 s plus sink time. Rolls match the server: species tied to rarity, quality tiers, sizes, mutations, cast grade, Lucky Waters. Playtime gifts, milestones, achievements and the day's daily and weekly quests are claimed at once, with their flat Reach. On a backfill cast the player taps a species it has not found yet when one swims by. Every fish that does not make the tank is sold. Not counted: pond pop-ups, the hourly lake item, charms and Robux.
 
 Pacing v5 (user lists 2026-12-20: tank slots, Aquarium Ads, pond, water and plants prices are the user's exact numbers, cheap early and a grind later; nothing to wait for before minute 30). The sim's fast player makes about 80 buys in the first 40 minutes (v4: 25 in the first minute, then one every 1-3 min). Longest wait between two buys, 8-fish player, seeds 1-3: minutes 1-10 up to 2 min, minutes 10-20 up to 2.3 min, minutes 20-30 up to 3.8 min (the cheap ladder runs out around minute 22), minutes 30-60 up to 8 min, minutes 60-120 up to 12 min, then 20 min near the last rod. The user's lists put the first income levels at 500 / 1K / 5K, not 25 to 50, so the first minutes are slower than the 25-buys-per-minute opening of v4. Region 8 (100,000 m) at about 50 min (v4: 1 h 42): the user's pond list (500, 1K, 10K, 50K, 100K, 1M ...) makes Reach cheap, so the pond Reach per second was lowered (levels 1-15: 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 75, 150, 500, 2,500, 8,000; was 5 to 15,000) and pond levels 12-15 cost more than the user's last four (15B, 150B, 1.5T, 15T instead of 5B to 100B) to hold region 12 at about 3 h 40 and region 16 at about 8 h 15 (v4: 3 h 52 and 8 h 24). Rods 14 and 15 and Hook levels 16 and 17 were also cheapened to fill minutes 20-30. Flat Reach from rewards is still about a third of Reach by region 8.
@@ -335,7 +363,7 @@ Bag cap: `Economy.bag.max = 500` fish outside the tank (saves stay far under 4 M
 
 Why rods are cheap after region 7: rods give luck only and the pond level (`Economy.pond`) is the real Reach gate. Weekly quests were made week-long (10 / 25 Shiny, 50 / 150 Legendary-class goals, 1 h at the pond): a new player finished the old ones in 30 minutes and got an hour of 2x Reach.
 
-Two players are simulated, because a click now catches any fish on screen. One waits for all 8 fish and clicks the best. The other takes the best of 3. Run either with `lune run tools/simulate_economy.luau <seed> 8` or `3`. The times per purchase are in "Gold tables" above (medians of seeds 1-3). The sim prints `longest wait between buys: minute 1 to 30 X s; after minute 30 Y min` at the end.
+Two players are simulated, because a click now catches any fish on screen. One waits for all 8 fish and clicks the best. The other takes the best of 3. Run either with `lune run tools/simulate_economy.luau <seed> 8` or `3`. The sim prints `longest wait between buys: minute 1 to 30 X s; after minute 30 Y min` at the end.
 
 | Region | First catch (8 fish) | First catch (3 fish) |
 |---|---|---|

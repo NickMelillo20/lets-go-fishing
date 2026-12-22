@@ -183,6 +183,16 @@ return function(test)
 		assert(data.animals.u2.at == 2 and data.animals.u599.at == 599)
 	end)
 
+	test("9 -> 10: old Aquarium Ads levels keep at least their bonus", function()
+		local totals = require("../src/shared/Config/Economy").upgrades.income.totals
+		for old = 0, 100 do
+			local out = assert(Migrations.run({ schemaVersion = 9, upgrades = { income = old } }))
+			local new = out.upgrades.income
+			assert((totals[new] or 0) >= old * 0.05 - 1e-9, `level {old} lost income`)
+			assert(new == 0 or (totals[new - 1] or 0) < old * 0.05 - 1e-9, `level {old} got a free level`)
+		end
+	end)
+
 	test("a new save starts at the current version with 0 m of Reach", function()
 		local Template = require("../src/server/Data/Template")
 		local out = Migrations.run(Template)

@@ -3,6 +3,8 @@
 ## Automated (Lune)
 `lune run tests/run.luau` covers config integrity (16 regions x 8 animals, rarity slots, variant odds and income, cosmetics and achievements), weighted RNG, odds, pity, luck, formulas, number format and save versions.
 
+`python tools/gold_sheet.py check` tests the price sheet reader. After a price change: `python tools/gold_sheet.py import` on a fresh export must leave `Economy.luau` unchanged.
+
 ## Studio: data
 1. Play: Output shows `[Client] data synced`.
 2. Command bar (server): `require(game.ServerScriptService.Server.Services.DataService).get(game.Players:GetPlayers()[1]).coins = 500`, stop, Play again: coins 500.

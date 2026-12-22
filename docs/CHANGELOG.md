@@ -3,6 +3,10 @@
 Older entries are in the git history.
 
 ## 1.0.0 (2026-12-21)
+- Aquarium Ads: 4 more levels (250T, 2Qa, 3.5Qa, 7.5Qa; 47 in total, still +500%) to shorten the waits after hour 4.
+- Fish income curve (pacing v10): regions 1-2 unchanged; region 3 x1.16 rising smoothly (x1.55 region 5, x2.4 region 8, x4.3 region 12) to x5 in regions 13-16. New `tools/income_sheet.py` and `docs/FISH_INCOME.xlsx`.
+- User price sheet (pacing v9): new prices for Aquarium Ads, Fishing Hook, tank slots, water and plants; Aquarium Ads has 43 bigger levels instead of 100 (still +500% in total, `upgrades.income.totals`); save schema 10 keeps every old Ads bonus or more. One sim run: region 5 at 10 min, region 8 at 1 h 00, region 12 at 3 h 10, region 16 at 7 h 11; longest wait between two buys 118 s in minutes 1-30 and 18.1 min after (old prices: 91 s and 30.3 min).
+- `tools/gold_sheet.py import` reads typed prices (25k, 1QA, 1Sx), names the row of any bad price and then writes nothing; `docs/GOLD_PRICES.csv` / `.xlsx` rebuilt.
 - Launch docs sync (2026-12-21): save schema 9 (`lost`: animals of an unknown species are parked, restored when the species exists again); `DataSync` is a full snapshot or a partial `{ partial = true, coins, reach, stats, playtime, offers }` (`DataService.markLight` for per-second income and pond ticks); a load that cannot start in 60 s kicks with a rejoin message; no free plot = kick, so the place's Max Players must be 4.
 - Catch (2026-12-21): new 2D hook art (`Icons` hook, hookGold, hookGlow, catchBurst, sparkle) and `CatchFx` (whip, flash, hit-stop, burst, "HOOKED!"); gold hook on a Super Lucky Cast. A carried fish is held in both hands at the chest and the rod is hidden (client only).
 - Phones: dock buttons scale with `Ui.scaleFactor()`, the rod banner waits while you are on the dock on small screens, toasts sit below the banner (`Toasts.below`).

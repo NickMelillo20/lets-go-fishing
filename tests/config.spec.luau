@@ -437,6 +437,8 @@ return function(test)
 		-- the first quest ("Catch a fish", minCoins) pays for the second rod
 		assert(Economy.rods[2].price <= Quests.achievements[1].minCoins, "first quest pays for the Bamboo Rod")
 		assert(Economy.upgrades.rod.maxLevel == #Economy.rods - 1, "rod maxLevel")
+		local ads = Economy.upgrades.income
+		assert(#ads.totals == ads.maxLevel and #ads.prices == ads.maxLevel, "one price and one total per income level")
 		assert(Economy.startingPens + Economy.upgrades.pens.maxLevel == 20, "at most 20 slots")
 		assert(#Economy.rods == 21 + #Eggs - 8, "21 rods, then one per region past the first 8")
 		assert(#RodLooks == #Economy.rods, "one look per rod")

@@ -56,6 +56,7 @@ New regions or animals are entries in `Config/Eggs.luau` and `Config/Species.lua
 - Pity (visible): Epic+ by catch 60, Legendary+ by catch 500. First catch is Uncommon+.
 
 ## Pacing
+Current: pacing v9 (2026-12-21, user price sheet), one sim run: region 5 at 10 min, region 8 at 1 h 00, region 12 at 3 h 10, region 16 at 7 h 11; longest wait between two buys 118 s in minutes 1-30 and 18.1 min after (old prices: 91 s and 30.3 min). The v5 and v6 notes below are history.
 Target (user, 2026-12-20): nothing to wait for before minute 30 (something to buy every 30-90 s), then upgrades take a little longer each time. Region 16 at about 8 h. Pacing v5: region 8 is now at about 50 min (the user's cheap pond opens regions sooner; v4 had 1 h 44), region 12 at about 3 h 40. Times after the first minute are medians of the economy sim, seeds 1-3 (see ECONOMY.md).
 Pacing v6 (2026-12-21): waits between affordable buys, sim worst of seeds 1-3: min 1-10 about 1.5 min, 10-30 about 1-2 min, 30-60 about 3-4 min, 60-120 about 7-8 min; region 8 at about 55 min, region 12 at 3.5 h, region 16 at 7.8 h.
 
@@ -64,23 +65,23 @@ Pacing v6 (2026-12-21): waits between affordable buys, sim worst of seeds 1-3: m
 | 0:00 | Spawn at hub; objective: go to the dock |
 | 0:15 | First cast and dive |
 | 0:30 | Catch (Uncommon+), carry it home, place it, coins tick |
-| 0:25 | First buys: Fishing Hook 25, income levels from 500 (the user's list), Bamboo Rod 100 (paid by the first quest), first pond level 500, first plants 1K |
+| 0:25 | First buys: Fishing Hook 1K, income levels from 500 (the user's list), Bamboo Rod 100 (paid by the first quest), first pond level 500, first plants 1K |
 | ~1-3 min | Pond levels 1-4 (500, 1K, 10K, 50K); Kelpwood Forest (250 m), Sapphire Reef (1,000 m); first water color and tank slot (1K) |
 | ~4-10 min | Sunken Shipwreck (2,500 m), Twilight Waters (10,000 m) |
 | ~22 min | Midnight Trench (25,000 m) |
-| ~30 min | Abyssal Kingdom (50,000 m); the cheap ladder runs out around minute 22, waits grow to 2-4 min |
-| ~58 min | The Forgotten Deep (100,000 m) |
+| ~34 min | Abyssal Kingdom (50,000 m) |
+| ~1 h | The Forgotten Deep (100,000 m) |
 | ~1 h 40 | Magma Rift (250,000 m) |
 | ~2 h 05 | Glacier Depths (500,000 m) |
-| ~2 h 20 | Lost Atlantis (1M m) |
-| ~2 h 55 | Boneyard Abyss (2.5M m) |
-| ~3 h 30 | Dragon Trench (5M m) |
+| ~2 h 22 | Lost Atlantis (1M m) |
+| ~3 h 10 | Boneyard Abyss (2.5M m) |
+| ~3 h 38 | Dragon Trench (5M m) |
 | ~4 h | Thunder Fjord (10M m) |
 | ~5 h 15 | Starfall Rift (25M m) |
 | ~7 h 10 | The Dreaming Void (50M m) |
 | After that | Finish the Index and raise income |
 
-Region times: sim median of seeds 1-3, re-run 2026-12-21 after pacing v7 and the new rarity mix (launch check). Longest wait between two buys: 90-152 s before minute 30; after hour 4 some waits reach 10-16 min and the last income level before The Dreaming Void takes 30-45 min (ECONOMY.md).
+Region times: one sim run (seed 1) with the user's price sheet of 2026-12-21. Prices: ECONOMY.md.
 
 ## Out of scope
 Trading, rebirth, traits, weather, bosses. The one timed event is Lucky Waters: x2 cast luck for 2 min every 10 min, server-wide (`Economy.events.lucky`).

@@ -24,10 +24,10 @@ local function nowNext(id: string, level: number): string
 			then `Reach/s  {NumberFormat.short(now.reach)}  ->  {NumberFormat.short(nxt.reach)}`
 			else `Reach/s  {NumberFormat.short(now.reach)} (best)`
 	elseif id == "income" then
-		local per = U.income.perLevel
+		local totals = U.income.totals
 		return if level < U.income.maxLevel
-			then `Income  +{pct(level * per)}%  ->  +{pct((level + 1) * per)}%`
-			else `Income  +{pct(level * per)}% (best)`
+			then `Income  +{pct(totals[level] or 0)}%  ->  +{pct(totals[level + 1])}%`
+			else `Income  +{pct(totals[level] or 0)}% (best)`
 	end
 	return `Level {level}`
 end
@@ -54,8 +54,8 @@ local ROWS = {
 		name = "Aquarium Ads",
 		icon = "moneybag",
 		color = Ui.colors.purple,
-		desc = `+{pct(U.income.perLevel)}% income from every fish in your tank`,
-		short = `+{pct(U.income.perLevel)}% income per fish`,
+		desc = "More income from every fish in your tank",
+		short = "More income per fish",
 	},
 }
 
