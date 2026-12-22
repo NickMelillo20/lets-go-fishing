@@ -47,7 +47,7 @@ type Swimmer = {
 	tempo: number, -- Config/Sizes swim: speed, steering and tail beat
 	dart: number, -- above 0: quick bursts of speed (small fish)
 	bob: number, -- bob height (studs)
-	plate: BillboardGui?, -- ZooService's nameplate
+	plate: BillboardGui?, -- AquariumService's nameplate
 	hues: { { part: BasePart, h: number, s: number, v: number } },
 	band: { from: number, span: number }?, -- the colors the rainbow tiers cycle
 }
@@ -103,7 +103,7 @@ local function addFish(model: Instance)
 		if math.abs(grow - 1) > 1e-3 then
 			model:ScaleTo(model:GetScale() * grow) -- bones too (never Size)
 			local gui = model:FindFirstChildOfClass("BillboardGui")
-			if gui then -- same rule as ZooService: 1.8 studs over the top
+			if gui then -- same rule as AquariumService: 1.8 studs over the top
 				gui.StudsOffsetWorldSpace = Vector3.new(0, model:GetExtentsSize().Y + 1.8, 0)
 			end
 		end
@@ -171,7 +171,7 @@ local function watchPlot(plot: Instance)
 	for _, child in plot:GetChildren() do
 		addWeed(child)
 	end
-	-- upgrade plants (ZooService rebuilds the folder): a "Sway" attribute = sway amplitude in degrees
+	-- upgrade plants (AquariumService rebuilds the folder): a "Sway" attribute = sway amplitude in degrees
 	local plantFolder = plot:WaitForChild("Plants", 10)
 	if plantFolder then
 		local function addPlant(child: Instance)

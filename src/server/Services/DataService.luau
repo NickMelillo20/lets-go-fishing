@@ -46,15 +46,14 @@ type Callback = (Player, any) -> ()
 
 local store = ProfileStore.New(STORE_NAME, Template)
 local profiles: { [Player]: any } = {}
-local dirty: { [Player]: boolean } = {}
+local dirty: { [Player]: boolean } = {} -- true = whole snapshot (markDirty), false = light sync (markLight)
 local loadedCallbacks: { Callback } = {}
 local releaseCallbacks: { Callback } = {}
 
 local DataService = {}
 
-local function snapshot(player: Player, data: any): any
-	local copy = table.clone(data)
-	-- limited offers: itemId -> seconds left; absent = hide (no product yet, bought, perk already owned, or over)
+-- limited offers: itemId -> seconds left; absent = hide (no product yet, bought, perk already owned, or over)
+local function offersLeft(player: Player, data: any): { [string]: number }
 	local offers = {}
 	for _, offer in Shop.offers do
 		local item = Progress.shopItem[offer.itemId]
@@ -68,15 +67,37 @@ local function snapshot(player: Player, data: any): any
 			end
 		end
 	end
-	copy.offers = offers
+	return offers
+end
+
+local function snapshot(player: Player, data: any): any
+	local copy = table.clone(data)
+	copy.offers = offersLeft(player, data)
 	copy.receipts = nil -- server-only
+	copy.lost = nil -- server-only: animals parked by Migrations.pruneSpecies
 	return copy
 end
 
+-- Light sync: only what the 1 s ticks change (income, play time, pond Reach). client/State swaps these top-level
+-- keys into its last snapshot, so the whole save (a 500-fish bag) is not sent again every second.
+local function lightSnapshot(player: Player, data: any): any
+	return {
+		partial = true,
+		coins = data.coins,
+		reach = data.reach,
+		stats = data.stats,
+		playtime = data.playtime,
+		offers = offersLeft(player, data),
+	}
+end
+
 local function load(player: Player)
+	local started = os.clock()
 	local profile = store:StartSessionAsync(`Player_{player.UserId}`, {
+		-- give up after 60 s too: with a Cancel given ProfileStore has no timeout of its own, and a player
+		-- would walk a dead game while DataStores are down. The kick below tells them to rejoin.
 		Cancel = function()
-			return player.Parent ~= Players
+			return player.Parent ~= Players or os.clock() - started > 60
 		end,
 	})
 	if profile == nil then
@@ -97,11 +118,12 @@ local function load(player: Player)
 	profile.Data = migrated
 	profile:AddUserId(player.UserId) -- GDPR erasure lookup
 	profile:Reconcile()
-	-- species removed from Config/Species since this save was written would crash every income lookup
-	local lostAnimals, lostEntries = Migrations.pruneSpecies(profile.Data, AnimalStats.species)
-	if lostAnimals + lostEntries > 0 then
+	-- species missing from Config/Species would crash every income lookup: their animals wait in data.lost
+	-- (never deleted) and come back into the bag when the species is known again
+	local parked, lostEntries, restored = Migrations.pruneSpecies(profile.Data, AnimalStats.species)
+	if parked + lostEntries + restored > 0 then
 		warn(
-			`[DataService] {player.UserId}: dropped {lostAnimals} animals, {lostEntries} index entries of unknown species`
+			`[DataService] {player.UserId}: unknown species: parked {parked} animals in data.lost, dropped {lostEntries} index entries; restored {restored} animals`
 		)
 	end
 
@@ -175,10 +197,66 @@ function DataService.saveNow(player: Player)
 	end
 end
 
+-- Saves now and yields until ProfileStore confirms the write (Robux purchases). true = the DataStore holds the
+-- save. false = no confirmation within `timeout` seconds (a failed write fires no signal), no profile, or the
+-- session ended; the change is still in memory and goes out with a later save.
+-- holds(saved) checks the stored copy for the caller's change: a save already in flight may have been read
+-- before that change, and its confirmation must not count. Without it the first confirmed save counts.
+function DataService.saveAndWait(player: Player, timeout: number, holds: ((saved: any) -> boolean)?): boolean
+	local profile = profiles[player]
+	if profile == nil or not profile:IsActive() then
+		return false
+	end
+	if ProfileStore.DataStoreState ~= "Access" then
+		profile:Save()
+		return true -- Studio without API access: ProfileStore writes to a mock table, nothing to confirm
+	end
+	if holds and holds(profile.LastSavedData) then
+		return true -- an earlier save already stored it (a retry after a slow write): no second write
+	end
+	local result: boolean? = nil
+	local waiting: thread? = nil
+	local function finish(ok: boolean)
+		if result == nil then
+			result = ok
+			if waiting then
+				task.spawn(waiting)
+			end
+		end
+	end
+	-- OnAfterSave(LastSavedData) fires only after UpdateAsync returned; it also fires when another server took
+	-- the session (nothing written), but OnSessionEnd fires just before it then.
+	local saved = profile.OnAfterSave:Connect(function(data)
+		if holds == nil or holds(data) then
+			finish(true)
+		end
+	end)
+	local ended = profile.OnSessionEnd:Connect(function()
+		finish(false)
+	end)
+	task.delay(timeout, finish, false) -- not cancelled: a late call does nothing
+	profile:Save()
+	if result == nil then
+		waiting = coroutine.running()
+		coroutine.yield()
+	end
+	saved:Disconnect()
+	ended:Disconnect()
+	return result == true
+end
+
 -- Queue a client sync after mutating a player's data.
 function DataService.markDirty(player: Player)
 	if profiles[player] then
 		dirty[player] = true
+	end
+end
+
+-- Queue a light sync: use only when nothing but coins, reach, stats or playtime changed (the 1 s ticks).
+-- Anything else needs markDirty; a markDirty in the same interval wins.
+function DataService.markLight(player: Player)
+	if profiles[player] and dirty[player] == nil then
+		dirty[player] = false
 	end
 end
 
@@ -193,10 +271,16 @@ function DataService.start()
 	task.spawn(function()
 		while true do
 			task.wait(SYNC_INTERVAL)
-			for player in dirty do
+			for player, full in dirty do
 				local data = DataService.get(player)
 				if data then
-					Net.fire(player, "DataSync", snapshot(player, data))
+					local ok, err = pcall(function() -- one bad snapshot must not stop every player's sync
+						local make = if full then snapshot else lightSnapshot
+						Net.fire(player, "DataSync", make(player, data))
+					end)
+					if not ok then
+						warn(`[DataService] sync {player.UserId}: {err}`)
+					end
 				end
 			end
 			table.clear(dirty)

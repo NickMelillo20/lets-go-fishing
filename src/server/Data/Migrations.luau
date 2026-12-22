@@ -1,15 +1,32 @@
 --!strict
 -- Versioned save upgrades. steps[n] turns a schema n save into n + 1, in place on a copy.
 -- A save shape change: append a step, bump CURRENT and Template.schemaVersion, add a test.
+-- A step that changes the shape of an animal must walk data.lost as well as data.animals.
 
-local CURRENT = 6
+local CURRENT = 9
 
--- Drops every trace of species not in `known` (set of Config/Species ids): animals, their tank slots and spots,
--- index entries. Returns how many animals and index entries went. Pure; DataService also runs it on every load.
-local function pruneSpecies(data: any, known: { [string]: any }): (number, number)
-	local animals, entries = 0, 0
+-- Takes species not in `known` (set of Config/Species ids) out of play. Their animals are parked, never deleted:
+-- they move to data.lost ([uid] = animal, server-only) and leave the tank (slot and spot). A parked animal whose
+-- species is known again comes back into the bag. Index entries of unknown species are dropped.
+-- Returns animals parked, index entries dropped, animals restored. Pure and safe to repeat; DataService also runs
+-- it on every load.
+local function pruneSpecies(data: any, known: { [string]: any }): (number, number, number)
+	local animals, entries, restored = 0, 0, 0
+	local lost = data.lost or {}
+	data.lost = lost
+	for uid, a in lost do
+		if type(a) == "table" and known[a.species] then
+			data.animals = data.animals or {}
+			if data.animals[uid] == nil then -- a taken uid stays parked: never overwrite a live animal
+				data.animals[uid] = a
+				lost[uid] = nil
+				restored += 1
+			end
+		end
+	end
 	for uid, a in data.animals or {} do
 		if type(a) ~= "table" or not known[a.species] then
+			lost[uid] = a
 			data.animals[uid] = nil
 			animals += 1
 		end
@@ -41,7 +58,7 @@ local function pruneSpecies(data: any, known: { [string]: any }): (number, numbe
 		end
 		data.stats.discoveries = n
 	end
-	return animals, entries
+	return animals, entries, restored
 end
 
 local steps: { [number]: (data: any, known: { [string]: any }?) -> () } = {
@@ -62,7 +79,7 @@ local steps: { [number]: (data: any, known: { [string]: any }?) -> () } = {
 			end
 		end
 	end,
-	-- 3 -> 4: 16 regions / 128 animals; 32 old species were replaced, so their animals and index entries go
+	-- 3 -> 4: 16 regions / 128 animals; 32 old species were replaced: their index entries go, their animals are parked
 	[3] = function(data, known)
 		if known then
 			pruneSpecies(data, known)
@@ -75,6 +92,24 @@ local steps: { [number]: (data: any, known: { [string]: any }?) -> () } = {
 	-- 5 -> 6: Prismatic Egg tokens (Robux)
 	[5] = function(data)
 		data.prismaticEggs = data.prismaticEggs or 0
+	end,
+	-- 6 -> 7: rarest catch ever (LUCKIEST ANIMAL leaderboard): its "1 in X" and species
+	[6] = function(data)
+		data.stats = data.stats or {}
+		data.stats.bestOdds = data.stats.bestOdds or 0
+		data.stats.bestOddsSpecies = data.stats.bestOddsSpecies or ""
+	end,
+	-- 7 -> 8: the first-hour 10-Robux offer became 5 Super Lucky Casts (same product): its one-time flag follows
+	[7] = function(data)
+		local receipts = data.receipts
+		if type(receipts) == "table" and receipts["offer:luckPack5"] ~= nil then
+			receipts["offer:superCast5Sale"] = receipts["offer:superCast5Sale"] or receipts["offer:luckPack5"]
+			receipts["offer:luckPack5"] = nil
+		end
+	end,
+	-- 8 -> 9: animals of a species the server does not know are parked in `lost`, no longer deleted (pruneSpecies)
+	[8] = function(data)
+		data.lost = data.lost or {}
 	end,
 }
 

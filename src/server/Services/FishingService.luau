@@ -4,7 +4,9 @@
 --   underwater view of your deepest region. While it is open the server sends one fish after the other (FishSwim),
 --   each a full roll at your luck (HatchService.candidate). FishZone(egg) looks at another unlocked region.
 --   FishPick(id) on a fish that is still in view saves exactly that animal (HatchService.commit) -> FishResult.
---   FishPick(0) stops.
+--   FishPick(0) stops. The view opens full: onCast sends its first fish at once, each already part of the way
+--   across (FishSwim.k).
+-- Prismatic Egg (Robux): HatchPrismaticEgg() on the dock hatches one: a Prismatic animal of your deepest region.
 -- Training: standing at the training pond adds AnimalStats.trainRate to Reach every second.
 -- Sea item: one per player on the floor of the fishing lake, back every Economy.pickup.seconds (ClaimPickup).
 
@@ -23,17 +25,19 @@ local AnalyticsService = require(script.Parent.AnalyticsService)
 local DataService = require(script.Parent.DataService)
 local HatchService = require(script.Parent.HatchService)
 local WorldService = require(script.Parent.WorldService)
-local ZooService = require(script.Parent.ZooService)
+local AquariumService = require(script.Parent.AquariumService)
 local Net = require(script.Parent.Parent.Net)
 
 local SWIM = Economy.fishing.swim
 local CAST_ANIM = 1.4 -- s of rod swing + bobber flight on the client before the view opens
 local CATCH_BEAT = 1.3 -- s the client shows the tapped fish on the hook before the reveal
 local REEL_UP = 0.6 -- s before the next cast
--- shortcut: elapsed is client-reported; it is clamped to a window around the server's own clock (latency slack), so
--- a cheater can nudge the timing within ~0.5 s but not pick any value. Upgrade to a server-driven meter if it matters.
-local EARLY_SLACK, LATE_SLACK = 0.5, 0.3
-local PICK_SLACK = 1.5 -- s a fish stays catchable after it left the view (network lag)
+-- shortcut: elapsed is client-reported; it is clamped to a window around the server's own clock. Both remotes travel
+-- the same way, so the server's elapsed already matches the client's minus jitter: the slack only covers jitter. A
+-- cheater can nudge the timing within ~0.15 s (was 0.8 s of a 1.2 s period: PERFECT almost every cast, QA 2026-12-21).
+-- Upgrade to a server-driven meter if it matters.
+local EARLY_SLACK, LATE_SLACK = 0.15, 0.15
+local PICK_SLACK = 15 -- s a fish stays catchable after it left the view: whatever the player still sees must be catchable (lag, hitches)
 
 type Swimmer = { candidate: any, gone: number }
 type Session = {
@@ -45,14 +49,15 @@ type Session = {
 	burst: number, -- fish left that come quickly, to fill the view
 	pity: boolean, -- the next fish honours pity and the first-catch floor
 	super: number, -- fish left at Super Lucky Cast luck
-	prismatic: boolean, -- Prismatic Egg: the fish you keep this cast is Prismatic, x2 income
 }
 local sessions: { [Player]: Session } = {}
 local meterStart: { [Player]: number } = {}
 local lastBurst: { [Player]: number } = {}
 local busyUntil: { [Player]: number } = {}
 local superArmed: { [Player]: boolean } = {} -- Super Lucky Cast armed for the next cast (not saved)
-local prismaticArmed: { [Player]: boolean } = {} -- Prismatic Egg armed for the next cast (not saved)
+-- session.pity of a dive closed without a catch: the next cast starts with it, so stop + recast (2 s) cannot
+-- re-roll the pity fish faster than region hopping does (SWIM.burstEvery, in `enter`)
+local carryPity: { [Player]: boolean } = {}
 
 local LUCKY = Economy.events.lucky
 
@@ -91,16 +96,54 @@ end
 -- Looks at a region: the fish of the old one are gone, new ones swim in.
 local function enter(player: Player, data: any, session: Session, egg: any)
 	local now = os.clock()
-	session.egg = egg
-	session.fish = {}
+	session.egg = egg -- fish already swimming stay catchable (the client still shows them, e.g. after hopping back)
 	if now - (lastBurst[player] or -math.huge) >= SWIM.burstEvery then
 		lastBurst[player] = now
+		-- the first fish of a region comes at once, so the view is never empty; inside the cap, or W/S
+		-- hopping would bring a fish every 0.3 s (QA 2026-12-21)
+		session.nextAt = math.min(session.nextAt, now + 0.3)
 		session.burst = SWIM.burst
 		session.pity = true
-		session.nextAt = math.min(session.nextAt, now)
 	end
 	data.stats.bestDepth = math.max(data.stats.bestDepth, AnimalStats.fishingDepth(data, egg.id))
 	DataService.markDirty(player)
+end
+
+-- One fish swims into the view of session.egg. k (0..1): it is already that far across when the view opens.
+local function sendFish(player: Player, data: any, session: Session, now: number, k: number?)
+	local egg = session.egg
+	local passLuck = player:GetAttribute("PassLuck") or 1 -- permanent luck game passes (ShopService)
+	local luck = AnimalStats.castLuck(data, AnimalStats.fishingDepth(data, egg.id))
+		* Progress.luckBonus(data, os.time(), passLuck, eventLuck(os.time()))
+		* session.grade.mult
+	local shineMult = session.grade.mult
+	local super = session.super > 0
+	if super then -- the whole cast: every fish that swims in this dive gets the buff
+		luck *= Economy.superCast.luck
+		shineMult *= Economy.superCast.shine
+	end
+	-- a real species roll: the one you tap is the species you keep; its variant, size and mutation are the egg's
+	-- own roll at commit, unseen until the reveal
+	-- new-player boost: until they have caught an Epic+, many swimmers after the first dive are Epic+ (real roll among Epic+ species)
+	local floorOrder = Starter.forcedOrder(data.stats.hatches, data.stats.epicHatches, math.random())
+	local c = HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder)
+	c.super = super
+	session.pity = false
+	local id = session.nextId
+	session.nextId += 1
+	-- a seeded fish has less of the way left, but the client starts it only when the view opens (CAST_ANIM)
+	session.fish[id] = {
+		candidate = c,
+		gone = now + (if k then CAST_ANIM + SWIM.cross * (1 - k) else SWIM.cross) + PICK_SLACK,
+	}
+	Net.fire(player, "FishSwim", {
+		id = id,
+		egg = egg.id,
+		species = c.animal.species,
+		tier = c.animal.rarity,
+		super = super or nil,
+		k = k,
+	})
 end
 
 local function onStart(player: Player)
@@ -119,7 +162,8 @@ end
 local function onCast(player: Player, elapsed: number)
 	local data, started = DataService.get(player), meterStart[player]
 	meterStart[player] = nil
-	if data == nil or started == nil or not standingOnDock(player) then
+	-- busyUntil: FishStart was checked against it, but a Prismatic Egg hatch may have started since
+	if data == nil or started == nil or os.clock() < (busyUntil[player] or 0) or not standingOnDock(player) then
 		return
 	end
 	AnalyticsService.step(player, "first_cast_done")
@@ -133,41 +177,37 @@ local function onCast(player: Player, elapsed: number)
 	if newZone then
 		data.settings.region = "" -- a new region: go there, whatever was chosen before
 	end
+	-- the tokens are spent in onPick, only if this dive catches a fish: closing the view, walking off the dock or
+	-- leaving keeps them
 	local super = superArmed[player] and (data.superCasts or 0) > 0
 	if super then
-		data.superCasts -= 1
 		superArmed[player] = nil
 		player:SetAttribute("SuperArmed", false)
 	end
-	local prismatic = prismaticArmed[player] == true and (data.prismaticEggs or 0) > 0
-	if prismatic then
-		data.prismaticEggs -= 1
-		prismaticArmed[player] = nil
-		player:SetAttribute("PrismaticArmed", false)
-	end
-	if super or prismatic then
-		DataService.markDirty(player) -- the token is spent now: sync the count and save it
-	end
 	local session: Session = {
-		prismatic = prismatic,
 		grade = grade,
 		egg = egg,
 		fish = {},
 		nextId = 1,
 		nextAt = os.clock() + CAST_ANIM,
 		burst = 0,
-		pity = true,
+		pity = carryPity[player] ~= false,
 		super = if super then Economy.fishing.superFish else 0,
 	}
 	sessions[player] = session
+	carryPity[player] = nil
 	local startsAt = session.nextAt
 	enter(player, data, session, egg)
-	session.nextAt = startsAt
-	Net.fire(
-		player,
-		"FishDive",
-		{ egg = egg.id, newZone = newZone, super = super or nil, prismatic = prismatic or nil }
-	)
+	-- the view opens with fish already swimming across (user 2026-12-21): the burst (or, inside the burstEvery cap,
+	-- the one fish that was due at startsAt) is sent now, spread over the screen. Without a burst the next fish
+	-- waits a full gap, so stop + recast still gives no extra roll.
+	local seeds = math.max(1, session.burst)
+	session.nextAt = startsAt + (if session.burst > 0 then 0 else AnimalStats.fishGap(data))
+	session.burst = 0
+	for i = 1, seeds do
+		sendFish(player, data, session, os.clock(), 0.08 + 0.7 * (i - 0.5) / seeds)
+	end
+	Net.fire(player, "FishDive", { egg = egg.id, newZone = newZone, super = super or nil })
 end
 
 local function onZone(player: Player, eggId: string)
@@ -181,56 +221,69 @@ local function onZone(player: Player, eggId: string)
 end
 
 -- Sends the next fish of every open view when its time has come.
+-- a dive that ends without a catch (stop, off the dock) re-arms its unspent tokens (BUGS B5)
+local function dropDive(player: Player, session: Session)
+	sessions[player] = nil
+	carryPity[player] = session.pity
+	local data = DataService.get(player)
+	if data == nil then
+		return
+	end
+	if session.super > 0 and (data.superCasts or 0) > 0 then
+		superArmed[player] = true
+		player:SetAttribute("SuperArmed", true)
+	end
+end
+
+local function swimPlayer(player: Player, session: Session, now: number)
+	local data = DataService.get(player)
+	if data == nil or not standingOnDock(player) then
+		dropDive(player, session)
+		Net.fire(player, "FishResult", { closed = true })
+		return
+	end
+	if now < session.nextAt then
+		return
+	end
+	for id, f in session.fish do
+		if now > f.gone then
+			session.fish[id] = nil
+		end
+	end
+	session.burst = math.max(0, session.burst - 1)
+	session.nextAt = now + (if session.burst > 0 then SWIM.burstGap else AnimalStats.fishGap(data))
+	sendFish(player, data, session, now)
+end
+
+-- pcall per player: one error must not stop fishing for the whole server; that player's dive closes
 local function swimTick()
 	local now = os.clock()
 	for player, session in sessions do
-		local data = DataService.get(player)
-		if data == nil or not standingOnDock(player) then
+		local ok, err = pcall(swimPlayer, player, session, now)
+		if not ok then
+			warn(`[FishingService] swimTick {player.UserId}: {err}`)
+			pcall(dropDive, player, session)
 			sessions[player] = nil
-			Net.fire(player, "FishResult", { closed = true })
-			continue
+			pcall(Net.fire, player, "FishResult", { closed = true })
 		end
-		if now < session.nextAt then
-			continue
-		end
-		for id, f in session.fish do
-			if now > f.gone then
-				session.fish[id] = nil
-			end
-		end
-		session.burst = math.max(0, session.burst - 1)
-		session.nextAt = now + (if session.burst > 0 then SWIM.burstGap else AnimalStats.fishGap(data))
-
-		local egg = session.egg
-		local passLuck = player:GetAttribute("PassLuck") or 1 -- permanent luck game passes (ShopService)
-		local luck = AnimalStats.castLuck(data, AnimalStats.fishingDepth(data, egg.id))
-			* Progress.luckBonus(data, os.time(), passLuck, eventLuck(os.time()))
-			* session.grade.mult
-		local shineMult = session.grade.mult
-		local super = session.super > 0
-		if super then -- the whole cast: every fish that swims in this dive gets the buff
-			luck *= Economy.superCast.luck
-			shineMult *= Economy.superCast.shine
-		end
-		-- a real species roll: the one you tap is the species you keep; its variant, size and mutation are the egg's
-		-- own roll at commit, unseen until the reveal
-		-- new-player boost: until they have caught a Mythic+, many swimmers after the first dive are Mythic+ (real roll among Mythic+ species)
-		local floorOrder = Starter.forcedOrder(data.stats.hatches, data.stats.mythicHatches, math.random())
-		local c = HatchService.candidate(data, egg.id, luck, shineMult, session.pity, floorOrder)
-		c.super = super
-		c.prismatic = session.prismatic
-		session.pity = false
-		local id = session.nextId
-		session.nextId += 1
-		session.fish[id] = { candidate = c, gone = now + SWIM.cross + PICK_SLACK }
-		Net.fire(player, "FishSwim", {
-			id = id,
-			egg = egg.id,
-			species = c.animal.species,
-			tier = c.animal.rarity,
-			super = super or nil,
-		})
 	end
+end
+
+-- Economy.bag: never stops a catch; over the limit the worst bag fish or the catch itself is sold (AquariumService.fitBag).
+-- result.autoSold tells the client its catch is gone; the SoldFish card waits until the reveal has played.
+-- keep: the catch itself is never the one sold (Prismatic Egg: paid for).
+local function soldOverBag(player: Player, data: any, result: any, revealAt: number, keep: boolean?)
+	local count, coins, catchSold =
+		AquariumService.fitBag(player, data, result.uid, keep == true or result.newDiscovery == true)
+	if count == 0 then
+		return
+	end
+	result.autoSold = catchSold or nil
+	task.delay(revealAt, function()
+		if player.Parent == Players then
+			Net.fire(player, "SoldFish", { count = count, coins = coins, bagFull = true })
+		end
+	end)
 end
 
 local function onPick(player: Player, id: number)
@@ -239,7 +292,7 @@ local function onPick(player: Player, id: number)
 		return
 	end
 	if id == 0 then
-		sessions[player] = nil
+		dropDive(player, session)
 		busyUntil[player] = os.clock() + REEL_UP
 		return
 	end
@@ -250,6 +303,14 @@ local function onPick(player: Player, id: number)
 	end
 	sessions[player] = nil
 	local target = fish.candidate
+	-- this dive's tokens (onCast): nothing else spends them, so the count is still > 0 here
+	if target.super then
+		data.superCasts = math.max(0, (data.superCasts or 0) - 1)
+	end
+	if (data.superCasts or 0) == 0 and superArmed[player] then -- re-armed during the dive with the last token
+		superArmed[player] = nil
+		player:SetAttribute("SuperArmed", false)
+	end
 	data.stats.casts += 1
 	local result = HatchService.commit(data, target)
 	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
@@ -257,11 +318,60 @@ local function onPick(player: Player, id: number)
 
 	-- the rest (rare-catch news, milestone toast) waits until the client's hatch shows the name
 	local revealAt = CATCH_BEAT + Progress.revealSeconds(result.animal)
+	soldOverBag(player, data, result, revealAt)
 	busyUntil[player] = os.clock() + CATCH_BEAT + 1.5 + REEL_UP -- the hatch can be skipped, so this is only a floor
 	Net.fire(player, "FishResult", { egg = target.egg.id, luck = target.luck, result = result })
 	HatchService.finish(player, { result }, revealAt)
 	AnalyticsService.step(player, "first_fish_picked")
 	task.delay(revealAt, AnalyticsService.step, player, "first_hatch_revealed")
+end
+
+-- Prismatic Egg: its own egg, hatched on the dock outside a cast. A Prismatic animal (x Economy.prismaticEgg.bonus
+-- income) of the deepest unlocked region; the species is rolled there at the player's luck x Economy.prismaticEgg.luck,
+-- among the region's best tiers only (HatchService.prismaticCandidate). Bought eggs are hatched in a row: the
+-- client asks for each one (after ShopService fires PrismaticEggs), at most one per Economy.prismaticEgg.gap s.
+-- Every call is answered: a refusal is FishResult { refused = true, reason, left }, so the client never has to
+-- read one out of a timeout (and never asks twice for one egg).
+local function onHatchPrismatic(player: Player)
+	local data = DataService.get(player)
+	if data == nil then
+		return -- no save loaded: nothing to hatch or report
+	end
+	local reason = if sessions[player]
+		then "session"
+		elseif os.clock() < (busyUntil[player] or 0) then "busy"
+		elseif (data.prismaticEggs or 0) < 1 then "noEggs"
+		elseif not standingOnDock(player) then "notOnDock"
+		else nil
+	if reason then
+		Net.fire(player, "FishResult", { refused = true, reason = reason, left = data.prismaticEggs or 0 })
+		return
+	end
+	meterStart[player] = nil -- a cast meter that was running is void: its FishCast opens no dive over the hatch
+	local passLuck = player:GetAttribute("PassLuck") or 1
+	-- no yield from here to the end: the egg is spent and the animal saved together
+	local c = HatchService.prismaticCandidate(data, Progress.luckBonus(data, os.time(), passLuck, eventLuck(os.time())))
+	local egg = c.egg
+	local result = HatchService.commit(data, c)
+	data.prismaticEggs -= 1 -- after the commit: an error in it leaves the paid egg in the save
+	result.prismaticEgg = true
+	data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
+	DataService.markDirty(player)
+
+	local revealAt = Progress.revealSeconds(result.animal)
+	soldOverBag(player, data, result, revealAt, true) -- bag full: the worst bag fish goes, never this one
+	busyUntil[player] = os.clock() + Economy.prismaticEgg.gap
+	Net.fire(
+		player,
+		"FishResult",
+		{ egg = egg.id, luck = c.luck, result = result, prismaticEgg = true, left = data.prismaticEggs }
+	)
+	HatchService.finish(player, { result }, revealAt)
+	-- the egg and its animal are in the same save, so a crash between two hatches loses neither; one write at
+	-- the end of the row is enough (ten in a row would queue on the DataStore key)
+	if data.prismaticEggs == 0 then
+		DataService.saveNow(player)
+	end
 end
 
 local BOOST = Economy.training.boost
@@ -287,8 +397,9 @@ end
 
 -- Flat Reach, with a toast for every region it opens.
 local function addReach(player: Player, data: any, amount: number)
-	DataService.markDirty(player)
+	DataService.markLight(player) -- every second at the pond: reach and stats ride the small sync
 	for _, egg in Progress.addReach(data, amount) do
+		DataService.markDirty(player) -- a region opened: send everything
 		notify(player, "good", `Reach {NumberFormat.meters(egg.minDepth)}: {egg.name} unlocked! Go fish there!`)
 	end
 end
@@ -316,7 +427,7 @@ local function onClaimPickup(player: Player)
 	end
 	if id == "boost" then
 		local grants = { [r.boosts[pondRng:NextInteger(1, #r.boosts)]] = r.seconds }
-		ZooService.accrue(player) -- a coin boost starts from now, not from the last accrual
+		AquariumService.accrue(player) -- a coin boost starts from now, not from the last accrual
 		Progress.grant(data, grants, now)
 		notify(player, "announce", `🎁 Free item: {Progress.describeGrants(grants)}!`)
 	elseif id == "reach" then
@@ -342,33 +453,41 @@ local function onClaimPickup(player: Player)
 			result.oneIn = nil -- the Shiny was a gift: no odds to brag about
 		end
 		data.stats.bestIncome = math.max(data.stats.bestIncome, AnimalStats.playerRate(data))
+		soldOverBag(player, data, result, Progress.revealSeconds(result.animal))
 		Net.fire(player, "PickupEgg", { egg = egg.id, luck = luck, result = result })
 		HatchService.finish(player, { result }, Progress.revealSeconds(result.animal))
 	end
 end
 
--- One loop for every player in the circle.
+local function trainPlayer(player: Player, now: number)
+	local data = DataService.get(player)
+	if data == nil then
+		return
+	end
+	local here = onPond(player)
+	local boost = pondBoosts[player] or PondBoost.new(nextGap())
+	pondBoosts[player] = boost
+	local mult, event = PondBoost.tick(boost, here, os.clock(), BOOST, nextGap())
+	player:SetAttribute("PondBoost", boost.ticks)
+	if event then
+		Net.fire(player, "PondBoost", if event == "open" then BOOST.window else 0)
+	end
+	if not here then
+		return
+	end
+	data.stats.trainSeconds += 1
+	local reach2x = player:GetAttribute("Reach2x") == true
+	addReach(player, data, AnimalStats.trainRate(data, reach2x) * mult * Progress.boostMult(data, "reach", now))
+end
+
+-- One loop for every player in the circle. pcall per player: one error must not stop training for the others.
 local function trainTick()
 	local now = os.time()
 	for _, player in Players:GetPlayers() do
-		local data = DataService.get(player)
-		if data == nil then
-			continue
+		local ok, err = pcall(trainPlayer, player, now)
+		if not ok then
+			warn(`[FishingService] trainTick {player.UserId}: {err}`)
 		end
-		local here = onPond(player)
-		local boost = pondBoosts[player] or PondBoost.new(nextGap())
-		pondBoosts[player] = boost
-		local mult, event = PondBoost.tick(boost, here, os.clock(), BOOST, nextGap())
-		player:SetAttribute("PondBoost", boost.ticks)
-		if event then
-			Net.fire(player, "PondBoost", if event == "open" then BOOST.window else 0)
-		end
-		if not here then
-			continue
-		end
-		data.stats.trainSeconds += 1
-		local reach2x = player:GetAttribute("Reach2x") == true
-		addReach(player, data, AnimalStats.trainRate(data, reach2x) * mult * Progress.boostMult(data, "reach", now))
 	end
 end
 
@@ -391,6 +510,7 @@ function FishingService.start()
 		return select("#", ...) == 0
 	end, onClaimPickup)
 
+	-- swimTick and trainTick pcall each player themselves
 	task.spawn(function()
 		while true do
 			task.wait(0.1)
@@ -401,7 +521,7 @@ function FishingService.start()
 		while true do
 			task.wait(1)
 			trainTick()
-			eventTick()
+			pcall(eventTick)
 		end
 	end)
 
@@ -411,7 +531,7 @@ function FishingService.start()
 		lastBurst[player] = nil
 		busyUntil[player] = nil
 		superArmed[player] = nil
-		prismaticArmed[player] = nil
+		carryPity[player] = nil
 		pondBoosts[player] = nil
 	end)
 	Net.on("ClaimPondBoost", 4, function(...)
@@ -425,14 +545,9 @@ function FishingService.start()
 		superArmed[player] = armed or nil
 		player:SetAttribute("SuperArmed", armed)
 	end)
-	Net.on("UsePrismaticEgg", 4, function(on)
-		return type(on) == "boolean"
-	end, function(player: Player, on: boolean)
-		local data = DataService.get(player)
-		local armed = on and data ~= nil and (data.prismaticEggs or 0) > 0
-		prismaticArmed[player] = armed or nil
-		player:SetAttribute("PrismaticArmed", armed)
-	end)
+	Net.on("HatchPrismaticEgg", 2, function(...)
+		return select("#", ...) == 0
+	end, onHatchPrismatic)
 end
 
 return FishingService

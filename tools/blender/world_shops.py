@@ -314,7 +314,7 @@ def main():
                 "note": "EconomyService reads Parent of the prompt, so if this becomes a MeshPart keep the name ExpandStand",
             },
             "HeroBase": {"replaces": "HeroBase cylinder h2 dia 5.5 at heroPos+(0,1,0), #E2DAEE", "pivot": "heroPos = (plotX-10, 0, frontZ-9), ground level", "glbOffset": [jobs_off["HeroBase"], 0, 0], "tris": meta["HeroBase"], "robloxMaterial": "SmoothPlastic", "collision": "collides"},
-            "HeroTop": {"replaces": "HeroTop cylinder h0.4 dia 4.6 at heroPos+(0,2.2,0), Neon #B0B4C8", "pivot": "heroPos", "glbOffset": [jobs_off["HeroTop"], 0, 0], "tris": meta["HeroTop"], "robloxMaterial": "Neon, CastShadow false", "collision": "CanCollide false", "attach": "invisible HeroAnchor part (unrotated) at heroPos+(0,2.4,0) holds the billboard (offset 6); keep it in Lua. ZooService may recolor/fill the stand per owner, check before swapping"},
+            "HeroTop": {"replaces": "HeroTop cylinder h0.4 dia 4.6 at heroPos+(0,2.2,0), Neon #B0B4C8", "pivot": "heroPos", "glbOffset": [jobs_off["HeroTop"], 0, 0], "tris": meta["HeroTop"], "robloxMaterial": "Neon, CastShadow false", "collision": "CanCollide false", "attach": "invisible HeroAnchor part (unrotated) at heroPos+(0,2.4,0) holds the billboard (offset 6); keep it in Lua. AquariumService may recolor/fill the stand per owner, check before swapping"},
         },
         "notStaged": "DockSign and PlotsSign are invisible anchors for billboards only (no board to model). Apron/PathNorth etc. stay Parts.",
     }

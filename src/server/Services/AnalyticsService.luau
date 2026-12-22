@@ -5,6 +5,7 @@
 -- load, so the funnel counts each player once. shortcut: no persisted "logged" flags (would need a save migration).
 
 local AnalyticsRbx = game:GetService("AnalyticsService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,6 +24,9 @@ type State = {
 	nextTick: number,
 	nextWealth: number,
 	econ: { tokens: number, at: number },
+	buy: { tokens: number, at: number }, -- limiter of buy_pressed
+	buyId: string?, -- funnel session of the open purchase attempt
+	buyItem: string?,
 }
 
 local states: { [Player]: State } = {}
@@ -82,14 +86,38 @@ function AnalyticsService.step(player: Player, name: string)
 			player,
 			index,
 			name,
-			{ [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = tostring(math.floor(os.clock() - st.joinedAt)) }
+			{ [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = Funnel.timeBand(os.clock() - st.joinedAt) }
 		)
 	end)
 end
 
--- Robux purchase: custom event "robux_purchase", value = Robux, breakdown by item id.
+local function purchaseStep(player: Player, id: string, step: number, name: string, itemId: string)
+	safe(name, function()
+		AnalyticsRbx:LogFunnelStepEvent(player, "RobuxPurchase", id, step, name, customFields({ item = itemId }))
+	end)
+end
+
+-- Recurring funnel "RobuxPurchase", step 1: the player pressed BUY on a Robux item (one funnel session per attempt).
+function AnalyticsService.buyPressed(player: Player, itemId: string)
+	local st = states[player]
+	if st == nil or not Funnel.allow(st.buy, os.clock(), 6, 5) then
+		return
+	end
+	local id = HttpService:GenerateGUID(false)
+	st.buyId, st.buyItem = id, itemId
+	purchaseStep(player, id, 1, "buy_pressed", itemId)
+end
+
+-- Robux purchase: custom event "robux_purchase", value = Robux, breakdown by item id. Also step 2 of the
+-- RobuxPurchase funnel, only when it follows a buy_pressed of the same item (a receipt retried at the next join
+-- or a prompt from elsewhere logs no funnel step: the funnel would start at its end).
 function AnalyticsService.purchase(player: Player, itemId: string, robux: number)
 	log(player, "robux_purchase", robux, { item = itemId })
+	local st = states[player]
+	if st and st.buyId and st.buyItem == itemId then
+		purchaseStep(player, st.buyId, 2, "purchased", itemId)
+		st.buyId, st.buyItem = nil, nil
+	end
 end
 
 -- Generic custom event. fields (max 3, sorted by key) become breakdown dimensions; a numeric `value` field is the value.
@@ -105,7 +133,14 @@ function AnalyticsService.event(player: Player, name: string, fields: { [string]
 end
 
 -- Coins flow. Rate limited (a purchase burst early on must not flood the budget).
-local function economy(player: Player, sink: boolean, amount: number, itemSku: string, kind: string)
+local function economy(
+	player: Player,
+	sink: boolean,
+	amount: number,
+	itemSku: string,
+	kind: string,
+	fields: { [string]: any }?
+)
 	local st = states[player]
 	local data = DataService.get(player)
 	if st == nil or data == nil or amount <= 0 or not Funnel.allow(st.econ, os.clock(), 6, 10) then
@@ -120,13 +155,15 @@ local function economy(player: Player, sink: boolean, amount: number, itemSku: s
 			amount,
 			balance,
 			kind,
-			itemSku
+			itemSku,
+			customFields(fields)
 		)
 	end)
 end
 
-function AnalyticsService.sink(player: Player, itemSku: string, amount: number)
-	economy(player, true, amount, itemSku, Enum.AnalyticsEconomyTransactionType.Shop.Name)
+-- fields: breakdown of the sku (the level bought); the sku itself stays one per item (Roblox groups after 100).
+function AnalyticsService.sink(player: Player, itemSku: string, amount: number, fields: { [string]: any }?)
+	economy(player, true, amount, itemSku, Enum.AnalyticsEconomyTransactionType.Shop.Name, fields)
 end
 
 function AnalyticsService.source(player: Player, itemSku: string, amount: number)
@@ -155,17 +192,20 @@ local function derive(player: Player, data: any, st: State, silent: boolean)
 	local region, secs = regionOf(data), data.stats.playSeconds
 	mark("first_fish_placed_in_tank", #data.pens > 0)
 	mark("first_coins_earned", data.stats.coinsEarned > 0)
+	mark("first_playtime_gift_claimed", next(data.playtime.claimed) ~= nil)
+	mark(
+		"first_quest_claimed",
+		next(data.quests.claimed) ~= nil or next(data.weekly.claimed) ~= nil or next(data.achievements) ~= nil
+	)
 	mark("first_upgrade_bought", sumValues(data.upgrades) > 0)
 	mark("first_rod_bought", data.upgrades.rod > 0)
 	mark("first_pond_upgrade", data.upgrades.train > 0)
 	mark("reached_region_2", region >= 2)
-	mark("first_quest_claimed", next(data.quests.claimed) ~= nil or next(data.weekly.claimed) ~= nil)
-	mark("first_playtime_gift_claimed", next(data.playtime.claimed) ~= nil)
 	mark("reached_region_3", region >= 3)
-	mark("reached_region_5", region >= 5)
-	mark("reached_region_8", region >= 8)
 	mark("ten_minutes_played", secs >= 600)
+	mark("reached_region_5", region >= 5)
 	mark("thirty_minutes_played", secs >= 1800)
+	mark("reached_region_8", region >= 8)
 	mark("one_hour_played", secs >= 3600)
 end
 
@@ -173,7 +213,8 @@ local function sessionSeconds(st: State): number
 	return math.floor(os.clock() - st.joinedAt)
 end
 
--- progress_tick: value = seconds covered, breakdown = region / rod level / pond level. progress_wealth: value = total gold.
+-- progress_tick: value = seconds covered, breakdown = region / rod level / pond level. progress_wealth: value = total
+-- gold, breakdown = tank count / region / session time band.
 local function tick(player: Player, data: any, st: State, now: number)
 	if now >= st.nextTick then
 		st.nextTick = now + TICK
@@ -188,8 +229,8 @@ local function tick(player: Player, data: any, st: State, now: number)
 		st.nextWealth = now + WEALTH
 		log(player, "progress_wealth", math.floor(data.stats.coinsEarned), {
 			a_tank = #data.pens,
-			b_reach = math.floor(data.reach),
-			c_session = sessionSeconds(st),
+			b_region = regionOf(data),
+			c_session = Funnel.timeBand(sessionSeconds(st)),
 		})
 	end
 end
@@ -197,6 +238,9 @@ end
 local lastRegion: { [Player]: number } = {}
 
 local function onLoaded(player: Player, data: any)
+	if player.Parent ~= Players then
+		return -- left while loading: nothing would clear the state
+	end
 	local now = os.clock()
 	local st: State = {
 		seen = {},
@@ -205,6 +249,7 @@ local function onLoaded(player: Player, data: any)
 		nextTick = now + TICK,
 		nextWealth = now + WEALTH,
 		econ = { tokens = 10, at = now },
+		buy = { tokens = 5, at = now },
 	}
 	states[player] = st
 	lastRegion[player] = regionOf(data)
@@ -221,25 +266,27 @@ local function onLoaded(player: Player, data: any)
 	end
 end
 
-local function onRelease(player: Player)
+-- Ends the player's analytics session: clears the per-player tables and logs session_end once. Runs from the
+-- DataService release (save still loaded) and again from PlayerRemoving, where it only clears what is left.
+local function endSession(player: Player)
 	local st = states[player]
 	local data = DataService.get(player)
 	states[player] = nil
 	lastRegion[player] = nil
-	if st and data then
+	if st then
 		-- last funnel step + play time: where this player stopped
-		log(
-			player,
-			"session_end",
-			sessionSeconds(st),
-			{ a_last_step = st.last, b_region = regionOf(data), c_total_min = data.stats.playSeconds // 60 }
-		)
+		log(player, "session_end", sessionSeconds(st), {
+			a_last_step = st.last,
+			b_region = if data then regionOf(data) else "unknown",
+			c_total = if data then Funnel.timeBand(data.stats.playSeconds) else "unknown",
+		})
 	end
 end
 
 function AnalyticsService.start()
 	DataService.onLoaded(onLoaded)
-	DataService.onRelease(onRelease)
+	DataService.onRelease(endSession)
+	Players.PlayerRemoving:Connect(endSession)
 	task.spawn(function()
 		while true do
 			task.wait(LOOP)

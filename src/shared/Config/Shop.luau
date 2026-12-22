@@ -4,7 +4,7 @@
 -- Creator Dashboard. productId = 0 grants for free in Studio only (for testing).
 -- Nothing here is sold for coins (user call 2026-12-20).
 
-export type Grant = { luck: number?, coins: number? } -- boost id -> seconds
+export type Grant = { luck: number?, coins: number?, superCast: number?, prismaticEggs: number? } -- boost id -> seconds; superCast / prismaticEggs -> count
 export type Item = {
 	id: string,
 	name: string,
@@ -21,6 +21,8 @@ export type Item = {
 	desc: string?, -- card text when the item has no luckMult or grants
 	limited: boolean?, -- limited-time offer (see Shop.offers): shown only while DataSync offers[id] > 0
 	was: number?, -- crossed-out normal price of a discounted limited offer
+	featured: boolean?, -- the shop shows it first and larger (the list below is already in display order)
+	paidRandom: boolean?, -- a paid random item: offered only where PolicyService allows it (player attribute PaidRandomRestricted == false), with its odds on the card
 	perk: string?, -- limited offer of a permanent perk: its receipt sets player attribute <perk> (and data.receipts["perk:<perk>"])
 }
 
@@ -30,7 +32,7 @@ local HOUR = 3600
 local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, windowSeconds: number } } } = {
 	-- One-time per account, buyable only in the first hour of play (data.stats.playSeconds).
 	offers = {
-		{ itemId = "luckPack5", windowSeconds = HOUR },
+		{ itemId = "superCast5Sale", windowSeconds = HOUR },
 		{ itemId = "fastRevealSale", windowSeconds = HOUR },
 		{ itemId = "reach2xSale", windowSeconds = HOUR },
 	},
@@ -81,22 +83,24 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			grants = {},
 			attribute = "Reach2x",
 			desc = "Double your Reach per second at the pond, forever",
-			robux = 199,
+			robux = 99, -- user call 2026-12-21 (was 199)
 			gamePassId = 2130599699,
 			tag = "FOREVER",
 		},
 	},
 	robux = {
 		{
-			-- limited 10 Robux developer product
-			id = "luckPack5",
-			image = "rbxassetid://131664343370286",
-			name = "5 Lucky Boosts",
-			icon = "🍀",
-			color = "#3ED34A",
-			grants = { luck = 5 * 600 }, -- 5 Luck Potions
-			desc = "5 Luck Potions in one. First hour only!",
+			-- limited 10 Robux developer product: the HUD's top-right card (was luckPack5 "5 Lucky Boosts" until
+			-- 2026-12-21, same product id; Migrations 7 -> 8 moves its one-time flag)
+			id = "superCast5Sale",
+			image = "rbxassetid://75154669493605",
+			name = "5 Super Lucky Casts",
+			icon = "🌟",
+			color = "#FFA51F",
+			grants = { superCast = 5 },
+			desc = "Your next 5 casts: every fish gets x5 luck, x3 Shiny/Prismatic chance. First hour only!",
 			robux = 10,
+			was = 99, -- superCast5
 			productId = 3749200396,
 			limited = true,
 			tag = "FIRST HOUR",
@@ -125,25 +129,77 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			color = "#FF6B3D",
 			grants = {},
 			desc = "Double your Reach per second at the pond, forever. First hour only!",
-			robux = 99,
-			was = 199,
+			robux = 49, -- first-hour price, struck-through 99 beside it (user call 2026-12-21)
+			was = 99,
 			productId = 3749200768,
 			limited = true,
 			perk = "Reach2x",
 			tag = "FIRST HOUR",
 		},
+		-- bundles first: the shop lists items in this order (user call 2026-12-21)
 		{
-			-- the SPECIES of the catch is still a normal fishing roll; only the variant is guaranteed
+			id = "bundle1",
+			name = "Starter Bundle",
+			icon = "🎁",
+			image = "rbxassetid://80945085926497",
+			color = "#2F9BFF",
+			grants = { luck = HOUR, coins = HOUR },
+			robux = 79,
+			productId = 3748569264,
+			tag = "BUNDLE",
+			featured = true,
+		},
+		{
+			id = "bundle3",
+			name = "Big Bundle",
+			icon = "🎁",
+			image = "rbxassetid://71876259011866",
+			color = "#19B8A6",
+			grants = { luck = 3 * HOUR, coins = 3 * HOUR },
+			robux = 149, -- user call 2026-12-21: 99 + 99 apart
+			productId = 3749770891, -- created 2026-12-21, 149 Robux
+			tag = "BUNDLE",
+		},
+		{
+			id = "bundle6",
+			name = "Mega Bundle",
+			icon = "💎",
+			image = "rbxassetid://86761256370658",
+			color = "#A35CFF",
+			grants = { luck = 6 * HOUR, coins = 6 * HOUR },
+			robux = 249, -- user call 2026-12-21 (was 349)
+			productId = 3748569273,
+			tag = "BEST VALUE",
+		},
+		{
+			-- its own egg, hatched on demand (remote HatchPrismaticEgg): a Prismatic animal of your deepest region.
+			-- The species is a boosted luck roll in that region (Economy.prismaticEgg): a paid random item, the user's
+			-- explicit call 2026-12-21. Bought = you go to the dock and hatch them one by one (server PrismaticEggs).
+			-- Its shop tile has a SEE THE ODDS button in place of desc (ShopPanel oddsPopup: every tier, size, tag
+			-- and mutation chance, readable on a phone), so desc shows only if it is ever a hero or offer tile.
 			id = "prismaticEggs10",
-			image = "rbxassetid://88698274774607",
+			paidRandom = true,
+			image = "rbxassetid://133996764365853", -- galaxy egg (assets/robux/prismaticEgg.png)
 			name = "10 Prismatic Eggs",
 			icon = "🥚",
 			color = "#FF5CF0",
 			grants = { prismaticEggs = 10 },
-			desc = "Your next cast's catch is Prismatic, with x2 income on top. 10 casts",
+			desc = "Each hatches a Prismatic animal from your best zone: x5 income, x10 luck, only its rarest tiers",
 			robux = 999,
 			productId = 3749200926,
 			tag = "BEST DEAL",
+		},
+		{
+			-- 5-Robux developer product (created 2026-12-21); the HUD's top-right card is superCast5Sale now
+			id = "luckyBoost",
+			name = "Lucky Boost",
+			icon = "🍀",
+			image = "rbxassetid://128426668433355",
+			color = "#3ED34A",
+			grants = { luck = 300 },
+			desc = "x2 luck for 5 minutes",
+			robux = 5,
+			productId = 3749710824,
 		},
 		{
 			id = "luckPotion",
@@ -204,7 +260,7 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			image = "rbxassetid://110418645012689",
 			color = "#2BB33A",
 			grants = { luck = 3 * HOUR },
-			robux = 129,
+			robux = 99, -- user call 2026-12-21 (was 129)
 			productId = 3748569251,
 		},
 		{
@@ -224,30 +280,8 @@ local Shop: { robux: { Item }, passes: { Item }, offers: { { itemId: string, win
 			image = "rbxassetid://76159947678336",
 			color = "#FF9F1C",
 			grants = { coins = 3 * HOUR },
-			robux = 129,
+			robux = 99, -- user call 2026-12-21 (was 129)
 			productId = 3748569260,
-		},
-		{
-			id = "bundle1",
-			name = "Starter Bundle",
-			icon = "🎁",
-			image = "rbxassetid://80945085926497",
-			color = "#2F9BFF",
-			grants = { luck = HOUR, coins = HOUR },
-			robux = 79,
-			productId = 3748569264,
-			tag = "BUNDLE",
-		},
-		{
-			id = "bundle6",
-			name = "Mega Bundle",
-			icon = "💎",
-			image = "rbxassetid://111026801449616",
-			color = "#A35CFF",
-			grants = { luck = 6 * HOUR, coins = 6 * HOUR },
-			robux = 349,
-			productId = 3748569273,
-			tag = "BEST VALUE",
 		},
 	},
 }

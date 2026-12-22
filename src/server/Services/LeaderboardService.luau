@@ -54,77 +54,106 @@ local function onVisit(player: Player, userId: number)
 	end
 end
 
--- Global top 10 by lifetime gold (data.stats.coinsEarned). Gold lives in an OrderedDataStore, the
--- name and best tank animal in a plain DataStore. Clients only see the JSON in ReplicatedStorage.LeaderboardTop.
+-- Two global top-10 boards (MOST ANIMALS removed, user 2026-12-21). Each value lives in its own
+-- OrderedDataStore; the name and rarest catch's species in a plain DataStore. Clients only see the JSON in the ReplicatedStorage StringValues:
+--   LeaderboardTop      TOP MONEY       gold   = stats.coinsEarned (lifetime coins)
+--   LeaderboardLuckiest LUCKIEST ANIMAL odds   = stats.bestOdds ("1 in X"), oddsSpecies = its species id
+-- Rows: Board.Row + rank, best first, only values > 0.
 local TOP_N = 10
-local REFRESH = 60
+local REFRESH = 60 -- s: top-10 reads, and at most one write per store per player (only when the value changed)
 local KEY = "Player_"
-local topValue = Instance.new("StringValue")
-topValue.Name = "LeaderboardTop"
-topValue.Value = "[]"
-topValue.Parent = ReplicatedStorage
+local MAX = 9e18 -- OrderedDataStore holds int64
 
-local goldStore: OrderedDataStore?
-local infoStore: DataStore?
-do
-	local ok, g = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, "TopGold_v1")
-	local ok2, i = pcall(DataStoreService.GetDataStore, DataStoreService, "TopGoldInfo_v1")
-	goldStore = if ok then g else nil
-	infoStore = if ok2 then i else nil
+type Spec = { field: string, store: string, value: string, sv: StringValue?, ds: OrderedDataStore? }
+local boards: { Spec } = {
+	{ field = "gold", store = "TopGold_v1", value = "LeaderboardTop" },
+	{ field = "odds", store = "TopOdds_v1", value = "LeaderboardLuckiest" },
+}
+for _, b in boards do
+	local sv = Instance.new("StringValue")
+	sv.Name = b.value
+	sv.Value = "[]"
+	sv.Parent = ReplicatedStorage
+	b.sv = sv
+	local ok, ds = pcall(DataStoreService.GetOrderedDataStore, DataStoreService, b.store)
+	b.ds = if ok then ds else nil
 end
 
-local published: { [number]: string } = {} -- userId -> last written "gold|species|variant"
+local infoStore: DataStore?
+do
+	local ok, i = pcall(DataStoreService.GetDataStore, DataStoreService, "TopGoldInfo_v1")
+	infoStore = if ok then i else nil
+end
+
+local published: { [string]: any } = {} -- "<store>|<userId>" -> last value written
 local infoCache: { [number]: any } = {}
 
--- Gold and best tank animal (highest income among tank animals) of a loaded save.
+-- Up to 3 tries with backoff; skips (false) when the server is out of request budget, so the next tick retries.
+local function try(kind: Enum.DataStoreRequestType, fn: () -> any): (boolean, any)
+	for attempt = 1, 3 do
+		if DataStoreService:GetRequestBudgetForRequestType(kind) < 1 then
+			return false, nil
+		end
+		local ok, v = pcall(fn)
+		if ok then
+			return true, v
+		end
+		if attempt < 3 then
+			task.wait(attempt * 2)
+		end
+	end
+	return false, nil
+end
+
+local function int(n: any): number
+	return if type(n) == "number" and n == n then math.clamp(math.floor(n), 0, MAX) else 0
+end
+
+-- Board values of a loaded save.
 local function snapshot(player: Player, data: any): Board.Row
 	local row: Board.Row = {
 		userId = player.UserId,
 		name = player.DisplayName,
-		gold = math.clamp(math.floor(data.stats.coinsEarned), 0, 9e18),
-	} -- OrderedDataStore holds int64
-	for _, uid in data.pens do
-		local a = data.animals[uid]
-		if a then
-			local inc = AnimalStats.income(a)
-			if row.income == nil or inc > row.income then
-				row.income, row.species = inc, a.species
-				row.variant = AnimalStats.shine[a.shine or "None"].indexAs
-			end
-		end
-	end
-	if row.variant == "None" then
-		row.variant = "Normal"
-	end
+		gold = int(data.stats.coinsEarned),
+		odds = int(data.stats.bestOdds),
+		oddsSpecies = if data.stats.bestOddsSpecies ~= "" then data.stats.bestOddsSpecies else nil,
+	}
 	return row
 end
 
 local function publish(row: Board.Row)
-	local sig = `{row.gold}|{row.species}|{row.variant}|{row.income}`
-	if published[row.userId] == sig then
-		return
-	end
-	published[row.userId] = sig
 	infoCache[row.userId] = row
 	local key = KEY .. row.userId
-	if goldStore then
-		local store = goldStore
-		pcall(function()
-			store:SetAsync(key, math.min(row.gold, 9e18))
-		end)
+	for _, b in boards do
+		local v, ds, pk = (row :: any)[b.field] or 0, b.ds, `{b.store}|{row.userId}`
+		if ds and v > 0 and published[pk] ~= v then
+			local store = ds
+			if try(Enum.DataStoreRequestType.SetIncrementSortedAsync, function()
+				store:SetAsync(key, v)
+			end) then
+				published[pk] = v
+			end
+		end
 	end
-	if infoStore then
+	local info = {
+		name = row.name,
+		oddsSpecies = row.oddsSpecies,
+	}
+	local sig = HttpService:JSONEncode(info)
+	if infoStore and published["info|" .. row.userId] ~= sig then
 		local store = infoStore
-		pcall(function()
-			store:SetAsync(key, { name = row.name, species = row.species, variant = row.variant, income = row.income })
-		end)
+		if try(Enum.DataStoreRequestType.SetIncrementAsync, function()
+			store:SetAsync(key, info)
+		end) then
+			published["info|" .. row.userId] = sig
+		end
 	end
 end
 
 local function info(userId: number): any?
 	if infoCache[userId] == nil and infoStore then
 		local store = infoStore
-		local ok, v = pcall(function()
+		local ok, v = try(Enum.DataStoreRequestType.GetAsync, function()
 			return store:GetAsync(KEY .. userId)
 		end)
 		if ok and type(v) == "table" then
@@ -132,6 +161,43 @@ local function info(userId: number): any?
 		end
 	end
 	return infoCache[userId]
+end
+
+local function refreshBoard(b: Spec, live: { [number]: Board.Row })
+	local rows: { [number]: Board.Row } = table.clone(live)
+	local ds = b.ds
+	if ds then
+		local ok, page = try(Enum.DataStoreRequestType.GetSortedAsync, function()
+			return ds:GetSortedAsync(false, TOP_N):GetCurrentPage()
+		end)
+		if ok then
+			for _, e in page do
+				local userId = tonumber(string.sub(tostring(e.key), #KEY + 1))
+				if userId and not live[userId] and type(e.value) == "number" then
+					local i = info(userId) or {}
+					local row: any = {
+						userId = userId,
+						name = if type(i.name) == "string" then i.name else "Player",
+						gold = 0,
+						oddsSpecies = i.oddsSpecies,
+					}
+					row[b.field] = e.value
+					rows[userId] = row
+				end
+			end
+		end
+	end
+
+	local list = {}
+	for _, row in rows do
+		if ((row :: any)[b.field] or 0) > 0 then
+			table.insert(list, row)
+		end
+	end
+	local ok, json = pcall(HttpService.JSONEncode, HttpService, Board.top(list, TOP_N, b.field))
+	if ok and b.sv then
+		b.sv.Value = json
+	end
 end
 
 local function refresh()
@@ -144,38 +210,8 @@ local function refresh()
 			publish(row)
 		end
 	end
-
-	local rows: { [number]: Board.Row } = table.clone(live)
-	if goldStore then
-		local store = goldStore
-		local ok, page = pcall(function()
-			return store:GetSortedAsync(false, TOP_N):GetCurrentPage()
-		end)
-		if ok then
-			for _, e in page do
-				local userId = tonumber(string.sub(tostring(e.key), #KEY + 1))
-				if userId and not live[userId] and type(e.value) == "number" then
-					local i = info(userId) or {}
-					rows[userId] = {
-						userId = userId,
-						name = if type(i.name) == "string" then i.name else "Player",
-						gold = e.value,
-						species = i.species,
-						variant = i.variant,
-						income = i.income,
-					}
-				end
-			end
-		end
-	end
-
-	local list = {}
-	for _, row in rows do
-		table.insert(list, row)
-	end
-	local ok, json = pcall(HttpService.JSONEncode, HttpService, Board.top(list, TOP_N))
-	if ok then
-		topValue.Value = json
+	for _, b in boards do
+		refreshBoard(b, live)
 	end
 end
 
@@ -185,6 +221,12 @@ function LeaderboardService.start()
 	DataService.onRelease(function(player, data)
 		task.spawn(function()
 			publish(snapshot(player, data))
+			-- gone for good on this server: drop their cache entries, or both tables grow with every visitor
+			for _, b in boards do
+				published[`{b.store}|{player.UserId}`] = nil
+			end
+			published["info|" .. player.UserId] = nil
+			infoCache[player.UserId] = nil
 			refresh()
 		end)
 	end)
@@ -207,7 +249,7 @@ function LeaderboardService.start()
 
 	task.spawn(function()
 		while true do
-			statsTick()
+			pcall(statsTick) -- an error must not stop the loop
 			task.wait(2)
 		end
 	end)

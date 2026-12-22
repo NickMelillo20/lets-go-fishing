@@ -8,7 +8,7 @@ local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local AnalyticsService = require(script.Parent.AnalyticsService)
 local DataService = require(script.Parent.DataService)
-local ZooService = require(script.Parent.ZooService)
+local AquariumService = require(script.Parent.AquariumService)
 local WorldService = require(script.Parent.WorldService)
 local Net = require(script.Parent.Parent.Net)
 
@@ -22,7 +22,7 @@ local function onBuy(player: Player, id: string)
 	if cost == nil then
 		return
 	end
-	ZooService.accrue(player)
+	AquariumService.accrue(player)
 	if data.coins < cost then
 		Net.fire(player, "Notify", { kind = "bad", text = `Need {NumberFormat.short(cost)} coins.` })
 		return
@@ -35,7 +35,7 @@ local function onBuy(player: Player, id: string)
 	if id == "pens" then
 		data.stats.capacityUpgrades += 1
 		local plot = WorldService.plotOf(player)
-		local burst = plot and plot.expandPrompt.Parent and plot.expandPrompt.Parent:FindFirstChild("Burst")
+		local burst = plot and plot.expandStand:FindFirstChild("Burst")
 		if burst then
 			(burst :: ParticleEmitter):Emit(40)
 		end
@@ -45,7 +45,7 @@ local function onBuy(player: Player, id: string)
 		data.stats.aquariumUpgrades += 1
 	end
 	if id == "pens" or id == "income" or aquarium then
-		ZooService.refresh(player) -- new slot / multiplier / tank look changes the rate or visuals
+		AquariumService.refresh(player) -- new slot / multiplier / tank look changes the rate or visuals
 	end
 	DataService.markDirty(player)
 	local water, plants = AnimalStats.water(data), AnimalStats.plants(data)
@@ -57,7 +57,7 @@ local function onBuy(player: Player, id: string)
 		else `Upgraded {id} to level {level + 1}!`
 	-- routine: the client shows juice, not a banner, for "good"
 	Net.fire(player, "Notify", { kind = "good", text = text })
-	AnalyticsService.sink(player, `{id}_{level + 1}`, cost)
+	AnalyticsService.sink(player, id, cost, { level = level + 1 })
 end
 
 local EconomyService = {}

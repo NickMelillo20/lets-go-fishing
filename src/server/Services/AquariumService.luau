@@ -2,7 +2,6 @@
 -- Pens and income. Income is timestamp-based: one 1 s loop for all players adds
 -- rate * elapsed, and accrue() runs before any spend or rate change. No per-animal loops.
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,7 +22,7 @@ local Aquarium = require(ReplicatedStorage.Shared.Config.Aquarium)
 
 local rates: { [Player]: number } = {}
 
-local ZooService = {}
+local AquariumService = {}
 
 local function label(parent: Instance, text: string, color: Color3, pos: UDim2, size: UDim2)
 	local l = Instance.new("TextLabel")
@@ -98,10 +97,6 @@ local function refreshVisuals(player: Player, data: any)
 	local cost = AnimalStats.upgradeCost("pens", data.upgrades.pens)
 	plot.expandLabel.Text = `🐟 {#data.pens}/{cap} SLOTS USED\n`
 		.. (if cost then `Next: {cap + 1} slots for 💰 {NumberFormat.short(cost)}` else "MAX CAPACITY")
-	plot.expandPrompt.ObjectText = if cost
-		then `{cap} -> {cap + 1} slots: {NumberFormat.short(cost)} coins`
-		else "Max capacity"
-	plot.expandPrompt.Enabled = cost ~= nil
 
 	plot.decor:ClearAllChildren()
 	local d = 0
@@ -186,7 +181,7 @@ local function refreshVisuals(player: Player, data: any)
 end
 
 -- Credit income earned since lastCollect at the current rate. Call before spending or changing the rate.
-function ZooService.accrue(player: Player)
+function AquariumService.accrue(player: Player)
 	local data = DataService.get(player)
 	if data == nil then
 		return
@@ -198,17 +193,17 @@ function ZooService.accrue(player: Player)
 	if earned > 0 then
 		data.coins += earned
 		data.stats.coinsEarned += earned
-		DataService.markDirty(player)
+		DataService.markLight(player) -- coins and stats only: no whole-save sync every second
 	end
 end
 
 -- Recompute rate and visuals after pens, slots or multipliers change. bestFirst = "fill with best".
-function ZooService.refresh(player: Player, bestFirst: boolean?)
+function AquariumService.refresh(player: Player, bestFirst: boolean?)
 	local data = DataService.get(player)
 	if data == nil then
 		return
 	end
-	ZooService.accrue(player)
+	AquariumService.accrue(player)
 	data.pens = if bestFirst then AnimalStats.bestPens(data) else AnimalStats.cleanPens(data)
 	rates[player] = AnimalStats.playerRate(data)
 	refreshVisuals(player, data)
@@ -242,7 +237,7 @@ local function onPlace(player: Player, uid: string, x: number, z: number, replac
 		notify(player, "bad", "Place it inside your aquarium, near you.")
 		return
 	end
-	ZooService.accrue(player)
+	AquariumService.accrue(player)
 	data.pens = AnimalStats.cleanPens(data)
 	if #data.pens >= AnimalStats.penCap(data) then
 		local i = replaceUid and table.find(data.pens, replaceUid)
@@ -276,10 +271,10 @@ local function onStore(player: Player, uid: string)
 	if data == nil or i == nil then
 		return
 	end
-	ZooService.accrue(player)
+	AquariumService.accrue(player)
 	table.remove(data.pens, i)
 	data.spots[uid] = nil
-	ZooService.refresh(player)
+	AquariumService.refresh(player)
 end
 
 -- Removes bag fish (never tank fish) and pays for them, in one step with no yield. Returns the coins paid.
@@ -302,6 +297,33 @@ local function sell(player: Player, data: any, uids: { string }): number
 	return total
 end
 
+-- Bag fish (not in the tank) for Formulas.bagOverflow / bagTrim, `skip` left out.
+local function bagFish(data: any, skip: string?): { any }
+	local out = {}
+	for uid, a in data.animals do
+		if uid ~= skip and not table.find(data.pens, uid) then
+			table.insert(out, { uid = uid, income = AnimalStats.income(a), order = AnimalStats.rarity[a.rarity].order })
+		end
+	end
+	return out
+end
+
+-- Economy.bag: a new catch (already in data.animals) over the limit sells the worst bag fish or itself. No yield.
+-- Returns how many fish were sold, the coins, and whether the catch itself went.
+function AquariumService.fitBag(player: Player, data: any, uid: string, newEntry: boolean): (number, number, boolean)
+	local a = data.animals[uid]
+	if a == nil then
+		return 0, 0, false
+	end
+	local catch =
+		{ uid = uid, income = AnimalStats.income(a), order = AnimalStats.rarity[a.rarity].order, newEntry = newEntry }
+	local uids = Formulas.bagOverflow(bagFish(data, uid), catch, Economy.bag.max)
+	if #uids == 0 then
+		return 0, 0, false
+	end
+	return #uids, sell(player, data, uids), uids[1] == uid
+end
+
 local function onSellFish(player: Player, uid: string)
 	local data = DataService.get(player)
 	local a = data and data.animals[uid]
@@ -317,7 +339,7 @@ end
 local lastExcess: { [Player]: number } = {}
 local function onSellExcess(player: Player)
 	local data = DataService.get(player)
-	if data == nil or os.clock() - (lastExcess[player] or -math.huge) < 1 then -- the stand prompt has no Net.on limit
+	if data == nil or os.clock() - (lastExcess[player] or -math.huge) < 1 then -- one bulk sale per second
 		return
 	end
 	lastExcess[player] = os.clock()
@@ -330,32 +352,7 @@ local function onSellExcess(player: Player)
 	end
 end
 
--- Sell stand: every SellPrompt in a SellStand-tagged model (WorldService builds them). The server
--- re-checks distance: an exploiter can trigger a prompt from anywhere.
-local function hookSellStand(stand: Instance)
-	-- the model must be whole when it is parented (or the tag can sit on the prompt itself)
-	local prompt = if stand.Name == "SellPrompt" then stand else stand:FindFirstChild("SellPrompt", true)
-	if not (prompt and prompt:IsA("ProximityPrompt")) then
-		return
-	end
-	local at = prompt.Parent
-	prompt.Triggered:Connect(function(player)
-		local character = player.Character
-		local where = if at and at:IsA("BasePart")
-			then at.Position
-			elseif at and at:IsA("Attachment") then at.WorldPosition
-			elseif at and at:IsA("Model") then at:GetPivot().Position
-			else nil
-		if character == nil or where == nil then
-			return
-		end
-		if (character:GetPivot().Position - where).Magnitude <= prompt.MaxActivationDistance + 6 then
-			onSellExcess(player)
-		end
-	end)
-end
-
-function ZooService.start()
+function AquariumService.start()
 	local function finite(n: any): boolean
 		return type(n) == "number" and n == n and math.abs(n) < 1e6
 	end
@@ -375,11 +372,6 @@ function ZooService.start()
 	Net.on("SellExcess", 2, function()
 		return true
 	end, onSellExcess)
-	for _, stand in CollectionService:GetTagged("SellStand") do
-		hookSellStand(stand)
-	end
-	CollectionService:GetInstanceAddedSignal("SellStand"):Connect(hookSellStand)
-
 	Net.on("PlaceBest", 1, function()
 		return true
 	end, function(player)
@@ -392,24 +384,32 @@ function ZooService.start()
 				end
 			end
 		end
-		ZooService.refresh(player, true)
+		AquariumService.refresh(player, true)
 	end)
 
 	DataService.onLoaded(function(player, data)
 		local now = os.time()
 		data.pens = AnimalStats.cleanPens(data)
+		local over = Formulas.bagTrim(bagFish(data), Economy.bag.max) -- saves from before the bag limit
+		if #over > 0 then
+			local coins = sell(player, data, over)
+			warn(`[AquariumService] {player.UserId}: bag over {Economy.bag.max}, auto-sold {#over} fish`)
+			Net.fire(player, "SoldFish", { count = #over, coins = coins })
+		end
 		local rate = AnimalStats.playerRate(data)
 		rates[player] = rate
-		if data.lastLogout > 0 then
-			local earned = Formulas.offlineEarnings(rate, data.lastLogout, now, Economy.offline)
+		-- lastCollect too: a session that ended without PlayerRemoving (server crash, save opened on another server)
+		-- never wrote lastLogout, so the old one paid offline income for time already earned online (QA 2026-12-21)
+		local since = math.max(data.lastLogout, data.lastCollect)
+		if since > 0 then
+			local earned = Formulas.offlineEarnings(rate, since, now, Economy.offline)
 			if earned >= 1 then
 				data.coins += earned
 				data.stats.coinsEarned += earned
-				Net.fire(
-					player,
-					"Notify",
-					{ kind = "info", text = `While you were away your zoo earned {NumberFormat.short(earned)} coins!` }
-				)
+				Net.fire(player, "Notify", {
+					kind = "info",
+					text = `While you were away your aquarium earned {NumberFormat.short(earned)} coins!`,
+				})
 			end
 		end
 		data.lastCollect = now
@@ -418,7 +418,7 @@ function ZooService.start()
 	end)
 
 	DataService.onRelease(function(player)
-		ZooService.accrue(player)
+		AquariumService.accrue(player)
 		rates[player] = nil
 	end)
 	Players.PlayerRemoving:Connect(function(player)
@@ -432,17 +432,22 @@ function ZooService.start()
 		while true do
 			task.wait(1)
 			for player in rates do
-				ZooService.accrue(player)
-				local data = DataService.get(player)
-				if data then
-					data.stats.playSeconds += 1 -- synced with the next change; gates the Robux shop
-					if Progress.playtimeTick(data, os.time(), 1) then
-						DataService.markDirty(player)
+				local ok, err = pcall(function() -- one player's error must not stop everyone's income
+					AquariumService.accrue(player)
+					local data = DataService.get(player)
+					if data then
+						data.stats.playSeconds += 1 -- synced with the next change; gates the Robux shop
+						if Progress.playtimeTick(data, os.time(), 1) then
+							DataService.markDirty(player)
+						end
 					end
+				end)
+				if not ok then
+					warn(`[AquariumService] income tick for {player.UserId}: {err}`)
 				end
 			end
 		end
 	end)
 end
 
-return ZooService
+return AquariumService

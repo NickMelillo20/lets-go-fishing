@@ -181,7 +181,7 @@ local function render(force: boolean?)
 	for i in Economy.playtime do
 		sig ..= if claimedAt(d, i) then "c" else "-"
 	end
-	if sig == lastSig and not force then
+	if not force and (sig == lastSig or Ui.scrolling(content, render)) then
 		return
 	end
 	lastSig = sig
@@ -211,25 +211,19 @@ local function render(force: boolean?)
 		Ui.make("UIPadding", { PaddingTop = UDim.new(0, 2), PaddingLeft = UDim.new(0, 2) }),
 	})
 	row.CanvasPosition = Vector2.zero
+	row:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		content:SetAttribute("ListScrolledAt", os.clock()) -- Ui.scrolling holds a rebuild while the player drags
+	end)
 	local nextIdx = 0 -- the next gift still counting down
 	for i in Economy.playtime do
 		if nextIdx == 0 and not claimedAt(d, i) and not table.find(claimable, i) then
 			nextIdx = i
 		end
 	end
-	local cards: { GuiObject } = {}
 	local first: GuiObject? = nil
 	for i, tier in Economy.playtime do
 		local b = card(row, i, tier, d, i == nextIdx)
 		first = first or b
-	end
-	for _, c in row:GetChildren() do
-		if c:IsA("Frame") then
-			table.insert(cards, c)
-		end
-	end
-	if force then
-		Ui.stagger(cards)
 	end
 	if first and Ui.input == "Gamepad" then
 		GuiService.SelectedObject = first
@@ -274,7 +268,7 @@ function PlaytimePanel.open()
 	stepConn = RunService.RenderStepped:Connect(function()
 		-- claimable cards pulse gently (not under reduced motion)
 		local s = if Ui.calm() then 1 else 1 + 0.03 * math.sin(os.clock() * math.pi * 2)
-		if os.clock() - renderedAt > 0.7 then -- after the cards finished springing in
+		if os.clock() - renderedAt > 0.7 then -- after the panel finished popping in
 			for _, p in pulses do
 				p.Scale = s
 			end

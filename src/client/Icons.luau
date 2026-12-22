@@ -38,7 +38,13 @@ type Opt = {
 -- Painted icons (ChatGPT sheets, cut by tools/cut_icon_sheet.py into assets/icons/, uploaded 2026-12-20).
 -- A name here draws its image; the others fall back to the GUI drawings below.
 local IMAGES: { [string]: string } = {
-	["aquarium"] = "rbxassetid://129633970705258",
+	-- ChatGPT art 2026-12-21 (assets/icons, tools/cut_grid.py); robux.png drawn in Python after the user's reference
+	["capacity"] = "rbxassetid://124321863119897",
+	["dice"] = "rbxassetid://119534348337788",
+	["plants"] = "rbxassetid://97989127622067",
+	["robux"] = "rbxassetid://100639851437584",
+	["water"] = "rbxassetid://90519171329366",
+	["aquarium"] = "rbxassetid://137483059292862",
 	["bolt"] = "rbxassetid://76868599626028",
 	["boostCoins"] = "rbxassetid://123800510644500",
 	["boostLuck"] = "rbxassetid://72449134145279",
@@ -52,9 +58,9 @@ local IMAGES: { [string]: string } = {
 	["inventory"] = "rbxassetid://84627529647956",
 	["lock"] = "rbxassetid://77447445745085",
 	["luck"] = "rbxassetid://135227753806256",
-	["moneybag"] = "rbxassetid://84633647175901",
+	["moneybag"] = "rbxassetid://108720143016534",
 	["new"] = "rbxassetid://119623438916836",
-	["odds"] = "rbxassetid://139180690833113",
+	["odds"] = "rbxassetid://119534348337788",
 	["pond"] = "rbxassetid://111758580022641",
 	["quest-daily"] = "rbxassetid://81884357893905",
 	["quest-weekly"] = "rbxassetid://84464100330786",
@@ -71,7 +77,20 @@ local IMAGES: { [string]: string } = {
 	["tank"] = "rbxassetid://111345141847555",
 	["title"] = "rbxassetid://102441327694327",
 	["upgrade"] = "rbxassetid://81411922288549",
+	-- catch art (assets/icons/hook.png, hook_gold.png, hook_glow.png, catch_burst.png, sparkle.png): "" until it is
+	-- uploaded; DiveScene / HookModel / CatchFx draw the old shapes while a value is empty
+	["hook"] = "rbxassetid://110161483626040",
+	["hookGold"] = "rbxassetid://135912460982767",
+	["hookGlow"] = "rbxassetid://109568601277795",
+	["catchBurst"] = "rbxassetid://96191267846511",
+	["sparkle"] = "rbxassetid://120717420804112",
 }
+
+-- The uploaded image of an icon, or nil while it has none (an empty id counts as none).
+function Icons.image(name: string): string?
+	local id = IMAGES[name]
+	return if id and id ~= "" then id else nil
+end
 
 local stroke = 2 -- px, set per make() from the icon size
 
@@ -260,14 +279,27 @@ draw.close = function(root) -- X
 	}, C.red, 1)
 end
 
--- Robux mark: white hexagon (three rotated bars) with a square ring cut-out. Tint via the `tint` arg is not needed: it stays white.
+-- Robux mark (the official symbol): white rounded hexagon outline, pointy top, around a white rounded square,
+-- both with the dark outline. A pointy-top hexagon of radius R = three R*sqrt3 x R bars at 0/60/120 degrees.
 draw.robux = function(root)
+	local outer, gap = 0.48, 0.33
 	union(root, {
-		{ 0.5, 0.5, 0.96, 0.83, 0, 0 },
-		{ 0.5, 0.5, 0.96, 0.83, 60, 0 },
-		{ 0.5, 0.5, 0.96, 0.83, 120, 0 },
+		{ 0.5, 0.5, outer * math.sqrt(3), outer, 0, 0.2 },
+		{ 0.5, 0.5, outer * math.sqrt(3), outer, 60, 0.2 },
+		{ 0.5, 0.5, outer * math.sqrt(3), outer, 120, 0.2 },
 	}, C.light, 1)
-	shape(root, 0.5, 0.5, 0.36, 0.36, C.light, { ring = true, r = 0.12, z = 4 })
+	for _, rot in { 0, 60, 120 } do -- dark inner hexagon turns the white one into a ring
+		shape(
+			root,
+			0.5,
+			0.5,
+			gap * math.sqrt(3),
+			gap,
+			OUTLINE,
+			{ rot = rot, r = 0.2, z = 3, noStroke = true, noGrad = true }
+		)
+	end
+	shape(root, 0.5, 0.5, 0.34, 0.34, C.light, { r = 0.22, z = 4 })
 end
 
 Icons.names = {
@@ -323,7 +355,7 @@ function Icons.make(name: string, size: number): Frame
 	art.Position = UDim2.fromScale(0.5, 0.5)
 	art.Size = UDim2.new(1, -stroke * 2, 1, -stroke * 2)
 	art.Parent = root
-	local image = IMAGES[name]
+	local image = Icons.image(name)
 	if image then
 		local img = Instance.new("ImageLabel")
 		img.BackgroundTransparency = 1

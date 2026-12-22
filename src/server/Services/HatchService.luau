@@ -32,13 +32,16 @@ local function chanceOf(entries: { Genetics.Entry }, id: string): number
 end
 
 -- Odds of this exact rarity + mutation + size + tag at the egg's luck, shown as "1 in X" on the reveal.
-local function oneIn(egg: any, luck: number, r: any): number
-	local p = chanceOf(Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil), r.rarity)
+-- c.entries / c.sizes / c.grades: the tables a Prismatic Egg really rolled on.
+local function oneIn(c: any, r: any): number
+	local p = chanceOf(c.entries or Genetics.rarityEntries(Rarities, c.egg.rarityWeights, c.luck, nil), r.rarity)
 		* chanceOf(Mutations, r.mutation)
-		* chanceOf(Sizes, r.size)
-		* chanceOf(Grades, r.grade)
+		* chanceOf(c.sizes or Sizes, r.size)
+		* chanceOf(c.grades or Grades, r.grade)
 	return math.max(1, math.floor(1 / p + 0.5))
 end
+
+local ANNOUNCE_SHARE = 0.05 -- a tier announces only where it is at most 1 in 20 of the region's catches
 
 local HatchService = {}
 
@@ -53,10 +56,12 @@ end
 function HatchService.rollQuality(
 	data: any,
 	shineMult: number?,
-	sure: boolean?
+	sure: boolean?,
+	sizes: { any }?,
+	grades: { any }?
 ): { shine: string, size: string, mutation: string, grade: string }
 	local newbie = data and data.stats.shinyFinds == 0
-	local q = Genetics.rollQuality(Shines, Mutations, Sizes, Grades, shineMult or 1, nextNumber)
+	local q = Genetics.rollQuality(Shines, Mutations, sizes or Sizes, grades or Grades, shineMult or 1, nextNumber)
 	if newbie and q.shine == "None" and (sure or data.stats.hatches + 1 >= Economy.firstShiny.sure) then
 		q.shine = "Shiny"
 	end
@@ -72,7 +77,8 @@ function HatchService.candidate(
 	luck: number,
 	shineMult: number?,
 	usePity: boolean?,
-	floorOrder: number?
+	floorOrder: number?,
+	entries: { Genetics.Entry }?
 ): any
 	local egg = AnimalStats.egg[eggId]
 	local r = Genetics.rollHatch({
@@ -86,6 +92,7 @@ function HatchService.candidate(
 		pityRules = Economy.pity,
 		pity = if usePity then data.pity else {},
 		minOrder = math.max(floorOrder or 0, if usePity then AnimalStats.hatchMinOrder(data) or 0 else 0),
+		rarityEntries = entries,
 		nextNumber = nextNumber,
 	})
 	return {
@@ -93,13 +100,27 @@ function HatchService.candidate(
 		egg = egg,
 		luck = luck,
 		shineMult = shineMult or 1,
+		entries = entries,
 	}
+end
+
+-- Prismatic Egg (Economy.prismaticEgg): the species is rolled at luck x cfg.luck among the region's best tiers
+-- only; commit makes it Prismatic with boosted size / tag odds and income x cfg.bonus.
+-- luckBonus = Progress.luckBonus(...); the tier table is Progress.prismaticEggEntries, the one the shop card shows.
+function HatchService.prismaticCandidate(data: any, luckBonus: number): any
+	local cfg = Economy.prismaticEgg
+	local egg, entries, boosted = Progress.prismaticEggEntries(data, luckBonus)
+	local c = HatchService.candidate(data, egg.id, boosted, 1, false, nil, entries)
+	c.prismatic = true
+	c.sizes = Genetics.luckyEntries(Sizes, cfg.luck)
+	c.grades = Genetics.luckyEntries(Grades, cfg.luck)
+	return c
 end
 
 -- Save a hooked species: rolls its quality (unless given), new uid, pity, stats, index.
 -- No yields: the caller's commit stays atomic.
 function HatchService.commit(data: any, c: any, quality: any?): any
-	local q = quality or HatchService.rollQuality(data, c.shineMult, c.super)
+	local q = quality or HatchService.rollQuality(data, c.shineMult, c.super, c.sizes, c.grades)
 	local animal = {
 		species = c.animal.species,
 		rarity = c.animal.rarity,
@@ -114,7 +135,7 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 		animal.bonus = Economy.prismaticEgg.bonus
 		q.shine = "Prismatic"
 	end
-	local odds = oneIn(c.egg, c.luck, animal)
+	local odds = oneIn(c, animal)
 	local shine = AnimalStats.shine[animal.shine]
 	if shine.oneIn > 1 and not c.prismatic then
 		odds = math.floor(odds * shine.oneIn / c.shineMult + 0.5)
@@ -122,8 +143,13 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 	local uid = HttpService:GenerateGUID(false)
 	data.animals[uid] = animal
 	local order = AnimalStats.rarity[animal.rarity].order
-	data.pity = Genetics.nextPity(Economy.pity, data.pity, order)
+	if not c.prismatic then -- a bought egg does not use up (or reset) the pity of your own casts
+		data.pity = Genetics.nextPity(Economy.pity, data.pity, order)
+	end
 	data.stats.hatches += 1
+	if odds > (data.stats.bestOdds or 0) then -- LUCKIEST ANIMAL board
+		data.stats.bestOdds, data.stats.bestOddsSpecies = odds, animal.species
+	end
 	if order >= 3 then
 		data.stats.rareHatches += 1
 	end
@@ -168,7 +194,7 @@ function HatchService.commit(data: any, c: any, quality: any?): any
 end
 
 -- After the client's reveal has played: tell the player about new rewards and announce rare catches.
--- The player places new animals in their aquarium themselves (ZooService PlaceFish).
+-- The player places new animals in their aquarium themselves (AquariumService PlaceFish).
 function HatchService.finish(player: Player, results: { any }, delay: number)
 	task.delay(delay, function()
 		if player.Parent ~= Players then
@@ -200,7 +226,10 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 			end
 			local rarity = AnimalStats.rarity[res.animal.rarity]
 			local shine = AnimalStats.shine[res.animal.shine]
-			if rarity.announce ~= "none" or shine.indexAs == "Prismatic" then
+			-- the region's bulk tiers never announce (from region 12 on almost every catch is Legendary)
+			local rareHere = AnimalStats.tierShare(AnimalStats.speciesRegion[res.animal.species], res.animal.rarity)
+				<= ANNOUNCE_SHARE
+			if (rarity.announce ~= "none" and rareHere) or shine.indexAs == "Prismatic" then
 				-- shortcut: "global" announces only to this server; cross-server needs MessagingService (post-MVP)
 				local news = {
 					kind = "announce",
@@ -216,7 +245,7 @@ function HatchService.finish(player: Player, results: { any }, delay: number)
 				end
 			end
 			-- banner + Visit button for everyone else (client)
-			if rarity.order >= 4 then
+			if rarity.order >= 4 and rareHere then
 				for _, other in Players:GetPlayers() do
 					if other ~= player then
 						Net.fire(other, "Announce", {

@@ -16,7 +16,7 @@ local values: { [string]: TextLabel } = {}
 local shownUid: string? = nil
 
 local STATS = {
-	{ id = "money", name = "💰 Total money earned", short = "💰 Earned" },
+	{ id = "money", name = "Total money earned", short = "Earned", icon = "moneybag" },
 	{ id = "time", name = "⏰ Time played", short = "⏰ Played" },
 	{ id = "caught", name = "🎣 Fish caught", short = "🎣 Caught" },
 	{ id = "index", name = "📖 Different fish found", short = "📖 Found" },
@@ -98,13 +98,16 @@ function ProfilePanel.open()
 		}, { Ui.corner(14), Ui.stroke() })
 		-- landscape phones (~32 px rows): caption and value on one line, short captions
 		local tiny = workspace.CurrentCamera.ViewportSize.Y < 400
-		Ui.label(if tiny then stat.short else stat.name, {
+		local caption = Ui.label(if tiny then stat.short else stat.name, {
 			Position = UDim2.new(0, 12, if tiny then 0.12 else 0.08, 0),
 			Size = UDim2.new(if tiny then 0.55 else 1, -12, if tiny then 0.76 else 0.34, 0),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextColor3 = Ui.colors.muted,
 			Parent = row,
 		})
+		if stat.icon then
+			Ui.leadIcon(caption, stat.icon)
+		end
 		values[stat.id] = Ui.label("", {
 			Position = if tiny then UDim2.new(0.55, 0, 0.12, 0) else UDim2.new(0, 12, 0.42, 0),
 			Size = if tiny then UDim2.new(0.45, -12, 0.76, 0) else UDim2.new(1, -24, 0.5, 0),

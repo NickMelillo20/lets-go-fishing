@@ -182,8 +182,6 @@ local achievements = {
 		stat = "hatches",
 		goal = 10,
 		reach = 25,
-		coinSeconds = 120,
-		minCoins = 50,
 	},
 	{
 		id = "catch100",
@@ -220,6 +218,7 @@ local achievements = {
 		goal = 100,
 		reach = 10,
 		coinSeconds = 180,
+		maxCoins = 65000, -- Pacing v7: a late claim must not fund a burst of buys
 	},
 	{
 		id = "income10k",
@@ -227,7 +226,6 @@ local achievements = {
 		stat = "bestIncome",
 		goal = 10000,
 		reach = 250,
-		coinSeconds = 180,
 	},
 	{
 		id = "income1m",
@@ -243,7 +241,6 @@ local achievements = {
 		stat = "capacityUpgrades",
 		goal = 5,
 		reach = 250,
-		coinSeconds = 180,
 	},
 	{ id = "catch5000", text = "Catch 5,000 animals", stat = "hatches", goal = 5000, luck = 0.05 },
 	{
@@ -271,8 +268,6 @@ local achievements = {
 		stat = "rareHatches",
 		goal = 10,
 		reach = 50,
-		coinSeconds = 180,
-		minCoins = 100,
 	},
 	{ id = "rare250", text = "Catch 250 Rare or better", stat = "rareHatches", goal = 250, luck = 0.05 },
 	{
@@ -294,6 +289,7 @@ local achievements = {
 		reach = 50,
 		coinSeconds = 300,
 		minCoins = 250,
+		maxCoins = 40000, -- Pacing v7: a late claim must not fund a burst of buys
 	},
 	{ id = "legend25", text = "Catch 25 Legendary or better", stat = "legendaryHatches", goal = 25, luck = 0.05 },
 	{
@@ -312,6 +308,7 @@ local achievements = {
 		reach = 100,
 		coinSeconds = 600,
 		minCoins = 500,
+		maxCoins = 100000, -- Pacing v7: a late claim must not fund a burst of buys
 	},
 	{ id = "mythic10", text = "Catch 10 Mythic or better", stat = "mythicHatches", goal = 10, luck = 0.05 },
 	{
@@ -337,8 +334,6 @@ local achievements = {
 		stat = "discoveries",
 		goal = 10,
 		reach = 100,
-		coinSeconds = 180,
-		minCoins = 100,
 	},
 	{ id = "disc40", text = "Discover 40 animals", stat = "discoveries", goal = 40, reach = 500, luck = 0.05 },
 	{ id = "disc80", text = "Discover 80 animals (any variant)", stat = "discoveries", goal = 80, luck = 0.05 },
@@ -349,7 +344,6 @@ local achievements = {
 		stat = "bestIncome",
 		goal = 1000,
 		reach = 100,
-		coinSeconds = 180,
 	},
 	{
 		id = "income100k",
@@ -367,7 +361,6 @@ local achievements = {
 		stat = "coinsEarned",
 		goal = 1000000,
 		reach = 250,
-		coinSeconds = 300,
 	},
 	{
 		id = "earn1b",
@@ -474,8 +467,10 @@ do
 		stat = "bestDepth",
 		goal = d[2],
 		reach = d[3],
-		coinSeconds = 300,
-		minCoins = 100,
+		-- Pacing v7: regions 3-5 are reached in minutes 2-10, where coin lumps caused buying bursts; Reach only
+		coinSeconds = if d[2] >= 1000 and d[2] <= 10000 then nil else 300,
+		minCoins = if d[2] >= 1000 and d[2] <= 10000 then nil else 100,
+		maxCoins = if d[2] == 250 then 100000 else nil, -- Pacing v7: a late claim must not fund a burst of buys
 		title = d[4],
 	})
 end
@@ -526,11 +521,11 @@ end
 -- Dailies are small (some give a Super Lucky Cast instead); weeklies are big.
 local dailyRewards = {
 	{ boost = { luck = 600 } },
-	{ boost = { coins = 600 } },
+	{ boost = { coins = 300 } },
 	{ boost = { superCast = 1 } },
 	{ reach = 100 },
 	{ boost = { luck = 900 } },
-	{ boost = { coins = 900 } },
+	{ boost = { coins = 300 } },
 	{ boost = { superCast = 1 } },
 	{ boost = { reach = 600 } },
 }

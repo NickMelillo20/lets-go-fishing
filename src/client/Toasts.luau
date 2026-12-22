@@ -33,6 +33,18 @@ local holder = Ui.make("Frame", {
 local order = 0
 local Toasts = {}
 
+-- AffordPopup's rod banner holds the top center for 10 s: toasts start under it (y = its bottom edge; nil = gone).
+local floor = 0
+local function place()
+	-- under water the depth and zone name are at the top: go below them
+	local top = if (screen.Parent :: Instance):FindFirstChild("Dive") then 112 else 70
+	holder.Position = UDim2.new(0.5, 0, 0, math.max(top, floor))
+end
+function Toasts.below(y: number?)
+	floor = y or 0
+	place()
+end
+
 -- Banners only for what matters: rare catches, milestones, region unlocks and warnings. Routine
 -- success ("good") is juice instead (button pop, coin flight); a failed buy shakes the pressed button.
 local function routine(kind: string, text: string): boolean
@@ -63,8 +75,7 @@ function Toasts.show(kind: string, text: string, color: string?)
 		end)
 		return
 	end
-	-- under water the depth and zone name are at the top: go below them
-	holder.Position = UDim2.new(0.5, 0, 0, if (screen.Parent :: Instance):FindFirstChild("Dive") then 112 else 70)
+	place()
 	-- at most 3 on screen: the oldest goes first
 	local shown = {}
 	for _, child in holder:GetChildren() do

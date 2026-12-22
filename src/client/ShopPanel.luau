@@ -1,5 +1,6 @@
 --!strict
--- Shop: permanent luck charms (game passes) and Robux boost cards (2x Luck / 2x Coins / bundles). Cards lift on hover, shine, and featured ones rock. Buying more of a boost adds time.
+-- Shop (Robux only): the Starter Bundle hero card, first-hour offers, bundles, boosts, super casts, eggs and forever
+-- passes. Sections are read from what each item grants. Buying more of a boost adds time.
 -- Rods have RodPanel; upgrades have their own stall (UpgradePanel).
 
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -8,6 +9,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Grades = require(ReplicatedStorage.Shared.Config.Grades)
+local Mutations = require(ReplicatedStorage.Shared.Config.Mutations)
+local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
+local Sizes = require(ReplicatedStorage.Shared.Config.Sizes)
+local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local Shop = require(ReplicatedStorage.Shared.Config.Shop)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -15,7 +22,6 @@ local Ui = require(script.Parent.Ui)
 local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyItem") :: RemoteEvent
 
 local screen = Ui.screen("ShopPanel", 5)
-local cards: { GuiObject } = {}
 
 local NAVY = Color3.fromHex("#0F1736")
 local RAINBOW = ColorSequence.new({
@@ -52,26 +58,6 @@ local function section(parent: Instance, text: string, order: number)
 	title(row, text, { Size = UDim2.fromScale(1, 1) })
 end
 
-local function gridCols(): number
-	return if Ui.portrait() then 2 else 3
-end
-
-local function grid(parent: Instance, rows: number, order: number): Frame
-	local n = gridCols()
-	return Ui.make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -10, 0, rows * 226 - 12),
-		LayoutOrder = order,
-		Parent = parent,
-	}, {
-		Ui.make("UIGridLayout", {
-			CellSize = UDim2.new(1 / n, -8, 0, 214),
-			CellPadding = UDim2.fromOffset(10, 12),
-			SortOrder = Enum.SortOrder.LayoutOrder,
-		}),
-	})
-end
-
 -- Rainbow outline that turns once per 2 s (prismatic border)
 local function prismEdge(edge: UIStroke)
 	edge.Color = Color3.new(1, 1, 1)
@@ -91,29 +77,33 @@ local function ribbon(parent: GuiObject, text: string, rainbow: boolean)
 	if rainbow then
 		Ui.spin(Ui.make("UIGradient", { Color = RAINBOW, Parent = pill }), 2)
 	end
-	Ui.label(text, { Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = pill })
+	local l =
+		Ui.label(text, { Position = UDim2.fromOffset(6, 0), Size = UDim2.new(1, -12, 1, 0), ZIndex = 7, Parent = pill });
+	(l:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 10
 end
 
--- Wide lime Buy button: Robux hexagon at the left, big price, optional caption. A `prism` button
--- (sale / best value) gets a turning rainbow border. Returns (button, price label, icon).
+-- Ui.robuxPrice (bold outlined number, Robux icon, red struck old price) when Ui has it; else the label below.
+local robuxPrice = (Ui :: any).robuxPrice :: ((Instance, number, number?, { [string]: any }?) -> Frame)?
+
+local GREEN = ColorSequence.new(Color3.fromHex("#C8FF55"), Color3.fromHex("#25B52C"))
+local GREY = ColorSequence.new(Color3.fromHex("#B9C0D4"), Color3.fromHex("#6B7390"))
+
+-- Wide lime Buy button: Robux mark, big price (old price struck in red before it), optional caption. A `prism`
+-- button (sale / best value) gets a turning rainbow border. Returns the button and setDone(text), which swaps
+-- the price for a word ("OWNED") and greys the button out.
 local function buyButton(
-	price: string,
+	item: any,
 	caption: string?,
 	prism: boolean,
 	onClick: () -> (),
 	props: { [string]: any }
-): (TextButton, TextLabel, GuiObject)
+): (TextButton, (string) -> ())
+	local fill = Ui.make("UIGradient", { Rotation = 90, Color = GREEN })
 	local b = Ui.make("TextButton", {
 		AutoButtonColor = false,
 		Text = "",
 		BackgroundColor3 = Color3.new(1, 1, 1),
-	}, {
-		Ui.corner(12),
-		Ui.make("UIGradient", {
-			Rotation = 90,
-			Color = ColorSequence.new(Color3.fromHex("#C8FF55"), Color3.fromHex("#25B52C")),
-		}),
-	})
+	}, { Ui.corner(12), fill })
 	for k, v in props do
 		(b :: any)[k] = v
 	end
@@ -130,16 +120,41 @@ local function buyButton(
 		BackgroundTransparency = 0.7,
 		Parent = b,
 	}, { Ui.corner(8) })
-	local icon = Ui.icon("robux", 26)
-	icon.Position = UDim2.new(0, 22, if caption then 0.4 else 0.5, 0)
-	icon.Parent = b
-	local priceLabel = Ui.label(price, {
-		Position = UDim2.fromOffset(40, 2),
-		Size = UDim2.new(1, -46, if caption then 0.62 else 1, -4),
-		Parent = b,
-	});
-	-- long prices (5+ digits) shrink instead of being cut
-	(priceLabel:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 10
+	local priceH = if caption then 0.62 else 1
+	local parts: { Instance } = {}
+	if robuxPrice then
+		table.insert(
+			parts,
+			robuxPrice(b, item.robux or 0, item.was, {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, priceH / 2),
+				-- its Y offset is the text height: every caller gives the button a fixed pixel height
+				Size = UDim2.new(
+					1,
+					-12,
+					0,
+					if caption then b.Size.Y.Offset // 2 else math.min(36, b.Size.Y.Offset - 16)
+				),
+			})
+		)
+	else
+		local icon = Ui.icon("robux", 24)
+		icon.Position = UDim2.new(0, 20, priceH / 2, 0)
+		icon.Parent = b
+		local shown = tostring(item.robux or 0)
+		if item.was then
+			shown = `<font color="#FF5A5A"><s>{item.was}</s></font> {shown}`
+		end
+		local priceLabel = Ui.label(shown, {
+			Position = UDim2.fromOffset(36, 2),
+			Size = UDim2.new(1, -42, priceH, -4),
+			RichText = true,
+			Parent = b,
+		});
+		-- long prices (5+ digits) shrink instead of being cut
+		(priceLabel:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 10
+		parts = { icon, priceLabel }
+	end
 	if caption then
 		local c = Ui.label(caption, {
 			AnchorPoint = Vector2.new(0, 1),
@@ -148,38 +163,33 @@ local function buyButton(
 			Parent = b,
 		});
 		(c:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 12
+		table.insert(parts, c)
 	end
 	Ui.pressable(b, onClick)
-	return b, priceLabel, icon
+	local function setDone(text: string)
+		for _, part in parts do
+			part:Destroy()
+		end
+		parts = { Ui.label(text, { Position = UDim2.fromOffset(6, 4), Size = UDim2.new(1, -12, 1, -8), Parent = b }) }
+		fill.Color = GREY
+		b.Interactable = false
+	end
+	return b, setDone
 end
 
-local function card(
-	parent: Instance,
-	item: any,
-	order: number,
-	price: string,
-	onBuy: () -> ()
-): (TextButton, TextLabel, GuiObject)
-	local color = Color3.fromHex(item.color):Lerp(NAVY, 0.3)
-	local frame = Ui.make("Frame", { BackgroundColor3 = color, LayoutOrder = order, Parent = parent }, {
-		Ui.corner(16),
-		Ui.stroke(Ui.colors.ink, 3),
-	})
-	Ui.make("UIGradient", {
-		Rotation = 90,
-		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)),
-		Parent = frame,
-	})
+-- Item picture in a dark disc (emoji when the item has no art yet).
+local function art(parent: Instance, item: any, size: number, props: { [string]: any })
+	local disc = Ui.make("Frame", {
+		Size = UDim2.fromOffset(size, size),
+		BackgroundColor3 = Ui.colors.ink,
+		BackgroundTransparency = 0.45,
+		ZIndex = 2,
+		Parent = parent,
+	}, { Ui.corner(999) })
+	for k, v in props do
+		(disc :: any)[k] = v
+	end
 	if item.image then
-		local disc = Ui.make("Frame", {
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 10),
-			Size = UDim2.fromOffset(80, 80),
-			BackgroundColor3 = Ui.colors.ink,
-			BackgroundTransparency = 0.45,
-			ZIndex = 2,
-			Parent = frame,
-		}, { Ui.corner(999) })
 		Ui.make("ImageLabel", {
 			BackgroundTransparency = 1,
 			Image = item.image,
@@ -189,93 +199,301 @@ local function card(
 			Parent = disc,
 		})
 	else
-		Ui.label(item.icon, { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 56), Parent = frame })
+		Ui.label(
+			if type(item.icon) == "string" then item.icon else "🎁",
+			{ Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7), ZIndex = 3, Parent = disc }
+		)
 	end
-	local top = if item.image then 92 else 68
-	-- phones upright: 2 columns, so the name may take two lines (min 12 px) and the description sits lower
-	local nameH = if Ui.portrait() then 34 else 24
-	local nameLabel = Ui.label(
-		item.name,
-		{ Position = UDim2.new(0, 6, 0, top), Size = UDim2.new(1, -12, 0, nameH), TextWrapped = true, Parent = frame }
-	);
-	(nameLabel:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 12
-	top += nameH - 24
-	local desc = if item.luckMult
-		then `x{item.luckMult} Luck`
-		else item.desc or Progress.describeGrants(item.grants, "\n")
-	local descLabel = Ui.label(desc, {
-		Position = UDim2.new(0, 6, 0, top + 24),
-		Size = UDim2.new(1, -12, 0, 30),
-		TextColor3 = Color3.fromHex("#FFF6C8"),
-		Parent = frame,
-	});
-	(descLabel:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 11
-	local featured = item.tag ~= nil
-	if featured then
-		local t = tostring(item.tag):upper()
-		ribbon(frame, t, t:find("BEST") ~= nil or t:find("GREAT") ~= nil)
-		prismEdge(frame:FindFirstChildOfClass("UIStroke") :: UIStroke)
-	end
-	local button, priceLabel, icon = buyButton(price, nil, featured, onBuy, {
-		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -8),
-		Size = UDim2.new(1, -20, 0, 46),
-		Parent = frame,
-	})
-	Ui.hoverLift(frame)
-	Ui.shineSweep(frame, 3, order * 0.7, 16)
-	table.insert(cards, frame)
-	return button, priceLabel, icon
 end
 
-local HERO = "prismaticEggs10"
+-- Text with a capped size, so every card's name (and every description) is the same size.
+local function text(parent: Instance, s: string, min: number, max: number, props: { [string]: any }): TextLabel
+	props.Parent = parent
+	props.TextWrapped = true
+	local l = Ui.label(s, props)
+	local c = l:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint
+	c.MinTextSize, c.MaxTextSize = min, max
+	return l
+end
 
--- Wide hero tile: magenta scene, prismatic turning border, big art left, price button right.
-local function heroTile(parent: Instance, item: any, order: number)
-	local frame = Ui.make("Frame", {
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		Size = UDim2.new(1, -10, 0, 150),
+-- A paid random item (Prismatic Egg) is offered only where Roblox's PolicyService allows it: the server sets
+-- PaidRandomRestricted (ShopService); unset = not known yet = not offered.
+local function allowed(item: any): boolean
+	return not item.paidRandom or Players.LocalPlayer:GetAttribute("PaidRandomRestricted") == false
+end
+
+-- The real odds of the Prismatic Egg (the paid random item), all of them, on a card of its own over the shop: a
+-- shop tile is too narrow to print them readably on a phone. Fixed text size (14 px and up, never scaled down);
+-- the list scrolls if the screen is very short, with the rarity odds first. Worked out when it opens, from the
+-- tables the server rolls on (Progress.prismaticEggEntries, Genetics.luckyEntries), at the player's luck of that
+-- moment. owner: the shop tile; the popup goes when the shop does.
+local function oddsPopup(item: any, owner: Instance)
+	local d = State.data
+	if d == nil then
+		return
+	end
+	local cfg = Economy.prismaticEgg
+	local now = workspace:GetServerTimeNow()
+	local event = if (workspace:GetAttribute("LuckyUntil") or 0) > now then Economy.events.lucky.luck else 1
+	local passLuck = Players.LocalPlayer:GetAttribute("PassLuck") or 1
+	local egg, entries = Progress.prismaticEggEntries(d, Progress.luckBonus(d, now, passLuck, event))
+
+	local holder = Ui.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 20, -- over the shop panel
+		Parent = screen,
+	})
+	local function close()
+		holder:Destroy()
+	end
+	owner.Destroying:Once(close)
+	local backdrop = Ui.make("TextButton", { -- dims the shop; a tap outside the card closes
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.45,
+		Size = UDim2.fromScale(1, 1),
+		Parent = holder,
+	})
+	backdrop.Activated:Connect(close)
+	local view = screen.AbsoluteSize
+	local box = Ui.make("Frame", {
+		Active = true, -- a tap on the card is not a tap on the backdrop
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromOffset(math.min(480, view.X - 24), math.min(400, view.Y - 12)),
+		BackgroundColor3 = Ui.colors.panel,
+		ZIndex = 2,
+		Parent = holder,
+	}, { Ui.corner(16), Ui.stroke(Ui.colors.ink, 4) })
+	Ui.label(`{item.icon} PRISMATIC EGG ODDS`, {
+		Position = UDim2.fromOffset(14, 8),
+		Size = UDim2.new(1, -78, 0, 32),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Ui.colors.accent,
+		Parent = box,
+	})
+	Ui.button("X", Ui.colors.bad, close, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -8, 0, 4),
+		Size = UDim2.fromOffset(48, 44), -- touch target
+		Parent = box,
+	})
+	local body = Ui.make("Frame", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(14, 50),
+		Size = UDim2.new(1, -24, 1, -60),
+		Parent = box,
+	})
+	local list = Ui.list(body, 4)
+	local order = 0
+	local function line(s: string, color: Color3?, px: number?)
+		order += 1
+		Ui.label(s, {
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, -14, 0, 0), -- clear of the scroll bar
+			TextScaled = false,
+			TextSize = px or 14,
+			TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextColor3 = color or Ui.colors.text,
+			LayoutOrder = order,
+			Parent = list,
+		})
+	end
+	-- the rarity rows come first: all of them (7 at most) show without scrolling on a landscape phone (body ~210 px up)
+	line("RARITY, at your luck right now:", Ui.colors.accent)
+	for _, c in Genetics.chances(entries) do
+		local color: Color3? = nil
+		for _, r in Rarities do
+			if r.id == c.id then
+				color = Color3.fromHex(r.color)
+			end
+		end
+		line(`{c.id}:  {Genetics.percent(c.chance)}%`, color, 17)
+	end
+	line(
+		`Each egg hatches one animal from your deepest region ({egg.name}). It is always Prismatic, with x{cfg.bonus} income.`
+	)
+	line(`SIZE:  {Genetics.oddsLine(Genetics.luckyEntries(Sizes, cfg.luck))}`)
+	line(`TAG:  {Genetics.oddsLine(Genetics.luckyEntries(Grades, cfg.luck))}`)
+	line(`MUTATION:  {Genetics.oddsLine(Mutations :: any)}`)
+	line("More luck (a boost, Lucky Waters) moves the rarity odds. Each egg rolls when you hatch it.", Ui.colors.muted)
+end
+
+local function describe(item: any): string
+	return if item.luckMult
+		then `x{item.luckMult} Luck, forever`
+		else item.desc or Progress.describeGrants(item.grants, "\n")
+end
+
+-- A phone redraws every shine each frame: only the hero and the offer banner sweep there.
+local function lively(): boolean
+	return Ui.input ~= "Touch"
+end
+
+-- Card rows: art, name (two lines on tall cards), description, 48 px buy button. Short on landscape phones,
+-- where the panel body is only about 200 px high.
+local function cardHeight(): number
+	return if Ui.small() then 196 else 232
+end
+
+local function grid(parent: Instance, count: number, order: number): Frame
+	local n = if Ui.portrait() then 2 else 3
+	local h, rows = cardHeight(), math.ceil(count / n)
+	return Ui.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, -10, 0, 8 + rows * (h + 14) - 14),
 		LayoutOrder = order,
 		Parent = parent,
-	}, { Ui.corner(18), Ui.stroke(Ui.colors.ink, 4) })
+	}, {
+		Ui.make("UIPadding", { PaddingTop = UDim.new(0, 8) }), -- the first row's tag pills stand 12 px over the cards
+		Ui.make("UIGridLayout", {
+			CellSize = UDim2.new(1 / n, -8, 0, h),
+			CellPadding = UDim2.fromOffset(10, 14),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+		}),
+	})
+end
+
+local function card(parent: Instance, item: any, order: number, owned: boolean, onBuy: () -> ()): (string) -> ()
+	local short = Ui.small()
+	local frame = Ui.make("Frame", {
+		BackgroundColor3 = Color3.fromHex(item.color):Lerp(NAVY, 0.3),
+		LayoutOrder = order,
+		Parent = parent,
+	}, { Ui.corner(16) })
+	local edge = Ui.stroke(Ui.colors.ink, 3)
+	edge.Parent = frame
 	Ui.make("UIGradient", {
 		Rotation = 90,
-		Color = ColorSequence.new(Color3.fromHex("#FF6AF0"), Color3.fromHex("#4A1580")),
+		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 160)),
 		Parent = frame,
 	})
-	prismEdge(frame:FindFirstChildOfClass("UIStroke") :: UIStroke)
-	ribbon(frame, tostring(item.tag or "BEST DEAL"):upper(), true)
-	Ui.label(item.icon, { Position = UDim2.fromOffset(8, 24), Size = UDim2.fromOffset(100, 90), Parent = frame })
+	-- short cards: the paid random tile has smaller art, so its SEE THE ODDS button below is 44 px tall, not 34
+	local artSize = if not short then 72 elseif item.paidRandom then 46 else 56
+	art(frame, item, artSize, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14) })
+	local y = 14 + artSize + 4
+	local nameH = if short then 22 else 32
+	text(frame, item.name, 12, 20, { Position = UDim2.fromOffset(6, y), Size = UDim2.new(1, -12, 0, nameH) })
+	y += nameH + 2
+	if item.paidRandom then
+		-- a paid random item shows its odds before any purchase: one tap, in place of the description. The tile
+		-- is too narrow to print them readably on a phone.
+		-- shortcut: only this grid tile has the button; a paid random item made hero or limited offer needs one too.
+		Ui.button("SEE THE ODDS", Ui.colors.blue, function()
+			oddsPopup(item, frame)
+		end, {
+			Position = UDim2.fromOffset(8, y),
+			Size = UDim2.new(1, -16, 0, cardHeight() - y - 64),
+			Parent = frame,
+		})
+	else
+		text(frame, describe(item), 10, 15, {
+			Position = UDim2.fromOffset(6, y),
+			Size = UDim2.new(1, -12, 0, cardHeight() - y - 62), -- down to 4 px over the button
+			TextColor3 = Color3.fromHex("#FFF6C8"),
+		})
+	end
+	local featured = item.tag ~= nil and not owned
+	if item.tag then
+		local t = tostring(item.tag):upper()
+		ribbon(frame, t, t:find("BEST") ~= nil or t:find("GREAT") ~= nil)
+	end
+	if featured then
+		prismEdge(edge)
+	end
+	local _, setDone = buyButton(item, nil, featured, onBuy, {
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(1, -20, 0, 48),
+		Parent = frame,
+	})
+	if owned then
+		setDone("OWNED")
+	end
+	Ui.hoverLift(frame)
+	if lively() then
+		Ui.shineSweep(frame, 3, order * 0.7, 16)
+	end
+	return setDone
+end
+
+-- The Starter Bundle: one wide card at the very top of the shop, the best first buy.
+local function heroTile(parent: Instance, item: any, order: number, onBuy: () -> ())
+	local tall = Ui.portrait()
+	local h = if tall then 190 elseif Ui.small() then 124 else 150
+	local frame = Ui.make("Frame", {
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		Size = UDim2.new(1, -10, 0, h),
+		LayoutOrder = order,
+		Parent = parent,
+	}, { Ui.corner(18) })
+	local edge = Ui.stroke(Ui.colors.ink, 5)
+	edge.Parent = frame
+	prismEdge(edge)
+	Ui.make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new(Color3.fromHex(item.color), NAVY),
+		Parent = frame,
+	})
+	Ui.make("Frame", { -- soft glow behind the art and the text
+		Position = UDim2.fromOffset(6, 6),
+		Size = UDim2.new(1, -12, 0.5, 0),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.82,
+		Parent = frame,
+	}, { Ui.corner(14) })
+	ribbon(frame, "BEST FIRST BUY", true)
+	-- upright phone: art and text on top, the buy button full width under them; else the button sits at the right
+	local artSize = if tall then 84 else h - 44
+	local rowH = if tall then h - 78 else h
+	art(frame, item, artSize, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0, rowH / 2 + 4) })
+	local x = artSize + 26
+	local w = UDim2.new(1, -(x + (if tall then 12 else 176)), 0, 0)
+	local top = rowH / 2 + 4 - 40
 	title(frame, item.name, {
-		Position = UDim2.fromOffset(114, 22),
-		Size = UDim2.new(1, -274, 0, 34),
+		Position = UDim2.fromOffset(x, top),
+		Size = w + UDim2.fromOffset(0, 32),
 		ZIndex = 3,
 	})
-	local d = Ui.label(item.desc or "", {
-		Position = UDim2.fromOffset(114, 58),
-		Size = UDim2.new(1, -274, 0, 70),
+	text(frame, describe(item), 12, 18, {
+		Position = UDim2.fromOffset(x, top + 34),
+		Size = w + UDim2.fromOffset(0, 46),
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Top,
 		TextColor3 = Color3.fromHex("#FFF6C8"),
-		Parent = frame,
-	});
-	(d:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 12
-	buyButton(tostring(item.robux), "10 Prismatic Eggs", true, function()
-		if item.productId and item.productId ~= 0 then
-			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, item.productId)
-		elseif RunService:IsStudio() then
-			buyRemote:FireServer(item.id) -- Studio test grant (no product created yet)
-		end
-	end, {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -12, 0.5, 4),
-		Size = UDim2.fromOffset(142, 64),
+		ZIndex = 3,
+	})
+	buyButton(item, nil, true, onBuy, {
+		AnchorPoint = if tall then Vector2.new(0.5, 1) else Vector2.new(1, 0.5),
+		Position = if tall then UDim2.new(0.5, 0, 1, -12) else UDim2.new(1, -14, 0.5, 4),
+		Size = if tall then UDim2.new(1, -28, 0, 56) else UDim2.fromOffset(150, 64),
+		ZIndex = 3,
 		Parent = frame,
 	})
 	Ui.shineSweep(frame, 3, 0, 18)
-	table.insert(cards, frame)
 end
 
 local ShopPanel = {}
+
+-- One purchase path for the shop cards and the HUD cards. Only ever called from a player's click.
+function ShopPanel.buy(item: any)
+	if not allowed(item) then
+		return -- never prompt a paid random item where it is restricted (or not checked yet)
+	elseif item.gamePassId and Players.LocalPlayer:GetAttribute(`Pass_{item.id}`) then
+		return
+	elseif item.gamePassId and item.gamePassId ~= 0 then
+		buyRemote:FireServer(item.id) -- analytics only: step 1 of the RobuxPurchase funnel (the server grants nothing)
+		MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, item.gamePassId)
+	elseif item.productId and item.productId ~= 0 then
+		buyRemote:FireServer(item.id) -- analytics only: step 1 of the RobuxPurchase funnel (the server grants nothing)
+		MarketplaceService:PromptProductPurchase(Players.LocalPlayer, item.productId)
+	elseif RunService:IsStudio() then
+		buyRemote:FireServer(item.id) -- Studio test grant (no pass or product created yet)
+	end
+end
 
 -- Limited offer clocks: the server sends offers = { [itemId] = secondsLeft } with a sync (key absent = hidden),
 -- so count down locally from it. A product id of 0 is the placeholder: never prompt a purchase then.
@@ -297,7 +515,7 @@ local function itemLeft(itemId: string): number
 	end
 	return math.max(0, math.ceil(base - (os.clock() - offerAt)))
 end
-
+ShopPanel.itemLeft = itemLeft -- the HUD's 2x Reach card shows the sale price while it runs
 -- longest clock over the live offers (0 = none), used by the Hud chip
 function ShopPanel.offerLeft(): number
 	local best = 0
@@ -311,7 +529,10 @@ local function clock(s: number): string
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
--- One compact limited-offer tile (inside the banner); hides itself when its clock hits 0.
+local TILE_H = 170
+local TILES_Y = 92 -- tile tags (24 px pills) straddle the tile top, so keep them clear of the title (ends at 68)
+
+-- One compact limited-offer tile (inside the banner); hides itself when its clock hits 0 (over, or bought).
 local function offerTile(parent: Instance, item: any, order: number)
 	local frame = Ui.make("Frame", {
 		BackgroundColor3 = Color3.fromHex(item.color):Lerp(NAVY, 0.45),
@@ -323,55 +544,13 @@ local function offerTile(parent: Instance, item: any, order: number)
 		Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(140, 140, 150)),
 		Parent = frame,
 	})
-	-- upright phone: half-width tiles, so a smaller picture and a two-line name (min 12 px)
-	local tall = Ui.portrait()
-	if item.image then
-		Ui.make("ImageLabel", {
-			BackgroundTransparency = 1,
-			Image = item.image,
-			ScaleType = Enum.ScaleType.Fit,
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, if tall then 8 else 10),
-			Size = if tall then UDim2.fromOffset(44, 44) else UDim2.fromOffset(56, 56),
-			Parent = frame,
-		})
-	else
-		Ui.label(
-			if type(item.icon) == "string" then item.icon else "🍀",
-			{ Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, if tall then 44 else 52), Parent = frame }
-		)
-	end
-	local offerName = Ui.label(item.name, {
-		Position = UDim2.fromOffset(6, if tall then 54 else 66),
-		Size = UDim2.new(1, -12, 0, if tall then 34 else 24),
-		TextWrapped = true,
-		Parent = frame,
-	});
-	(offerName:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 12
-	if item.was then -- normal price crossed out in red, small Robux mark beside it
-		local old = Ui.make("Frame", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(0, 90),
-			Size = UDim2.new(1, 0, 0, 18),
-			Parent = frame,
-		})
-		local mark = Ui.icon("robux", 14)
-		mark.Position = UDim2.new(0.5, -28, 0.5, 0)
-		mark.Parent = old
-		local num = Ui.label(`<s>{item.was}</s>`, {
-			Position = UDim2.new(0.5, -18, 0, 0),
-			Size = UDim2.new(0, 56, 1, 0),
-			RichText = true,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = Color3.fromHex("#FF5A5A"),
-			Parent = old,
-		});
-		(num:FindFirstChildOfClass("UITextSizeConstraint") :: UITextSizeConstraint).MinTextSize = 12
-	end
-	ribbon(frame, if item.tag then tostring(item.tag):upper() else "LIMITED", item.was ~= nil)
-	buyButton(tostring(item.robux), if item.perk then "FOREVER" else nil, item.was ~= nil, function()
-		if itemLeft(item.id) > 0 and item.productId and item.productId ~= 0 then
-			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, item.productId)
+	art(frame, item, 56, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14) })
+	text(frame, item.name, 12, 20, { Position = UDim2.fromOffset(6, 72), Size = UDim2.new(1, -12, 0, 34) })
+	local sale = item.was ~= nil
+	ribbon(frame, if item.tag then tostring(item.tag):upper() else "LIMITED", sale)
+	buyButton(item, if item.perk then "FOREVER" else nil, sale, function()
+		if itemLeft(item.id) > 0 then
+			ShopPanel.buy(item)
 		end
 	end, {
 		AnchorPoint = Vector2.new(0.5, 1),
@@ -379,7 +558,6 @@ local function offerTile(parent: Instance, item: any, order: number)
 		Size = UDim2.new(1, -14, 0, 52),
 		Parent = frame,
 	})
-	table.insert(cards, frame)
 	task.spawn(function()
 		while frame.Parent do
 			if itemLeft(item.id) <= 0 then
@@ -391,16 +569,13 @@ local function offerTile(parent: Instance, item: any, order: number)
 	end)
 end
 
-local TILE_H = 178
-local TILES_Y = 92 -- tile tags (24 px pills) straddle the tile top, so keep them clear of the title (ends at 68)
-
 -- Big night-sea banner: foam strip, string lights, orange title, clock, then the offer tiles.
-local function offerBanner(parent: Instance, live: { any }, order: number, avail: number)
-	local cols = math.clamp(if Ui.portrait() then 2 else avail // 180, 1, #live)
+local function offerBanner(parent: Instance, live: { any }, order: number)
+	local cols = math.min(#live, if Ui.portrait() then 2 else 3)
 	local rows = math.ceil(#live / cols)
 	local frame = Ui.make("Frame", {
 		BackgroundColor3 = Color3.new(1, 1, 1),
-		Size = UDim2.new(1, -10, 0, TILES_Y + rows * (TILE_H + 8) + 2),
+		Size = UDim2.new(1, -10, 0, TILES_Y + rows * (TILE_H + 14) - 4),
 		LayoutOrder = order,
 		Parent = parent,
 	}, { Ui.corner(18), Ui.stroke(Ui.colors.ink, 4) })
@@ -427,15 +602,15 @@ local function offerBanner(parent: Instance, live: { any }, order: number, avail
 			Parent = frame,
 		}, { Ui.corner(999), Ui.stroke(Ui.colors.ink, 1) })
 	end
-	title(frame, "LIMITED TIME OFFERS", {
+	title(frame, "FIRST HOUR OFFERS", {
 		Position = UDim2.fromOffset(14, 34),
-		Size = UDim2.new(0.62, -14, 0, 34),
+		Size = UDim2.new(1, -124, 0, 34),
 		ZIndex = 3,
 	})
-	local clockLabel = Ui.label("", {
+	local clockLabel = Ui.label("", { -- short text: "Ends in" did not fit beside the title on a phone
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -12, 0, 38),
-		Size = UDim2.new(0.38, -12, 0, 26),
+		Size = UDim2.fromOffset(92, 26),
 		TextXAlignment = Enum.TextXAlignment.Right,
 		ZIndex = 3,
 		Parent = frame,
@@ -447,8 +622,8 @@ local function offerBanner(parent: Instance, live: { any }, order: number, avail
 		Parent = frame,
 	}, {
 		Ui.make("UIGridLayout", {
-			CellSize = UDim2.new(1 / cols, -(8 * (cols - 1) + 2) / cols, 0, TILE_H), -- 2 px spare: exact fit wraps the last tile
-			CellPadding = UDim2.fromOffset(8, 8),
+			CellSize = UDim2.new(1 / cols, -8, 0, TILE_H), -- spare width: an exact fit wraps the last tile
+			CellPadding = UDim2.fromOffset(8, 14), -- 14: room for the second row's tag pills
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}),
 	})
@@ -456,7 +631,6 @@ local function offerBanner(parent: Instance, live: { any }, order: number, avail
 		offerTile(tiles, item, i)
 	end
 	Ui.shineSweep(frame, 4, 0, 18)
-	table.insert(cards, frame)
 	task.spawn(function()
 		while frame.Parent do
 			local left = ShopPanel.offerLeft()
@@ -464,96 +638,136 @@ local function offerBanner(parent: Instance, live: { any }, order: number, avail
 				frame.Visible = false
 				return
 			end
-			clockLabel.Text = `⏰ Ends in {clock(left)}`
+			clockLabel.Text = `⏰ {clock(left)}`
 			task.wait(1)
 		end
 	end)
 end
 
+-- id 0 = pass or product not created yet: hidden on a live server, a free test grant in Studio
+local function listed(item: any): boolean
+	local id = item.gamePassId or item.productId
+	return allowed(item) and (RunService:IsStudio() or (id ~= nil and id ~= 0))
+end
+
+-- Which section a Robux item belongs in, read from what it grants (no item ids here: the list changes often).
+local function kindOf(item: any): string
+	local n = 0
+	for key in item.grants do
+		n += 1
+		if string.find(string.lower(key), "egg") then
+			return "eggs"
+		end
+	end
+	if string.find(string.lower(item.name), "egg") then
+		return "eggs"
+	elseif item.grants.superCast then
+		return "casts"
+	end
+	return if n > 1 then "bundles" else "boosts"
+end
+
+local SECTIONS = {
+	{ kind = "bundles", title = "🎁 BUNDLES" },
+	{ kind = "boosts", title = "⚡ BOOSTS" },
+	{ kind = "casts", title = "🌟 SUPER LUCKY CASTS" },
+	{ kind = "eggs", title = "🥚 EGGS" },
+}
+
 function ShopPanel.open()
-	table.clear(cards)
+	local player = Players.LocalPlayer
 	local _, content = Ui.panel(screen, "🛒 SHOP", nil, Ui.colors.orange)
 	local list = Ui.list(content, 8)
+	-- the hero's tag pill stands 12 px over its top edge
+	Ui.make("UIPadding", { PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 6), Parent = list })
 
-	local live = {}
-	for i, o in Shop.offers do
+	-- Starter Bundle first: the wide hero card
+	local hero: any = nil
+	for _, item in Shop.robux do
+		if not item.limited and listed(item) and string.find(string.lower(item.name), "starter") then
+			hero = item
+			break
+		end
+	end
+	if hero then
+		heroTile(list, hero, 0, function()
+			ShopPanel.buy(hero)
+		end)
+	end
+
+	local live, onSale = {}, {}
+	for _, o in Shop.offers do
 		local offer = Progress.shopItem[o.itemId]
 		if offer and itemLeft(o.itemId) > 0 then
-			live[i] = offer
+			table.insert(live, offer)
+			if offer.perk then
+				onSale[offer.perk] = true
+			end
 		end
 	end
-	local liveList = {}
-	for i = 1, #Shop.offers do
-		if live[i] then
-			table.insert(liveList, live[i])
+	if #live > 0 then
+		offerBanner(list, live, 1)
+	end
+
+	local byKind: { [string]: { any } } = {}
+	for _, item in Shop.robux do
+		-- limited offers have the banner; the hero has its own card
+		if not item.limited and item ~= hero and listed(item) then
+			local kind = kindOf(item)
+			byKind[kind] = byKind[kind] or {}
+			table.insert(byKind[kind], item)
 		end
 	end
-	if #liveList > 0 then
-		local small = Ui.small()
-		local panelW = math.clamp(
-			workspace.CurrentCamera.ViewportSize.X * (if small then 0.78 elseif Ui.portrait() then 0.96 else 0.55),
-			300,
-			720
-		)
-		offerBanner(list, liveList, 0, panelW - 28 - 10 - 20)
+	local order = 10
+	for _, s in SECTIONS do
+		local items = byKind[s.kind]
+		if items then
+			section(list, s.title, order)
+			local g = grid(list, #items, order + 1)
+			for i, item in items do
+				card(g, item, i, false, function()
+					ShopPanel.buy(item)
+				end)
+			end
+			order += 2
+		end
 	end
 
 	local passes = {}
 	for _, item in Shop.passes do
-		-- id 0 = not created yet: hidden on a live server
-		if not item.limited and (RunService:IsStudio() or (item.gamePassId and item.gamePassId ~= 0)) then
+		-- a perk on sale in the banner is not listed again here at its full price
+		if not item.limited and listed(item) and not (item.attribute and onSale[item.attribute]) then
 			table.insert(passes, item)
 		end
 	end
-	section(list, "♾️ FOREVER PASSES", 10)
-	local passGrid = grid(list, math.ceil(#passes / gridCols()), 11)
-	for i, item in passes do
-		local owned = Players.LocalPlayer:GetAttribute(`Pass_{item.id}`)
-		local _, priceLabel, icon = card(passGrid, item, i, if owned then "OWNED" else tostring(item.robux), function()
-			if Players.LocalPlayer:GetAttribute(`Pass_{item.id}`) then
-				return
-			elseif item.gamePassId and item.gamePassId ~= 0 then
-				MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, item.gamePassId)
-			elseif RunService:IsStudio() then
-				buyRemote:FireServer(item.id) -- Studio test grant (no pass created yet)
+	if #passes > 0 then
+		section(list, "♾️ FOREVER PASSES", order)
+		local g = grid(list, #passes, order + 1)
+		for i, item in passes do
+			-- owned as a pass, or as the same perk bought in a first-hour sale
+			local function owned(): boolean
+				return player:GetAttribute(`Pass_{item.id}`) == true
+					or (item.attribute ~= nil and player:GetAttribute(item.attribute) == true)
 			end
-		end)
-		Players.LocalPlayer:GetAttributeChangedSignal(`Pass_{item.id}`):Once(function()
-			priceLabel.Text = "OWNED"
-			icon.Visible = false
-		end)
-	end
-
-	local hero = Progress.shopItem[HERO]
-	if hero and (RunService:IsStudio() or (hero.productId and hero.productId ~= 0)) then
-		section(list, "💎 BEST DEAL", 11.5)
-		heroTile(list, hero, 11.6)
-	end
-
-	section(list, "⚡ BOOSTS", 12)
-	local regular = {}
-	for _, item in Shop.robux do
-		-- limited offers have the banner; the hero deal has its own tile; id 0 = not created yet
-		if
-			not item.limited
-			and item.id ~= HERO
-			and (RunService:IsStudio() or (item.productId and item.productId ~= 0))
-		then
-			table.insert(regular, item)
+			local setDone = card(g, item, i, owned(), function()
+				if not owned() then
+					ShopPanel.buy(item)
+				end
+			end)
+			if not owned() then
+				local watch: RBXScriptConnection
+				watch = player.AttributeChanged:Connect(function()
+					if owned() then
+						watch:Disconnect()
+						setDone("OWNED")
+					end
+				end)
+				g.Destroying:Once(function()
+					watch:Disconnect()
+				end)
+			end
 		end
 	end
-	local robuxGrid = grid(list, math.ceil(#regular / gridCols()), 13)
-	for i, item in regular do
-		card(robuxGrid, item, i, tostring(item.robux), function()
-			if item.productId and item.productId ~= 0 then
-				MarketplaceService:PromptProductPurchase(Players.LocalPlayer, item.productId)
-			elseif RunService:IsStudio() then
-				buyRemote:FireServer(item.id) -- Studio test grant (no product created yet)
-			end
-		end)
-	end
-
-	Ui.stagger(cards)
 end
 
 return ShopPanel

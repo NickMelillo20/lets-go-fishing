@@ -54,7 +54,10 @@ local function refreshSign()
 	local p = price(lv)
 	label.Text = "> " .. Eggs[lv + 2].name
 	button.Text = if p then "$" .. NumberFormat.short(p) else "?"
-	button.BackgroundColor3 = Color3.fromHex("#2FC75A")
+	-- green when the next level is affordable, red when not (re-run on every State change, so coins too)
+	local d = State.data
+	local affordable = p ~= nil and d ~= nil and d.coins >= p
+	button.BackgroundColor3 = Color3.fromHex(if affordable then "#2FC75A" else "#E5484D")
 end
 
 local function restyle(lv: number, animate: boolean)
@@ -145,10 +148,6 @@ local function setupPond(m: Model)
 end
 
 local function setupSign(m: Instance)
-	local arrow = m:WaitForChild("Arrow", 10) :: BasePart?
-	if arrow == nil then
-		return
-	end
 	local board = m:WaitForChild("Board", 10) :: BasePart?
 	if board == nil then
 		return
@@ -210,11 +209,6 @@ local function setupSign(m: Instance)
 	end)
 	button = b
 	refreshSign()
-	-- bob the arrow ball
-	local y = arrow.Position.Y
-	RunService.Heartbeat:Connect(function()
-		arrow.Position = Vector3.new(arrow.Position.X, y + math.sin(os.clock() * 3) * 0.35, arrow.Position.Z)
-	end)
 end
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt, who)

@@ -3,15 +3,16 @@
 -- validation and rate limits live with each server handler.
 
 return {
-	DataSync = "DataSync", -- server -> client: player data snapshot (no receipts)
+	DataSync = "DataSync", -- server -> client: player data snapshot (no receipts, no lost); or { partial = true, coins, reach, stats, playtime, offers }: top-level keys to swap into the last snapshot (1 s ticks)
 	Notify = "Notify", -- server -> client: { kind: string, text: string, color: string? }
 	FishStart = "FishStart", -- client -> server: () cast from the dock
 	FishDive = "FishDive", -- server -> client: { egg, newZone, super } the cast was accepted, fish follow
-	FishSwim = "FishSwim", -- server -> client: { id, egg, species, tier, super } one fish swims through the view
+	FishSwim = "FishSwim", -- server -> client: { id, egg, species, tier, super, k? } one fish swims through the view (k 0..1: already that far across when the view opens)
 	FishCast = "FishCast", -- client -> server: (elapsed) seconds on the timing meter when the player stopped it
 	FishZone = "FishZone", -- client -> server: (eggId) look at another unlocked region
 	FishPick = "FishPick", -- client -> server: (fish id, 0 = stop fishing)
-	UsePrismaticEgg = "UsePrismaticEgg", -- client -> server: (on: boolean) arm/disarm a Prismatic Egg for the next cast
+	HatchPrismaticEgg = "HatchPrismaticEgg", -- client -> server: () on the dock, at most one per Economy.prismaticEgg.gap s, spends one data.prismaticEggs -> FishResult { egg, luck, result, prismaticEgg = true, left }, or FishResult { refused = true, reason = "session" | "busy" | "noEggs" | "notOnDock", left } (always answered)
+	PrismaticEggs = "PrismaticEggs", -- server -> client: { count } Prismatic Eggs were just bought: go to the dock and hatch them in a row (CastGame)
 	UseSuperCast = "UseSuperCast", -- client -> server: (on: boolean) arm/disarm a Super Lucky Cast for the next cast
 	FishResult = "FishResult", -- server -> client: { egg, luck, tier, result = { uid, animal, oneIn }? } no result = that fish got away
 	PondBoost = "PondBoost", -- server -> client: (window s) a 2x Reach pop-up opened at the pond, 0 = it closed

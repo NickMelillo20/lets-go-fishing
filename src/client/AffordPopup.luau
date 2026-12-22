@@ -3,6 +3,8 @@
 -- Ads level, tank slot) becomes affordable, a big bouncy card says so and points at the stall that sells it.
 -- Never during a cast, dive or reveal or over an open panel: it waits. Steps that become affordable close together
 -- merge into one card ("3 UPGRADES READY!"), at most one card every GAP s (the first minute has ~25 cheap buys).
+-- The next rod is bigger news (user call 2026-12-21): its own banner at the top center, under the region bar, for
+-- ROD_HOLD s, once per rod, not held back by GAP. Tapping it opens the Rod Shop; the other cards buy on tap.
 -- Prices are the same AnimalStats.upgradeCost the panels and the server use; the client only shows them.
 
 local Players = game:GetService("Players")
@@ -14,13 +16,18 @@ local Workspace = game:GetService("Workspace")
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
+local HoldFish = require(script.Parent.HoldFish)
+local RodPanel = require(script.Parent.RodPanel)
 local Sfx = require(script.Parent.Sfx)
 local State = require(script.Parent.State)
+local Toasts = require(script.Parent.Toasts)
 local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyUpgrade") :: RemoteEvent
 local Ui = require(script.Parent.Ui)
 
 local GAP = 30 -- s between cards (user 2026-12-20: less invasive)
 local HOLD = 2.5 -- s a card stays up
+local ROD_HOLD = 10 -- s the rod banner stays up
+local CARD_SCALE = 0.65 -- the card's own scale inside its holder (on top of Ui.fit)
 
 type Item = { id: string, title: string, name: string, icon: string, place: string, stall: string?, cost: number }
 
@@ -86,7 +93,11 @@ local function blocked(): boolean
 	return player:GetAttribute("Casting") == true
 		or playerGui:FindFirstChild("Dive") ~= nil
 		or playerGui:FindFirstChild("Reveal") ~= nil
+		or Workspace.CurrentCamera.CameraType == Enum.CameraType.Scriptable -- dive, hatch
 		or Ui.openScreen() ~= nil
+		-- short screens: the dock buttons (CAST, SUPER, HATCH EGG) and the PLACE bar fill the center, and a card over
+		-- them would take their taps. It waits in `pending` until the player leaves the dock / puts the fish down.
+		or (Ui.small() and (player:GetAttribute("OnDock") == true or HoldFish.uid() ~= nil))
 end
 
 -- the stall's world point: a map stall, or the Expand stand on your own plot
@@ -113,44 +124,51 @@ local function show(items: { Item })
 	lastCard = os.clock()
 	local first = items[1]
 	local many = #items > 1
-	local rods = 0
-	for _, it in items do
-		rods += if it.id == "rod" then 1 else 0
-	end
-	local title = if not many
-		then first.title
-		elseif rods == #items then "NEW RODS UNLOCKED!"
-		else `{#items} UPGRADES READY!`
+	local banner = first.id == "rod" -- always alone (see the loop below)
+	local title = if many then `{#items} UPGRADES READY!` else first.title
 	local names = {}
+	local small = Ui.small()
+	local shownNames = if small then 1 else 3 -- a phone card has ~125 px for a text line
 	for i, it in items do
-		if i > 3 then
-			table.insert(names, `+{#items - 3} more`)
+		if i > shownNames then
+			table.insert(names, `+{#items - shownNames} more`)
 			break
 		end
 		table.insert(names, it.name)
 	end
 
 	local calm = Ui.calm()
-	-- a small card at the right edge, under the top-right chips, not in the middle of the screen
+	-- a small card at the right edge, under the top-right chips, not in the middle of the screen; the rod banner
+	-- at the top center, under the region bar, sliding down from the top edge
+	-- the card clears the Hud's Super Lucky Cast card (bottom at 6 + 146 * scale). Short screens: right under it and
+	-- left of the My Fish tile (84 * scale wide, right edge, mid height), which keeps it above the pond's LEAVE button
+	local s = Ui.scaleFactor()
+	local home = if banner
+		then UDim2.new(0.5, 0, 0, 82)
+		elseif small then UDim2.new(1, -20 - 84 * s, 0, 9 + 146 * s)
+		else UDim2.new(1, -12, 0, math.max(140, 14 + 146 * s))
 	local holder = Ui.make("Frame", {
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.new(1, -12, 0, 140),
+		AnchorPoint = Vector2.new(if banner then 0.5 else 1, 0),
+		Position = if banner and not calm then UDim2.new(0.5, 0, 0, -160) else home,
 		Size = UDim2.fromOffset(460, 150),
 		BackgroundTransparency = 1,
 		Parent = screen,
 	})
 	Ui.fit(holder)
+	if banner then
+		Toasts.below(home.Y.Offset + holder.Size.Y.Offset * s * CARD_SCALE + 6) -- toasts never draw over it
+	end
 	local card = Ui.make("TextButton", { -- tap it to dismiss
-		AnchorPoint = Vector2.new(1, 0),
-		Position = UDim2.fromScale(1, 0),
+		AnchorPoint = Vector2.new(if banner then 0.5 else 1, 0), -- its UIScale shrinks it toward this point
+		Position = UDim2.fromScale(if banner then 0.5 else 1, 0),
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Ui.colors.panel,
 		AutoButtonColor = false,
 		Text = "",
 		Parent = holder,
-	}, { Ui.corner(22), Ui.stroke(Ui.colors.accent, 4), Ui.shine(), Ui.make("UIScale", { Scale = 0.65 }) })
+	}, { Ui.corner(22), Ui.stroke(Ui.colors.accent, 4), Ui.shine(), Ui.make("UIScale", { Scale = CARD_SCALE }) })
 	local inner = Ui.make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = card })
-	local pop = Ui.make("UIScale", { Scale = if calm then 1 else 0.4, Parent = inner })
+	local pop = Ui.make("UIScale", { Scale = if calm or banner then 1 else 0.4, Parent = inner })
 	local art = Ui.icon(first.icon, 96)
 	art.Position = UDim2.fromOffset(70, 75)
 	art.Parent = inner
@@ -161,20 +179,28 @@ local function show(items: { Item })
 		TextColor3 = Ui.colors.accent,
 		Parent = inner,
 	})
-	Ui.label(if many then table.concat(names, ", ") else `{first.name}  💰 {NumberFormat.short(first.cost)}`, {
-		Position = UDim2.fromOffset(130, 62),
-		Size = UDim2.new(1, -140, 0, 36),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		Parent = inner,
-	})
-	-- "at the ROD SHOP ➜" with the arrow turned toward the stall on screen
-	Ui.label(`at the {first.place}`, {
+	-- Line 2: the name and its price. Line 3: "at the ROD SHOP ➜" with the arrow turned toward the stall on screen.
+	-- Short screens (the card is ~58 px tall, a text line ~125 px wide): line 2 is the name alone and line 3 says
+	-- what a tap does, with the price; the 20 px tap line under the icon would be ~8 px there, so it is left out.
+	local tap = if banner then "TAP TO OPEN" else "TAP TO BUY"
+	local price = NumberFormat.short(first.cost)
+	local nameLine =
+		Ui.label(if many then table.concat(names, ", ") elseif small then first.name else `{first.name}  {price}`, {
+			Position = UDim2.fromOffset(130, 62),
+			Size = UDim2.new(1, -140, 0, 36),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = inner,
+		})
+	local placeLine = Ui.label(if not small then `at the {first.place}` elseif many then tap else `{tap}  {price}`, {
 		Position = UDim2.fromOffset(130, 100),
-		Size = UDim2.new(1, -200, 0, 38),
+		Size = UDim2.new(1, if small then -140 else -200, 0, 38),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Ui.colors.money,
 		Parent = inner,
 	})
+	if not many then
+		Ui.leadIcon(if small then placeLine else nameLine, "moneybag", true) -- after the price
+	end
 	local arrow = Ui.label("➜", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(1, -40, 0, 118),
@@ -182,7 +208,7 @@ local function show(items: { Item })
 		TextColor3 = Ui.colors.money,
 		Parent = inner,
 	})
-	local point = stallPoint(first)
+	local point = if small then nil else stallPoint(first)
 	arrow.Visible = point ~= nil
 	local follow = RunService.RenderStepped:Connect(function()
 		if point == nil then
@@ -199,7 +225,9 @@ local function show(items: { Item })
 	end)
 
 	Sfx.play("tick", 1.6) -- one soft tick, no pop
-	if not calm then
+	if banner and not calm then
+		TweenService:Create(holder, TweenInfo.new(0.25, Enum.EasingStyle.Quint), { Position = home }):Play()
+	elseif not calm then
 		TweenService:Create(pop, TweenInfo.new(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 
@@ -210,6 +238,9 @@ local function show(items: { Item })
 		end
 		done = true
 		follow:Disconnect()
+		if banner then
+			Toasts.below(nil)
+		end
 		local t = TweenService:Create(
 			pop,
 			TweenInfo.new(if calm then 0.1 else 0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
@@ -220,13 +251,20 @@ local function show(items: { Item })
 		holder:Destroy()
 		showing = false
 	end
-	Ui.label("TAP TO BUY", {
-		Position = UDim2.fromOffset(10, 124),
-		Size = UDim2.fromOffset(120, 20),
-		TextColor3 = Ui.colors.money,
-		Parent = inner,
-	})
+	if not small then
+		Ui.label(tap, {
+			Position = UDim2.fromOffset(10, 124),
+			Size = UDim2.fromOffset(120, 20),
+			TextColor3 = Ui.colors.money,
+			Parent = inner,
+		})
+	end
 	card.Activated:Connect(function()
+		if banner then
+			task.spawn(close)
+			RodPanel.open() -- the player buys there
+			return
+		end
 		-- tap the card = buy it now (the server checks coins and order; the client only asks)
 		for _, it in items do
 			buyRemote:FireServer(it.id)
@@ -234,7 +272,14 @@ local function show(items: { Item })
 		Sfx.play("pop", 1.25)
 		task.spawn(close)
 	end)
-	task.delay(HOLD, close)
+	task.spawn(function()
+		-- the banner also leaves when a cast, dive or panel takes the screen
+		local hold = if banner then ROD_HOLD else HOLD
+		while not done and os.clock() - lastCard < hold and not (banner and blocked()) do
+			task.wait(0.25)
+		end
+		close()
+	end)
 end
 
 State.Changed:Connect(scan)
@@ -246,7 +291,13 @@ task.spawn(function()
 	while true do
 		task.wait(0.5)
 		local d = State.data
-		if d and next(pending) and not showing and os.clock() - lastCard >= GAP and not blocked() then
+		local rod = pending.rod
+		if d and rod and not showing and not blocked() then
+			pending.rod = nil
+			if stillAffordable(d, rod, d.upgrades.rod) and announced.rod == d.upgrades.rod then
+				show({ rod })
+			end
+		elseif d and next(pending) and not showing and os.clock() - lastCard >= GAP and not blocked() then
 			local items = {}
 			for id, item in pending do
 				-- drop steps bought or no longer affordable while waiting
@@ -255,9 +306,6 @@ task.spawn(function()
 				end
 			end
 			table.clear(pending)
-			table.sort(items, function(a, b) -- rods first: they are the big news
-				return (if a.id == "rod" then 0 else 1) < (if b.id == "rod" then 0 else 1)
-			end)
 			if #items > 0 then
 				show(items)
 			end

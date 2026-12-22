@@ -3,7 +3,7 @@
 -- Changing the shape of existing keys needs a migration in Migrations.luau, not an edit here alone.
 
 return {
-	schemaVersion = 6, -- = Migrations.CURRENT, so a new save skips every migration
+	schemaVersion = 9, -- = Migrations.CURRENT, so a new save skips every migration
 
 	coins = 0,
 
@@ -34,7 +34,7 @@ return {
 	playtime = { day = 0, seconds = 0, claimed = {} }, -- play seconds this UTC day; claimed[tostring(tier)]
 	pickupAt = 0, -- os.time() the free item is back (Economy.pickup); 0 = there now
 	superCasts = 0, -- Super Lucky Cast tokens (daily quests, streak, Robux)
-	prismaticEggs = 0, -- Prismatic Egg tokens (Robux): the next cast's catch is Prismatic with x2 income
+	prismaticEggs = 0, -- Prismatic Eggs (Robux): hatched on demand (HatchPrismaticEgg), a Prismatic animal of your deepest region, x Economy.prismaticEgg.bonus income
 	ftue = { step = 0 },
 	settings = { music = 0.5, sfx = 0.8, reducedMotion = false, skipHatch = false, screenShake = true, region = "" },
 	stats = {
@@ -55,9 +55,12 @@ return {
 		bestIncome = 0, -- highest coins/s
 		trainSeconds = 0,
 		playSeconds = 0,
+		bestOdds = 0, -- rarest catch ever, its "1 in X" (LUCKIEST ANIMAL board)
+		bestOddsSpecies = "",
 	},
 
 	lastCollect = 0, -- os.time() income was last accrued
 	lastLogout = 0, -- os.time() at last session end, for offline income
 	receipts = {}, -- [PurchaseId] = os.time(), for idempotent ProcessReceipt
+	lost = {}, -- [uid] = animal of a species the server does not know: parked, never deleted, never sent to the client (Migrations.pruneSpecies puts it back when the species exists again)
 }

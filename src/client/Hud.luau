@@ -1,8 +1,8 @@
 --!strict
 -- Always-on HUD. Top bar, right after Roblox's own buttons: Inventory, Settings, Profile, Playtime gift. Left: Shop,
 -- Quests, Index, Rewards. Right: the fish in your aquarium (FishPanel). Bottom left: luck, Reach and coins as big
--- outlined numbers (coins interpolated between syncs, "+" opens the Shop). Top: the goal text, the Lucky Waters chip
--- and boost timers. Coins fly to the counter on every gain and from it on every spend.
+-- outlined numbers (coins interpolated between syncs, "+" opens the Shop). Top: the goal text, the Lucky Waters chip,
+-- the Super Lucky Cast card and boost timers. Coins fly to the counter on every gain and from it on every spend.
 
 local Players = game:GetService("Players")
 local Workspace = game:GetService("Workspace")
@@ -17,7 +17,7 @@ local Progress = require(ReplicatedStorage.Shared.Game.Progress)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sfx)
-local ZooPanel = require(script.Parent.ZooPanel)
+local InventoryPanel = require(script.Parent.InventoryPanel)
 local IndexPanel = require(script.Parent.IndexPanel)
 local ShopPanel = require(script.Parent.ShopPanel)
 local RewardsPanel = require(script.Parent.RewardsPanel)
@@ -66,7 +66,7 @@ local function topIcon(b: TextButton, icon: string)
 	art.Position = UDim2.fromOffset(TOP / 2, TOP / 2)
 	art.Parent = b
 end
-topIcon(topButton("Inventory", 1, Ui.toggle("ZooPanel", ZooPanel.open)), "inventory")
+topIcon(topButton("Inventory", 1, Ui.toggle("InventoryPanel", InventoryPanel.open)), "inventory")
 topIcon(topButton("Settings", 2, Ui.toggle("SettingsPanel", SettingsPanel.open)), "settings")
 Ui.make("ImageLabel", { -- your own face
 	Image = `rbxthumb://type=AvatarHeadShot&id={Players.LocalPlayer.UserId}&w=150&h=150`,
@@ -315,23 +315,18 @@ local shopSpin = Ui.make("UIGradient", {
 	}),
 	Parent = shopStroke,
 })
--- limited offer chip beside the Shop tile: opens the shop, shown only while the first-hour offer is live
-local offerChip = Ui.button("LIMITED OFFERS", Ui.colors.bad, Ui.toggle("ShopPanel", ShopPanel.open), {
-	Name = "OfferChip",
-	AnchorPoint = Vector2.new(0, 0.5),
-	Position = UDim2.new(1, 8, 0.5, 0),
-	Size = UDim2.fromOffset(190, 48),
-	Visible = false,
-	ZIndex = 5,
-	Parent = shopTile,
-})
-local offerScale = Ui.make("UIScale", { Parent = offerChip })
+-- once a minute: a bright shine passes over the tile (0.6 s) and it wiggles (0.5 s damped shake), half a minute
+-- away from the Super Lucky Cast card's wiggle. Reduced motion: neither.
+Ui.shineSweep(shopTile, 60, 30, 16, 0.1, 0.6)
 
 RunService.RenderStepped:Connect(function()
-	offerScale.Scale = if offerChip.Visible and not Ui.calm() then 1 + 0.05 * math.sin(os.clock() * math.pi * 2) else 1
 	if not Ui.calm() then
 		shopSpin.Rotation = (os.clock() * 60) % 360
 	end
+	local shopW = (os.clock() + 30) % 60
+	shopTile.Rotation = if shopW < 0.5 and not Ui.calm()
+		then 6 * math.sin(shopW * math.pi * 8) * (1 - shopW / 0.5)
+		else 0
 	giftButton.BackgroundColor3 = if giftReady
 		then Ui.colors.good:Lerp(
 			Color3.new(1, 1, 1),
@@ -385,8 +380,8 @@ local FIRST = AnimalStats.achievement.first1
 -- under the Lucky Waters chip (same parent, so it scales and moves with it): active boost timers
 local boostList = Ui.make("Frame", {
 	AnchorPoint = Vector2.new(1, 0),
-	Position = UDim2.new(1, 0, 0, 40 + 8),
-	Size = UDim2.fromOffset(240, 134),
+	Position = UDim2.new(1, 0, 0, 40 + 16), -- a clear gap: the Lucky Waters pill is not part of the card below
+	Size = UDim2.fromOffset(264, 134 + 90), -- + the Super Lucky Cast card on top
 	BackgroundTransparency = 1,
 	Parent = topRight,
 }, { Ui.make("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Right }) })
@@ -403,7 +398,155 @@ local luckChip = boostChip(Ui.colors.good)
 local coinChip = boostChip(Ui.colors.orange)
 local reachBoostChip = boostChip(Ui.colors.blue)
 local luckFrame, coinFrame = luckChip.Parent :: Frame, coinChip.Parent :: Frame
+Ui.leadIcon(coinChip, "moneybag")
 local reachBoostFrame = reachBoostChip.Parent :: Frame
+
+-- Robux cards: 5 Super Lucky Casts on top of the boost list, 2x Reach at the bottom right. Only the player's click
+-- opens a purchase prompt. 84 px tall so the price stays readable at the 0.6 phone scale. Hover glows, never grows.
+local CARD_H = 84
+local function cardArt(parent: Instance, image: string)
+	Ui.make("ImageLabel", {
+		Image = image,
+		BackgroundTransparency = 1,
+		ScaleType = Enum.ScaleType.Fit,
+		Position = UDim2.fromOffset(4, 4),
+		Size = UDim2.fromOffset(CARD_H - 8, CARD_H - 8),
+		Parent = parent,
+	})
+end
+-- glossy lime pill with the Robux price (Ui.robuxPrice); the returned function shows an offer's price, and its
+-- struck old price if it has one. Not a button: the click goes to the card under it.
+local function pricePill(parent: Instance, pos: UDim2, size: UDim2): (any) -> ()
+	local box = Ui.make("Frame", {
+		Position = pos,
+		Size = size,
+		BackgroundColor3 = Color3.fromHex("#7BE52B"),
+		Parent = parent,
+	}, { Ui.corner(10), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
+	local shown: any, price: Frame? = nil, nil
+	return function(offer: any)
+		if offer == shown then
+			return
+		end
+		shown = offer
+		if price then
+			price:Destroy()
+		end
+		price = Ui.robuxPrice(box, offer.robux, offer.was, {
+			Position = UDim2.fromOffset(0, 3),
+			Size = UDim2.new(1, 0, 0, size.Y.Offset - 10),
+		})
+	end
+end
+
+-- 5 Super Lucky Casts: the first-hour sale (superCast5Sale, 10 with the full 99 struck beside it) while its clock
+-- runs, then the regular item. The whole card is the button. The Lucky Waters pill above it is a separate, free event.
+local superPass, superSale = Progress.shopItem.superCast5, Progress.shopItem.superCast5Sale
+local function superOffer(): any
+	return if superSale and ShopPanel.itemLeft(superSale.id) > 0 then superSale else superPass
+end
+local boostCard = Ui.make("TextButton", {
+	Size = UDim2.fromOffset(264, CARD_H),
+	BackgroundColor3 = Color3.fromHex(superPass.color),
+	AutoButtonColor = false,
+	Text = "",
+	LayoutOrder = -1,
+	Parent = boostList,
+}, { Ui.corner(16), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
+cardArt(boostCard, superPass.image)
+Ui.label("SUPER LUCKY CAST", {
+	Position = UDim2.fromOffset(CARD_H - 4, 5),
+	Size = UDim2.new(1, -CARD_H - 4, 0, 32),
+	Parent = boostCard,
+})
+Ui.label("x5", {
+	Position = UDim2.fromOffset(CARD_H - 4, 40),
+	Size = UDim2.fromOffset(42, 38),
+	Parent = boostCard,
+})
+local superPrice = pricePill(boostCard, UDim2.fromOffset(CARD_H + 42, 41), UDim2.new(1, -CARD_H - 50, 0, 36))
+Ui.pressable(boostCard, function()
+	ShopPanel.buy(superOffer()) -- only ever from a click
+end, true)
+
+-- Glossy look: a white highlight over the top half (ZIndex 0: over the card color, under its text), a bright shine
+-- band every 2.5 s, and one short wiggle (0.5 s damped rotation shake) every minute (the Shop tile has the same
+-- one, half a minute later). Reduced motion: gloss only, no sweep, no wiggle. Hover never grows it.
+Ui.make("Frame", {
+	Name = "Gloss",
+	BackgroundColor3 = Color3.new(1, 1, 1),
+	Position = UDim2.fromOffset(3, 3),
+	Size = UDim2.new(1, -6, 0.5, -3),
+	ZIndex = 0,
+	Active = false,
+	Parent = boostCard,
+}, {
+	Ui.corner(13),
+	Ui.make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new(0.45, 1),
+	}),
+})
+Ui.shineSweep(boostCard, 2.5, 0, 16, 0.2)
+RunService.RenderStepped:Connect(function()
+	local w = os.clock() % 60
+	boostCard.Rotation = if w < 0.5
+			and boostCard.Visible
+			and not Ui.calm()
+		then 6 * math.sin(w * math.pi * 8) * (1 - w / 0.5)
+		else 0
+end)
+
+-- bottom right: 2x Reach (the first-hour sale price while it runs), only while pond fishing, hidden once owned
+local reachPass, reachSale = Progress.shopItem.reach2x, Progress.shopItem.reach2xSale
+local function reachOffer(): any
+	return if reachSale and ShopPanel.itemLeft(reachSale.id) > 0 then reachSale else reachPass
+end
+local reachHolder = Ui.make("Frame", {
+	AnchorPoint = Vector2.new(1, 1),
+	Position = UDim2.new(1, -14, 1, -12),
+	Size = UDim2.fromOffset(200, CARD_H),
+	BackgroundTransparency = 1,
+	Parent = screen,
+})
+Ui.fit(reachHolder)
+local reachCard = Ui.make("TextButton", {
+	Size = UDim2.fromScale(1, 1),
+	BackgroundColor3 = Color3.fromHex(reachPass.color),
+	AutoButtonColor = false,
+	Text = "",
+	Parent = reachHolder,
+}, { Ui.corner(16), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
+cardArt(reachCard, reachPass.image)
+Ui.label("x2 REACH", {
+	Position = UDim2.fromOffset(CARD_H - 4, 6),
+	Size = UDim2.new(1, -CARD_H, 0, 38),
+	Parent = reachCard,
+})
+local reachPrice = pricePill(reachCard, UDim2.fromOffset(CARD_H - 2, 44), UDim2.new(1, -CARD_H - 6, 0, 34))
+-- always wiggling while shown (user call 2026-12-21); reduced motion keeps it still
+RunService.RenderStepped:Connect(function()
+	reachHolder.Rotation = if reachHolder.Visible and not Ui.calm() then 5 * math.sin(os.clock() * math.pi * 2.4) else 0
+end)
+Ui.pressable(reachCard, function()
+	ShopPanel.buy(reachOffer())
+end, true)
+
+local function refreshCards()
+	local me = Players.LocalPlayer
+	-- only while AFK fishing at the pond (PondFishing sets the local attribute), and never once owned
+	reachHolder.Visible = me:GetAttribute("PondFishing") == true and me:GetAttribute("Reach2x") ~= true
+	reachPrice(reachOffer()) -- the sale price and the struck 99 while the first-hour clock runs
+	superPrice(superOffer())
+end
+refreshCards()
+Players.LocalPlayer.AttributeChanged:Connect(refreshCards)
+task.spawn(function() -- the sale clock runs out on its own
+	while true do
+		task.wait(1)
+		refreshCards()
+	end
+end)
 
 -- Touch: the thumbstick owns the bottom-left, so the menu hugs the top-left, the stats sit above the thumbstick
 -- (bottom at 63% of the screen) beside the menu, and the goal text narrows to fit between the menu and the counter.
@@ -426,6 +569,14 @@ local function layout(_: string?)
 		elseif top then UDim2.new(0, menuRight, 1, -10)
 		else UDim2.new(0, 14, 1, -10)
 	stats.Size = UDim2.fromOffset(440, 3 * (if touch then 64 else ROW))
+	-- touch: the jump button owns the bottom-right corner (70 px, 90 px up on phones; 120 px, 210 px up on bigger
+	-- screens), so the 2x Reach card sits just above it. Portrait phones (375 wide): the card's left edge reaches the
+	-- centered 200 px LEAVE button (PondFishing, top 164 px up), so it goes above LEAVE instead (16 px gap: the ±5°
+	-- wiggle dips its corners ~5 px).
+	local view = workspace.CurrentCamera.ViewportSize
+	reachHolder.Position = if touch
+		then UDim2.new(1, -10, 1, if math.min(view.X, view.Y) > 500 then -220 elseif Ui.portrait() then -180 else -100)
+		else UDim2.new(1, -14, 1, -12)
 	for number, small in { [luckStat] = luckStatNote, [reachLabel] = reachRateLabel, [coinsLabel] = rateLabel } do
 		local row = (number.Parent :: Instance):FindFirstChildOfClass("UIListLayout") :: UIListLayout
 		row.FillDirection = if touch then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal
@@ -436,7 +587,6 @@ local function layout(_: string?)
 	end
 	-- portrait (375x812): zone bar spans the width under the top row, the menu column starts below it
 	local portrait = screen.AbsoluteSize.X < screen.AbsoluteSize.Y
-	offerChip.Size = UDim2.fromOffset(190, if portrait then 74 else 48) -- 74 x 0.6 scale = 44 px tall
 	if portrait then
 		menu.AnchorPoint = Vector2.new(0, 0)
 		menu.Position = UDim2.fromOffset(10, 70)
@@ -444,7 +594,7 @@ local function layout(_: string?)
 		zoneBar.Size = UDim2.new(1, -20, 0, 26)
 		return
 	end
-	zoneBar.Position = UDim2.new(if touch then 0.55 else 0.5, 0, 0, if touch then 34 else 40) -- touch: right of the LIMITED OFFER chip
+	zoneBar.Position = UDim2.new(0.5, 0, 0, if touch then 34 else 40)
 	zoneBar.Size = UDim2.new(if touch then 0.4 else 0.36, 0, 0, if touch then 26 else 34)
 end
 Ui.onInput(layout)
@@ -593,10 +743,7 @@ task.spawn(function()
 			local now = os.time()
 			local luck, coins = Progress.boostLeft(d, "luck", now), Progress.boostLeft(d, "coins", now)
 			luckChip.Text = `🍀 2x Luck {clock(luck)}`
-			coinChip.Text = `💰 2x Coins {clock(coins)}`
-			local offerLeft = ShopPanel.offerLeft()
-			offerChip.Visible = offerLeft > 0
-			offerChip.Text = `LIMITED OFFERS {clock(offerLeft)}`
+			coinChip.Text = `2x Coins {clock(coins)}`
 			luckFrame.Visible = luck > 0
 			coinFrame.Visible = coins > 0
 			local reachId = if Progress.boostLeft(d, "reach3", now) > 0 then "reach3" else "reach"

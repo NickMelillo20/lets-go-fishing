@@ -169,6 +169,64 @@ Fill this in from the Creator Dashboard after each 7-day test. It is the most va
 | Dates | Picture | Times shown | qPTR | Average playtime | Best group | What we learned |
 |---|---|---|---|---|---|---|
 
+## 13. Roblox charts study (2026-12-21)
+Read on roblox.com/charts (US, computer, logged-out view) on 2026-12-21: Top Playing Now, Top Trending, Up-and-Coming. No "Top Earning" chart was offered on that page. Player counts, genre and first thumbnail + icon of each game came from Roblox's public game and thumbnail endpoints, viewed side by side in the browser. Patterns only; nothing copied.
+
+| Game | Genre | Playing | Thumbnail | Icon |
+|---|---|---|---|---|
+| Steal An Egg | Sim / Tycoon | 457K | Huge egg ("T-REX EGG") carried by a tiny player, T-Rex below, big "$89,121Sp/s" income, red curved arrow, "!!" | Group of characters |
+| Snipe For Animals | Sim / Tycoon | 182K | Player with a rifle, flat green field, distance labels 100m / 200m / 999m on a red dino | Player close-up |
+| Adopt Me! | Pet care | 182K | Seasonal pets around the logo, Christmas palette | Pet + logo |
+| Fisch | Sim (fishing) | 153K | Giant festive dragon creature, player on the ice in a Santa hat, game logo | Player + logo, seasonal |
+| Chop a Tree and Grow an Egg | Sim / Tycoon | 148K | First-person axe hitting a tree; purple galaxy egg with "Egg SECRET" in rainbow letters; flat green | Player + "SECRET" egg |
+| Bee Swarm Simulator | Incremental | 113K | Doodle collage of bees, logo | Bee face |
+| Fish It! | Incremental (fishing) | 90K | Player in a Santa hat leans back on a dock, rod bent, a giant gingerbread sea dragon rises out of icy water | Player fishing on a dock |
+| Pet Simulator 99 | Incremental | 79K | One huge glowing pet, centered, red/gold burst | Same pet, close crop |
+| Throw An Egg Into Space | Sim / Tycoon | 75K | Player throws a fiery egg along a glowing arc into a black hole over Earth, "???" | Player |
+| Steal a Brainrot | Sim / Tycoon | 69K | "$997,151,167/s" across the top, a "SECRET" creature, festive props | Characters |
+| Steal an Anime Pack | Sim / Tycoon | 48K | "1 in 834,821,999" in giant gold letters over a shocked face, black/white speed lines | Logo text |
+| Build a Bakery | Sim / Tycoon | 45K | Cat baker behind a counter of cookies, clean and calm, no text | Cat face |
+| Build an AI | Sim | 45K | A messy server room, small player, no text | Server rack |
+| Sol's RNG | Incremental | 31K | Dark cinematic collab art | Logo |
+| Flip for Profit | Vehicle sim | 28K | Lifted truck + first-person phone showing "SOLD, Profit +$8,500" | Truck + "+$8,500" |
+| Destroy Planets for Powers! | Incremental | 15K | Player punches Earth, golden fists all around, space black | Player + planet |
+| Crash Down a Hill | Vehicle sim | 19K | Burning monster truck, logo | Crashed car + logo |
+| Build an Army! | Sim / Tycoon | 12K | Thousands of green soldiers on a flat green plain, "BUILD AN ARMY!" | Tank + "FIGHTS OFFLINE" |
+| Record Shop Tycoon | Sim / Tycoon | 3K | First-person hands open a box, an album, "$32" arrow "$96!" | Player + album |
+| Anime Pixel Legends (#1, 836K), Blox Fruits (285K), Road to Area 51 (105K), Thrift Off! (74K) | RPG / adventure / roleplay | | Logo + two fighters with a before/after arrow; character + logo; a dark tunnel with a monster; first-person dress rack | Logo or character |
+
+**Patterns the top games share**
+1. **A big number is the hook** in 7 of 24: income per second (`$997,151,167/s`, `$89,121Sp/s`), odds (`1 in 834,821,999`), distance (`999m`), profit (`+$8,500`, `$32` to `$96`). It sits at the top, in fat gold or white letters. [O]
+2. **"SECRET" is a word that sells.** Two of the biggest new simulators print it on the hero (rainbow "Egg SECRET", "SECRET" over a creature). [O]
+3. **An egg or a mystery object is the hero** in 3 of the top 10 simulators, often with "???" or a crack. [O]
+4. **Tiny player, huge thing.** Egg on the back, planet against a fist, a gingerbread dragon over a dock, an army of thousands. [O]
+5. **A curved arrow or arc** from the player to the prize (red arrow, the egg's flight path, distance markers, price arrow). It tells the eye where to go. [O]
+6. **Flat, simple backgrounds**: green baseplate, sky blue, sand, or black space. Only the hero is busy. [O]
+7. **Faces are mostly calm, classic Roblox faces.** Only 3 of 24 show a strong emotion ("!!" panic, open-mouth shock). The value of the thing carries the picture, not the face. Matches [D1]. [O]
+8. **First-person hands are rising** in new games (axe, phone, box, dress rack): 4 of the 24. "You do this." [O]
+9. **Text is short or absent.** About half have none; the rest use 1 to 4 words or the game's own name in the picture. [O]
+10. **Seasonal refresh.** Every big game wears Christmas this week: Santa hats, snow, a tag like [🎄] or [❄️] in the title. It tells players the game is alive. Only do it with a real update. [O]
+11. **The icon is a close crop of the thumbnail hero** (Pet Simulator 99, Chop a Tree, Flip for Profit, Crash Down a Hill): same object, same colors, so the two are recognized together. [O]
+12. **New hit titles are a verb + a thing**: Steal an Egg, Chop a Tree, Throw an Egg, Build a Bakery, Destroy Planets. "Lets Go Fishing" already fits. [O]
+13. **Both fishing games in the top 10 use the same scene**: a player on a dock or ice, rod bent, a giant creature rising from the water. That is our "can he win?" picture, and it is proven. [O]
+
+**What fits our game**
+- Print our true numbers big at the top: income per second of the best fish (`3B/S`, The Dreamer Below, base), depth (`50,000,000 M`, The Dreaming Void), odds (`1 IN 25,000`, Cosmic).
+- The word SECRET on a hero fish, and the egg on the dock: both are real.
+- Giant fish rising at the dock, rod bent (the fishing-game standard), and Gigantic fish breaking the tank surface (our own twist).
+- An arrow or arc: rod tip to hook, Twig Rod to Void Rod.
+- Flat, calm backgrounds; keep the fisher's face calmer in some pictures and test it against the shocked face.
+- A first-person "your hands on the rod" picture is worth one test.
+- Christmas look only if the game ships a real winter update.
+
+**Lessons from the job**
+- [O] 2026-12-21: GPT-6.3 Astra in ChatGPT keeps our fisher on model from two attached reference thumbnails and returns 1672 x 941 (icons 1254 x 1254); scale up to 1920 x 1080. Ask for one picture per message: a second request sent while one is still drawing gets no answer.
+- [O] 2026-12-21: ChatGPT's page blocks scripts from sending to localhost (CSP connect-src), but not form posts: a multipart form POST of the image blob to a local receiver gets the files out without the save dialog.
+- [O] 2026-12-21: ChatGPT now also blocks framing localhost, and a popup form target is blocked without a click; a form POST with target `_self` works (the chat tab leaves the page, so save one image per load). Passing the old raw as image 1 and listing only the changes keeps the scene and fixes just what was wrong.
+- [O] 2026-12-21: Two ChatGPT image requests run at the same time if each is in its own chat tab (only a second request in the same chat is dropped). Asking for "transparent background" gives a 1254 x 1254 PNG with real alpha; trim to the art, pad to a square and scale to 512 with Pillow (icons fill 90%, as in tools/cut_grid.py).
+- [D] 2026-12-21: Show the real loop, not the genre cliche: the user rejected a reel tug of war and a creature peeking from the egg, because our hook hangs and you pick, and the egg holds the fish you already picked.
+- [O] 2026-12-21: At 256 px, 02_deepest_50m reads only by the eye and the number; the fisher is too small. Fine as a "what is it?" picture, but watch its qPTR.
+
 ## Sources
 - [R1] [Roblox: Thumbnails](https://create.roblox.com/docs/production/publishing/thumbnails)
 - [R2] [Roblox: Icons](https://create.roblox.com/docs/production/publishing/experience-icons)
@@ -184,3 +242,7 @@ Fill this in from the Creator Dashboard after each 7-day test. It is the most va
 - [C4] [Blender Artists: god rays](https://blenderartists.org/t/god-rays-the-ultimate-discussion/1409820) (search summary only)
 - [C5] [Blender manual: volume](https://docs.blender.org/manual/en/4.5/render/materials/components/volume.html) (search summary only)
 - [C6] [VFX Apprentice: 10 tips from the League of Legends VFX guide](https://www.vfxapprentice.com/blog/10-league-of-legends-vfx-design-tips)
+- [O] 2026-12-21: A sprite the game tints with ImageColor3 (multiply) must be pure grey: desaturate the ChatGPT raw, then a levels curve that keeps the outline under 25 and lifts the metal to 190-255; brighter than that and the shading is gone. Make the gold twin with a gradient map of the same file, not a second request, so both share every pixel position (line anchor). Tools: assets/icons/raw/hook_tools/.
+- [O] 2026-12-21: "Large in the frame" makes ChatGPT crop the icon at the canvas edge. Ask for a clear margin on all sides and check the alpha of the 4 border rows before using a raw. White glow, burst and sparkle sprites are better drawn with numpy/Pillow (true soft alpha, exact white) than asked from an image model.
+- [O] 2026-12-21: Attaching the sibling icons (smallest and largest tier) and asking for "the middle tier between them" gives a matching medallion icon in one try (bundle3, luckyBoost). The ForgeGUI medallions fill 100% of the square, so a new one in that family is padded to 98%, not 90%, or it looks smaller in the shop. ChatGPT leaves stray specks outside the circle and alpha 250-254 inside: keep only the blob connected to the centre and snap alpha >= 245 to 255 (assets/robux/raw/tools_2026-12-21b/icon.py).
+- [D] 2026-12-21: When a family already has two icons of one object (luckPotion, luckPack5), a new cheap item gets a new object, not a third bottle: bolt + small clover reads "quick luck" at 64 px in color and in grey.

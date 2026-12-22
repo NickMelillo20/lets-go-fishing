@@ -232,7 +232,7 @@ def info():
             "offset": [0, 0, 0],
             "material": "Sand",
             "collision": {"separate": True, "why": "floor; use a Box part", "boxes": [{"center": [0, 0.3, 0], "size": [30, 0.6, 44]}]},
-            "note": "ZooService tints Base.Color; MeshPart.Color multiplies the vertex colors, so leave Color white to keep #D9B877 and set tints as a ratio.",
+            "note": "AquariumService tints Base.Color; MeshPart.Color multiplies the vertex colors, so leave Color white to keep #D9B877 and set tints as a ratio.",
         },
         "TankGlass": {
             "replaces": "aquarium(): 5 'Glass' parts (0.4 thick, 13 tall, SmoothPlastic/Glass)",
@@ -326,12 +326,12 @@ def info():
             "collision": {"separate": False},
         },
         "HeroTop": {
-            "replaces": "buildPlots(): 'HeroTop' (neon disc, 4.6 dia, 0.4 tall). ZooService recolors it per rarity",
+            "replaces": "buildPlots(): 'HeroTop' (neon disc, 4.6 dia, 0.4 tall). AquariumService recolors it per rarity",
             "pivot": "stand center on the ground",
             "offset": list(HERO_OFF),
             "material": "Neon",
             "collision": {"separate": False},
-            "note": "Keep it a white-vertex-colored mesh or keep the Part: ZooService sets heroTop.Color to a rarity color, and MeshPart.Color multiplies the #B0B4C8 vertex color.",
+            "note": "Keep it a white-vertex-colored mesh or keep the Part: AquariumService sets heroTop.Color to a rarity color, and MeshPart.Color multiplies the #B0B4C8 vertex color.",
         },
         "_notRemade": {
             "Water": "the tinted water box stays a Part (Color changes, PointLight, TierBurst emitter)",

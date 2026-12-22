@@ -1,35 +1,52 @@
 # Monetization
 
-Guaranteed value only. No paid random items in the MVP.
+Guaranteed value only. One paid random item, the Prismatic Egg (user call 2026-12-21): its odds are shown before the purchase and a PolicyService check hides it where restricted (both done, see below).
 
 ## Game Passes
 | Pass | What the player gets | Robux |
 |---|---|---|
 | Lucky Charm | x1.5 luck forever | 199 |
 | Golden Charm | x2 luck forever (stacks with Lucky Charm: x3) | 449 |
+| Fast Reveal | skip the catch reveal | 149 |
+| 2x Reach | doubles pond Reach per second | 99 (49 in the first hour, see offers) |
 
 Created 2026-12-19; ids in `Config/Shop.luau` (a new pass with `gamePassId = 0` is free in Studio only). Ownership is checked with Roblox on every join
-(no save field). Later ideas: extra tank slots, VIP aquarium theme.
+(no save field); a pass is granted only after `UserOwnsGamePassAsync` confirms (3 tries). Later ideas: extra tank slots, VIP aquarium theme.
 
 ## Developer Products (live in the demo: `Config/Shop.luau`)
 | Item | Grants | Robux |
 |---|---|---|
 | Luck Potion / Coin Potion | 2x luck 10 min / 2x coins 10 min | 15 / 15 |
-| Lucky Clover / Clover Pile | 2x luck 1 h / 3 h | 49 / 129 |
-| Coin Bag / Coin Chest | 2x coins 1 h / 3 h | 49 / 129 |
+| Lucky Clover / Clover Pile | 2x luck 1 h / 3 h | 49 / 99 |
+| Coin Bag / Coin Chest | 2x coins 1 h / 3 h | 49 / 99 |
 | Starter Bundle | 2x luck + 2x coins 1 h | 79 |
-| Mega Bundle | 2x luck + 2x coins 6 h | 349 |
-| 5 Lucky Boosts (limited, `luckPack5`) | 5 Luck Potions = 2x luck 50 min | 10 |
+| Big Bundle (`bundle3`, `productId = 3749770891`) | 2x luck + 2x coins 3 h | 149 |
+| Mega Bundle | 2x luck + 2x coins 6 h | 249 |
+| Lucky Boost (`luckyBoost`) | x2 luck 5 min | 5 |
+| Super Lucky Cast / 5 Super Lucky Casts (`superCast1`, `superCast5`) | next cast(s) x5 luck | 25 / 99 |
+| 5 Super Lucky Casts (limited, `superCast5Sale`, the HUD top-right card; was `luckPack5`, same product) | 5 Super Lucky Casts (normal pack 99) | 10 |
 
-**Limited offers** (`Shop.offers`, all end 1 hour into play: `stats.playSeconds`, all sessions): 5 Lucky Boosts (10 R$, once), Fast Reveal sale (100 R$, normal pass 149 R$), 2x Reach sale (99 R$, normal pass 199 R$, doubles pond Reach per second). A discounted pass is impossible, so the sale is a developer product (`fastRevealSale`, `reach2xSale`, `limited`, `was`, `perk`) whose receipt grants the same permanent perk: `receipts["perk:<perk>"]` + player attribute `FastReveal` / `Reach2x`, re-applied on every join (no save-shape change). Hidden and never prompted while `productId = 0`. DataSync `offers = { [itemId] = secondsLeft }`: only offers with a product, not bought, perk not already owned through the pass, window left. One-time flags: `receipts["offer:luckPack5"]`, `receipts["perk:<perk>"]`. ProcessReceipt always grants if Robux was spent, even just after the window.
+**Limited offers** (`Shop.offers`, all end 1 hour into play: `stats.playSeconds`, all sessions): 5 Super Lucky Casts (10 R$, normal 99 R$, once), Fast Reveal sale (100 R$, normal pass 149 R$), 2x Reach sale (49 R$, normal pass 99 R$, doubles pond Reach per second). A discounted pass is impossible, so the sale is a developer product (`fastRevealSale`, `reach2xSale`, `limited`, `was`, `perk`) whose receipt grants the same permanent perk: `receipts["perk:<perk>"]` + player attribute `FastReveal` / `Reach2x`, re-applied on every join (no save-shape change). Hidden and never prompted while `productId = 0`. DataSync `offers = { [itemId] = secondsLeft }`: only offers with a product, not bought, perk not already owned through the pass, window left. One-time flags: `receipts["offer:luckPack5"]`, `receipts["perk:<perk>"]`. ProcessReceipt always grants if Robux was spent, even just after the window.
 
-**10 Prismatic Eggs** (`prismaticEggs10`, 999 R$, permanent product, save key `prismaticEggs`, migration 6): arm with `UsePrismaticEgg(true)`, the next cast's catch (the fish the player taps) gets the Prismatic variant and an extra x2 income (`animal.bonus`, stacks with variant x10). The species is still a normal fishing roll, odds shown for it are honest (the variant adds nothing to the "1 in X"). NOTE for the user: the project rule "no paid random items" - this is a paid guaranteed-variant item, but the species stays a random roll; decide before launch.
+**10 Prismatic Eggs** (`prismaticEggs10`, 999 R$, permanent product, save key `prismaticEggs`): its own egg, tuned in `Economy.prismaticEgg = { bonus = 5, luck = 10, topTiers = 3, minTiers = 2, gap = 1 }`. Each egg is one real server roll (`HatchService.prismaticCandidate`, `Genetics.premiumEntries` / `luckyEntries`) for a Prismatic animal of the player's deepest region:
+- income x5 on top of Prismatic (`animal.bonus`; eggs hatched before the buff keep x2);
+- species: the player's luck x10, only among the region's top 3 tiers and never its most common tier (where that would leave one tier, the top two stay). At base luck: region 1 Rare 61% / Epic 37% / Legendary 2.4%; region 8 Legendary 20% / Mythic 10% / Secret 70%; regions 12-16 Mythic 43% / Secret 57%;
+- size: no Tiny or Small, the bigger sizes x10 (Normal 12% / Big 54% / Huge 28% / Gigantic 5.7%); tag: Good 6% / Great 39% / Super 25% / Amazing 16% / Unreal 8.6% / Insane 4.7% / Godly 0.8%. Mutations roll as usual. The "1 in X" on the reveal uses these tables;
+- a full bag never sells it (the worst bag fish goes instead), and it does not touch the pity counters of normal casts.
 
-Boosts are timed multipliers, not random items. Time stacks.
+Flow: on the grant the server fires `PrismaticEggs { count }`. As soon as no cast, dive or hatch is playing, the client (`CastGame`) closes the open panel, puts the player on the dock and hatches the eggs in a row: each one is its own `HatchPrismaticEgg()` (server checks: an egg in the save, on the dock, no dive open, at most one per `gap` s) answered with `FishResult { prismaticEgg = true, left }`, or with `FishResult { refused = true, reason = "session" | "busy" | "noEggs" | "notOnDock", left }`: every call gets an answer, so the client never reads a refusal out of a timeout. It asks again once, and only after a `notOnDock` or `busy` refusal; after silence it keeps waiting for the answer instead (see "A reveal is never skipped" below). The egg is taken from the save right after the animal is saved, in the same block. Every egg of a row starts behind the Cover. Between two eggs: **OPEN NEXT EGG (n left)** (E / gamepad X / tap) or **LATER**. After the last one "ALL HATCHED!", then home carrying the best one; the others are in the bag to place. Unopened eggs stay in the save: the HATCH EGG xN button on the dock starts the same row. This is a paid random item (the species), against the "no paid random items" rule: the user's explicit call 2026-12-21.
+
+Paid random item rules (done 2026-12-21):
+- **Odds before the purchase.** The egg's shop tile has a **SEE THE ODDS** button (in place of the description). It opens a card over the shop, readable on a 667x375 phone (fixed 14 px text and up, scrolls if needed): the animal is always Prismatic with x5 income, then every rarity tier of the player's deepest region with its % at their luck right now, then the size, tag and mutation chances. Client and server read one table: `Progress.prismaticEggEntries(data, luckBonus)`; `Genetics.percent` / `oddsLine` print it (a chance under 1% keeps two digits, never "0%"). Worked out when the card opens; a hatch rolls at the luck of its own moment (a boost that ends in between changes the rarity odds, and the card says so).
+- **PolicyService.** `ShopService` asks `PolicyService:GetPolicyInfoForPlayerAsync` once per join (3 tries) and sets the player attribute `PaidRandomRestricted`: `false` = may be offered, `true` = restricted or no answer. `ShopPanel` lists and prompts an item with `paidRandom = true` (`Config/Shop`) only while the attribute is `false`; the server's Studio test grant has the same check. A paid receipt is always granted (`ProcessReceipt` does not look at the attribute), and eggs already owned can always be hatched.
+- Still open: the odds are per rarity tier; the chance of each single animal inside a tier (the region's species weights) is not listed.
+- **A reveal is never skipped** (user call 2026-12-21). The egg row waits for each `HatchPrismaticEgg` answer ("Hatching..." after 1 s, up to 30 s) and sends no second request meanwhile. Every `FishResult` with an animal, from an egg or a normal catch, stays in `CastGame`'s `unshown` list until its HatchStage has played: an answer that comes after the row or the dive gave up is played as soon as no cast, dive or hatch is running (the player is put on the dock for it). Only leaving the game drops a reveal; the animal is in the save either way.
+
+Boosts are timed multipliers, not random items. Time stacks. Shop order = `Shop.robux` order: limited offers, then the bundles (Starter Bundle `featured`).
 Created 2026-12-19; ids in `Config/Shop.luau` (a new item with `productId = 0` is free in Studio only). Later: cosmetic hook skins and aquarium decorations (milestones and achievements already unlock a few for free).
 
 ## Item art
-Every Robux item (3 passes, 10 products) has its own picture. Sources: `assets/robux/<id>.png` (512x512, made with ForgeGUI, then `assets/robux/process.py` in Blender; raw downloads in `assets/robux/raw/`, 64 px check copies in `assets/robux/check/`). The uploaded asset id goes in the item's `image` field in `Config/Shop.luau`; `ShopPanel` draws it (80 px, on a dark disc) instead of the emoji `icon`. The same files are the pass and product icons on the Creator Dashboard. Style, prompts and steps: `docs/ROBUX_ART.md`.
+Every Robux item has its own picture (4 passes and the products; `bundle3` and `luckyBoost` still need their own art). Sources: `assets/robux/<id>.png` (512x512, made with ForgeGUI, then `assets/robux/process.py` in Blender; raw downloads in `assets/robux/raw/`, 64 px check copies in `assets/robux/check/`). The uploaded asset id goes in the item's `image` field in `Config/Shop.luau`; `ShopPanel` draws it (80 px, on a dark disc) instead of the emoji `icon`. The same files are the pass and product icons on the Creator Dashboard. Style, prompts and steps: `docs/ROBUX_ART.md`.
 
 ## Other
 Cheap private servers.
@@ -39,9 +56,9 @@ Cheap private servers.
 - Everything in the shop is buyable from the first second (user call, 2026-12-16). The game never opens a
   purchase prompt on its own: only the player's click does.
 - ProcessReceipt is idempotent: PurchaseId stored in `data.receipts` in the same save as the grant.
-- If paid random items are ever added: odds shown before purchase and updated with luck; gate per player with
-  `PolicyService:GetPolicyInfoForPlayerAsync` (`ArePaidRandomItemsRestricted`); gate paid-item trading with
-  `IsPaidItemTradingAllowed`. Re-check current Roblox policy first.
+- Paid random items (the Prismatic Egg): odds shown before purchase and updated with luck (done: SEE THE ODDS); gated per player with
+  `PolicyService:GetPolicyInfoForPlayerAsync` (`ArePaidRandomItemsRestricted`, done in `ShopService.checkPolicy`); gate paid-item trading with
+  `IsPaidItemTradingAllowed` (open, only if trading is ever added). Re-check current Roblox policy first.
 
 ## Metrics
 Conversion, ARPDAU, ARPPU, reviewed alongside retention. Never optimized alone.

@@ -26,6 +26,10 @@ local equipRemote = remotes:WaitForChild("EquipRod") :: RemoteEvent
 local CARD_ASPECT = 0.62 -- width / height, like the reference cards
 local GAP = 12
 local ART_Y, ART_H = 0.17, 0.45 -- art area, in card heights
+-- landscape phones (card ~160-200 px tall): a shorter art area gives the bottom button a ~44 px touch target
+local function artH(): number
+	return if Ui.small() then 0.38 else ART_H
+end
 local screen = Ui.screen("RodPanel", 5)
 local openContent: Frame? = nil
 local lastSig = ""
@@ -135,7 +139,7 @@ end
 local function withIcon(b: TextButton, name: string, tint: Color3)
 	local s = b.Text
 	b.Text = ""
-	icon(b, name, UDim2.fromScale(0.14, 0.5), 1, 5)
+	icon(b, name, UDim2.fromScale(0.14, 0.5), if Ui.small() then 0.7 else 1, 5) -- the taller phone button: same icon size
 	text(b, s, UDim2.fromScale(0.28, 0), UDim2.fromScale(0.72, 1), { TextColor3 = tint, ZIndex = 5 })
 end
 
@@ -337,7 +341,7 @@ local function rodView(area: Frame, i: number, dim: boolean)
 	local tip = handle:FindFirstChild("Tip") :: Attachment
 	local grip = handle:FindFirstChild("Grip") :: Attachment
 	local from = (tip.WorldPosition - grip.WorldPosition).Unit
-	local aspect = CARD_ASPECT / ART_H
+	local aspect = CARD_ASPECT / artH()
 	local to = Vector3.new(aspect, 1, 0.25).Unit -- the area's diagonal, turned a little toward the camera
 	local axis = from:Cross(to)
 	local turn = if axis.Magnitude < 1e-4
@@ -442,7 +446,7 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 		Name = "Art",
 		BackgroundTransparency = 1,
 		Position = UDim2.fromScale(0, ART_Y),
-		Size = UDim2.fromScale(1, ART_H),
+		Size = UDim2.fromScale(1, artH()),
 		ZIndex = 1,
 		Parent = c,
 	})
@@ -453,7 +457,7 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 	local strip = Ui.make("Frame", {
 		BackgroundColor3 = Ui.colors.ink,
 		BackgroundTransparency = 0.35,
-		Position = UDim2.fromScale(0.06, 0.62),
+		Position = UDim2.fromScale(0.06, ART_Y + artH()),
 		Size = UDim2.fromScale(0.88, 0.16),
 		ZIndex = 3,
 		Parent = c,
@@ -467,7 +471,7 @@ local function card(row: ScrollingFrame, i: number, data: any): (Frame, GuiObjec
 	local bottom = {
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.fromScale(0.5, 0.975),
-		Size = UDim2.fromScale(0.88, 0.17),
+		Size = UDim2.fromScale(0.88, if Ui.small() then 0.24 else 0.17),
 		ZIndex = 4,
 	}
 	local action: GuiObject? = nil
@@ -533,7 +537,7 @@ local function render(force: boolean?)
 	local level = data.upgrades.rod
 	local cost = AnimalStats.upgradeCost("rod", level)
 	local sig = `{level}|{AnimalStats.rodIndex(data)}|{cost ~= nil and data.coins >= cost}`
-	if not force and sig == lastSig then
+	if not force and (sig == lastSig or Ui.scrolling(content, render)) then
 		return
 	end
 	lastSig = sig
@@ -564,6 +568,9 @@ local function render(force: boolean?)
 		}),
 		Ui.make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
 	})
+	row:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+		content:SetAttribute("ListScrolledAt", os.clock()) -- Ui.scrolling holds a rebuild while the player drags
+	end)
 	local rowList = row:FindFirstChild("List") :: UIListLayout
 	local function fitCanvas()
 		-- content + left/right padding + a little end room, so the last card ends clean

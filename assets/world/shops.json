@@ -61,7 +61,7 @@
    "robloxMaterial": "SmoothPlastic",
    "keepInLua": "Apron part (reach = pos.X - 8.5), tag SellStand on the Model",
    "collision": "Counter size (9,3,3) at local (0,1.5,-1) and CounterTop (9.6,0.5,3.6) at (0,3.25,-1) block; posts (0.8,8,0.8) at (+-4,4,1.2) block",
-   "prompt": "ProximityPrompt \"SellPrompt\" (HoldDuration 0.5) on the Counter collision part, local (0,1.5,-1)"
+   "prompt": "no ProximityPrompt: the sell stand is a walk-in zone (stand on the plaza by the Counter to sell extras)"
   },
   "SellStand_Coins": {
    "replaces": "Coins (squashed gold sphere 4.2x1.6x2.4 at local (-1.6,3.7,-1)) + CoinStack x2 (cylinders dia 1.3, h 1.1 / 1.6 at x 1.6 / 2.9)",
@@ -175,7 +175,7 @@
    "tris": 112,
    "robloxMaterial": "Neon, CastShadow false",
    "collision": "CanCollide false",
-   "attach": "invisible HeroAnchor part (unrotated) at heroPos+(0,2.4,0) holds the billboard (offset 6); keep it in Lua. ZooService may recolor/fill the stand per owner, check before swapping"
+   "attach": "invisible HeroAnchor part (unrotated) at heroPos+(0,2.4,0) holds the billboard (offset 6); keep it in Lua. AquariumService may recolor/fill the stand per owner, check before swapping"
   }
  },
  "notStaged": "DockSign and PlotsSign are invisible anchors for billboards only (no board to model). Apron/PathNorth etc. stay Parts."

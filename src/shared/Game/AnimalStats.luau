@@ -48,13 +48,23 @@ for _, egg in Eggs do
 	end
 end
 
+-- Base share (0..1) of a rarity in a region at 1x luck. Deep regions are mostly Legendary, so "is this catch
+-- rare here" reads this instead of the tier name (announcements).
+function AnimalStats.tierShare(egg: any, rarity: string): number
+	local total = 0
+	for _, w in egg.rarityWeights do
+		total += w
+	end
+	return if total > 0 then (egg.rarityWeights[rarity] or 0) / total else 0
+end
+
 function AnimalStats.income(a: any): number
 	return Formulas.animalIncome(
 		{ AnimalStats.species[a.species].baseIncome },
 		AnimalStats.rarity[a.rarity].incomeMult,
 		AnimalStats.mutation[a.mutation].incomeMult,
 		AnimalStats.size[a.size].incomeMult * AnimalStats.grade[a.grade or "Good"].incomeMult
-	) * AnimalStats.shine[a.shine or "None"].incomeMult * (a.bonus or 1) // 1 -- bonus: Prismatic Egg x2
+	) * AnimalStats.shine[a.shine or "None"].incomeMult * (a.bonus or 1) // 1 -- bonus: Prismatic Egg (Economy.prismaticEgg.bonus)
 end
 
 -- Variant rank: 0 = Normal .. #Shines - 1.

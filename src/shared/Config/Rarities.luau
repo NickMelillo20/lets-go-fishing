@@ -1,7 +1,8 @@
 --!strict
 -- Presentation per rarity. Drop weights live per region in Eggs.luau. Income comes from each species'
 -- baseIncome (species are tied to one rarity), so incomeMult is 1 everywhere; kept as a tuning hook.
--- Ordered low -> high; `order` is used by pity rules and sorting.
+-- Ordered low -> high; `order` is used by pity rules and sorting. Luck boosts whichever tiers are rare in a
+-- region (Genetics.rarityEntries), not a fixed set: deep regions are mostly Legendary.
 -- Colors are hex strings so this module stays pure (client: Color3.fromHex).
 
 export type Rarity = {
@@ -9,18 +10,17 @@ export type Rarity = {
 	order: number,
 	incomeMult: number,
 	color: string,
-	luckAffected: boolean, -- luck multiplies this tier's weight
 	announce: "none" | "server" | "global",
 }
 
 local Rarities: { Rarity } = {
-	{ id = "Common", order = 1, incomeMult = 1, color = "#B8C0C8", luckAffected = false, announce = "none" },
-	{ id = "Uncommon", order = 2, incomeMult = 1, color = "#5BD15B", luckAffected = false, announce = "none" },
-	{ id = "Rare", order = 3, incomeMult = 1, color = "#3D9BFF", luckAffected = true, announce = "none" },
-	{ id = "Epic", order = 4, incomeMult = 1, color = "#B05CFF", luckAffected = true, announce = "server" },
-	{ id = "Legendary", order = 5, incomeMult = 1, color = "#FFB020", luckAffected = true, announce = "server" },
-	{ id = "Mythic", order = 6, incomeMult = 1, color = "#FF3D6E", luckAffected = true, announce = "global" },
-	{ id = "Secret", order = 7, incomeMult = 1, color = "#E6E6FA", luckAffected = true, announce = "global" },
+	{ id = "Common", order = 1, incomeMult = 1, color = "#B8C0C8", announce = "none" },
+	{ id = "Uncommon", order = 2, incomeMult = 1, color = "#5BD15B", announce = "none" },
+	{ id = "Rare", order = 3, incomeMult = 1, color = "#3D9BFF", announce = "none" },
+	{ id = "Epic", order = 4, incomeMult = 1, color = "#B05CFF", announce = "server" },
+	{ id = "Legendary", order = 5, incomeMult = 1, color = "#FFB020", announce = "server" },
+	{ id = "Mythic", order = 6, incomeMult = 1, color = "#FF3D6E", announce = "global" },
+	{ id = "Secret", order = 7, incomeMult = 1, color = "#E6E6FA", announce = "global" },
 }
 
 return Rarities

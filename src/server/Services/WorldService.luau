@@ -1,6 +1,6 @@
 --!strict
 -- Builds the demo map in code (no hand-made place file) and hands out one plot per player.
--- Layout: spawn hub at origin, fishing lake + dock to -Z, player zoo plots in a row to +Z.
+-- Layout: spawn hub at origin, fishing lake + dock to -Z, player aquarium plots in a row to +Z.
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -36,16 +36,16 @@ export type Plot = {
 	model: Model,
 	pads: { BasePart },
 	animals: Folder,
-	decor: Folder, -- owner's decorations (ZooService)
-	plants: Folder, -- owner's Plants upgrade tier (ZooService; client AquariumLife sways them)
-	water: BasePart, -- tinted per owner by the Water upgrade (ZooService)
+	decor: Folder, -- owner's decorations (AquariumService)
+	plants: Folder, -- owner's Plants upgrade tier (AquariumService; client AquariumLife sways them)
+	water: BasePart, -- tinted per owner by the Water upgrade (AquariumService)
 	signText: TextLabel,
 	signIncome: TextLabel,
 	signAvatar: ImageLabel,
 	base: BasePart,
-	expandLabel: TextLabel, -- set per owner by ZooService
-	expandPrompt: ProximityPrompt, -- handled by EconomyService
-	-- hero stand: the owner's top earner (ZooService)
+	expandLabel: TextLabel, -- set per owner by AquariumService
+	expandStand: BasePart, -- yellow beacon; its "Burst" emitter fires on a capacity buy (EconomyService)
+	-- hero stand: the owner's top earner (AquariumService)
 	heroTop: BasePart,
 	heroAnchor: BasePart,
 	heroName: TextLabel,
@@ -78,6 +78,72 @@ local function part(props: { [string]: any }): Part
 	end
 	p.Parent = props.Parent
 	return p
+end
+
+-- One row of glowing white dashes, centered on `cf` and running along its X axis (walk-in zone outlines).
+local function dashRow(parent: Instance, cf: CFrame, length: number)
+	local steps = math.max(1, math.round(length / 1.8)) -- 1.8-stud rhythm: 1.1 dash, 0.7 gap
+	for i = 1, steps do
+		part({
+			Name = "Dash",
+			Size = Vector3.new(length / steps * 0.62, 0.15, 0.3),
+			CFrame = cf * CFrame.new(-length / 2 + (i - 0.5) * length / steps, 0, 0),
+			Color = Color3.new(1, 1, 1),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = parent,
+		})
+	end
+end
+
+-- Invisible walk-in box (contract: tag `WalkZone`, attribute `Opens`). The client opens the UI while you stand in it.
+local function zoneBox(parent: Instance, name: string, cf: CFrame, w: number, d: number, opens: string): Part
+	local zone = part({
+		Name = name,
+		Size = Vector3.new(w, 8, d),
+		CFrame = cf * CFrame.new(0, 4, 0), -- standing on the floor
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+		Parent = parent,
+	})
+	zone:SetAttribute("Opens", opens)
+	zone:AddTag("WalkZone")
+	return zone
+end
+
+-- Dashed white rectangle on the floor plus its zone box. `cf` sits on the floor (y = 0) at the rectangle's middle.
+local function walkZone(parent: Instance, cf: CFrame, w: number, d: number, opens: string): Part
+	for _, s in { -1, 1 } do
+		dashRow(parent, cf * CFrame.new(0, 0.28, s * d / 2), w) -- 0.28: above the 0.2 aprons
+		dashRow(parent, cf * CFrame.new(s * w / 2, 0.28, 0) * CFrame.Angles(0, math.rad(90), 0), d)
+	end
+	return zoneBox(parent, "WalkZone", cf, w, d, opens)
+end
+
+-- Ring of white neon dashes on the floor around `center` (y = floor), long sides along the ring.
+local function dashCircle(parent: Instance, center: Vector3, r: number, count: number)
+	for i = 1, count do
+		local angle = i / count * math.pi * 2
+		part({
+			Name = "Dash",
+			Size = Vector3.new(0.3, 0.15, 2 * math.pi * r / count * 0.6),
+			CFrame = CFrame.new(center + Vector3.new(math.cos(angle) * r, 0.36, math.sin(angle) * r))
+				* CFrame.Angles(0, -angle, 0),
+			Color = Color3.new(1, 1, 1),
+			Material = Enum.Material.Neon,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Parent = parent,
+		})
+	end
 end
 
 local function billboard(adornee: BasePart, text: string, offsetY: number, size: UDim2): TextLabel
@@ -331,61 +397,6 @@ local function buildDock(map: Folder)
 	})
 	local dockTitle = billboard(sign, "🎣 FISHING DOCK\nStand on the dock + press E", 0, UDim2.fromScale(14, 4))
 	dockTitle.TextColor3 = Color3.fromHex("#FFD23F")
-	-- zone list on a board on the right shore, facing inland. Out of the
-	-- fishing camera's view (it looks out over the lake).
-	-- Top-10 gold board: the client (LeaderboardBoard) draws a SurfaceGui on "LeaderboardBoard" (+Z face) and a
-	-- spinning #1 animal on "PodiumAnchor" to its right.
-	local boardZ = LAKE_NEAR + 4
-	part({
-		Name = "LeaderboardBoard",
-		Size = Vector3.new(13, 9, 0.5),
-		Position = Vector3.new(29, 5.5, boardZ), -- past the Upgrades stall; the left shore clashes with the pond text
-		Color = Color3.fromHex("#2A2140"),
-		Material = Enum.Material.SmoothPlastic,
-		CanCollide = false,
-		Parent = map,
-	})
-	local gold = Color3.fromHex("#FFC83D")
-	part({
-		Name = "BoardFrame",
-		Size = Vector3.new(13.8, 9.8, 0.3),
-		Position = Vector3.new(29, 5.5, boardZ - 0.1),
-		Color = gold,
-		Material = Enum.Material.SmoothPlastic,
-		CanCollide = false,
-		Parent = map,
-	})
-	local px = 38.3 -- fence rails sit at x = 43
-	local pz = boardZ + 5 -- a bit toward the viewer so it clears the fence
-	part({
-		Name = "PodiumBase",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(2, 8, 8),
-		CFrame = CFrame.new(px, 1, pz) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = Color3.fromHex("#2A2140"),
-		Material = Enum.Material.SmoothPlastic,
-		Parent = map,
-	})
-	part({
-		Name = "PodiumTop",
-		Shape = Enum.PartType.Cylinder,
-		Size = Vector3.new(0.4, 8.6, 8.6),
-		CFrame = CFrame.new(px, 2.1, pz) * CFrame.Angles(0, 0, math.rad(90)),
-		Color = gold,
-		Material = Enum.Material.SmoothPlastic,
-		Reflectance = 0.2,
-		Parent = map,
-	})
-	part({
-		Name = "PodiumAnchor",
-		Size = Vector3.new(1, 1, 1),
-		Position = Vector3.new(px, 5.5, pz),
-		Transparency = 1,
-		CanCollide = false,
-		CanQuery = false,
-		CanTouch = false,
-		Parent = map,
-	})
 end
 
 -- Market stall with a striped awning; its prompt (named `name`) opens a panel on the client (WorldHints).
@@ -459,7 +470,7 @@ end
 -- Rod Shop extras (user 2026-12-20, market-stall reference; the Blender stall is rod_shop() in world_town.py):
 -- real rods on the back ledge, Neon string-light bulbs on the cord, a glowing dashed outline where to stand, a
 -- big white title and the keeper (Visual/Fisherman, animated on the client by ShopKeeper.luau).
--- Cost: 12 bulbs + 16 dashes (two batched looks), 6 rods (2-3 parts, low-rate sparkles, lights removed),
+-- Cost: 12 bulbs + 20 dashes (two batched looks), 6 rods (2-3 parts, low-rate sparkles, lights removed),
 -- keeper 25 parts. No server work after build.
 local ROD_CORD = { xs = { -6, -3, 0, 3, 6 }, y = 7.55, z = -3.4, sag = 0.4 } -- world_town.py CORD_*
 local BULBS = { "#FF5468", "#FFD23F", "#2BD46B", "#4FA3FF", "#FF9F1C", "#C77DFF" }
@@ -530,30 +541,14 @@ local function dressRodShop(model: Model, at: (number, number, number) -> CFrame
 		end
 	end
 
-	-- glowing dashed outline on the ground in front of the counter: stand here
-	local function dashes(x0: number, z0: number, x1: number, z1: number)
-		local alongX = x1 ~= x0
-		local steps = math.max(1, math.round(math.max(math.abs(x1 - x0), math.abs(z1 - z0)) / 1.5))
-		for i = 1, steps do
-			local t = (i - 0.5) / steps
-			part({
-				Name = "Dash",
-				Size = if alongX then Vector3.new(0.9, 0.1, 0.28) else Vector3.new(0.28, 0.1, 0.9),
-				CFrame = at(x0 + (x1 - x0) * t, 0.14, z0 + (z1 - z0) * t),
-				Color = Color3.new(1, 1, 1),
-				Material = Enum.Material.Neon,
-				CanCollide = false,
-				CanQuery = false,
-				CanTouch = false,
-				CastShadow = false,
-				Parent = model,
-			})
-		end
+	-- walk-in zone in front of the counter (front face at local z = -2.5): walking in opens the Rod Shop,
+	-- so the stall's ProximityPrompt goes
+	walkZone(model, at(0, 0, -6.8), 10, 8, "rods")
+	local counter = model:FindFirstChild("Counter") :: BasePart
+	local prompt = counter:FindFirstChildOfClass("ProximityPrompt")
+	if prompt then
+		prompt:Destroy()
 	end
-	dashes(-4, -4.4, 4, -4.4)
-	dashes(-4, -8.6, 4, -8.6)
-	dashes(-4, -8.6, -4, -4.4)
-	dashes(4, -8.6, 4, -4.4)
 
 	local keeper = Fisherman.build(2)
 	keeper:PivotTo(at(0, 3.6, 1.7)) -- on the stall floor (world_town.py), chest above the counter
@@ -561,9 +556,25 @@ local function dressRodShop(model: Model, at: (number, number, number) -> CFrame
 	keeper.Parent = model
 end
 
+-- Shop merchant and Upgrades mechanic: same rig and animation (ShopKeeper.luau) as the Rod Shop fisherman.
+-- style first: buildStall's three returns must be the last argument to all arrive
+local function addKeeper(style: Fisherman.Style, model: Model, at: (number, number, number) -> CFrame)
+	local keeper = Fisherman.build(1, style)
+	keeper:PivotTo(at(0, 4.4, 1.7)) -- raised like the Rod Shop keeper so his chest clears the counter (feet hidden)
+	CollectionService:AddTag(keeper, "ShopKeeper")
+	keeper.Parent = model
+	-- walk-in zone (Opens = "upgrades" / "shop") replaces the counter prompt; 5 deep so it ends 1.2 studs
+	-- before the dock path (x = 5) and stays clear of the pond zone
+	walkZone(model, at(0, 0, -5.3), 10, 5, string.lower(model.Name))
+	local prompt = (model:FindFirstChild("Counter") :: BasePart):FindFirstChildOfClass("ProximityPrompt")
+	if prompt then
+		prompt:Destroy()
+	end
+end
+
 -- Sell stand on the plaza between spawn and the tanks: money-green counter, a gold coin heap, a big upright
--- coin and a SELL board facing the path. Tagged `SellStand`; server code (function-rabbit)
--- runs SellExcess when its `SellPrompt` triggers. 11 parts, 1 slow sparkle emitter.
+-- coin and a SELL board facing the path. Tagged `SellStand`; no prompt: walking into its dashed `WalkZone`
+-- (Opens = "sell") opens the sell UI on the client. 11 parts + 20 dashes, 1 slow sparkle emitter.
 local function buildSellStand(map: Folder, pos: Vector3)
 	local model = Instance.new("Model")
 	model.Name = "SellStand"
@@ -582,7 +593,7 @@ local function buildSellStand(map: Folder, pos: Vector3)
 		CanCollide = false, -- flat on the ground; the ground (terrain or its colliders) carries you
 		Parent = model,
 	})
-	local counter = part({
+	part({
 		Name = "Counter",
 		Size = Vector3.new(9, 3, 3),
 		CFrame = at(0, 1.5, -1),
@@ -693,14 +704,8 @@ local function buildSellStand(map: Folder, pos: Vector3)
 	sparkle.Parent = heap
 	local label = billboard(board, "💰 SELL FISH", 7, UDim2.fromScale(9, 2.2)) -- over the big coin
 	label.TextColor3 = gold
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "SellPrompt"
-	prompt.ActionText = "Sell excess fish"
-	prompt.ObjectText = "Sell Stand"
-	prompt.HoldDuration = 0.5 -- sells a whole bag: a short hold stops walk-by presses
-	prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = counter
+	-- walk-in zone in front of the counter; 7 deep so it stops short of the spawn pad (x = 6)
+	walkZone(model, at(0, 0, -6.2), 10, 7, "sell")
 	model:AddTag("SellStand")
 	model.Parent = map
 end
@@ -759,9 +764,22 @@ local function buildTrainingPond(map: Folder)
 		CanQuery = false,
 		Parent = model,
 	})
-	local sign =
-		billboard(anchor, "🎣 AFK FISHING POND\nStand by the water: Reach goes up", 9, UDim2.fromScale(16, 3.4))
+	local sign = billboard(
+		anchor,
+		"🎣 AFK FISHING POND\nWalk into the circle to fish: Reach goes up",
+		-- high over the pond: from the path its bottom stays above the leaderboards' tops (y 10.5) behind it;
+		-- WorldHints hides it while you fish, when the camera sits in the pond
+		11.5,
+		UDim2.fromScale(13, 2.8)
+	)
 	sign.TextColor3 = Color3.fromHex("#FFB36B")
+	-- from spawn the Upgrade Pond sign stands right behind it on screen: show it only near the pond (BUGS B6)
+	local signGui = sign.Parent :: BillboardGui
+	signGui.MaxDistance = 28
+	-- dashed white circle on the beach just inside the radius: step in and the client starts fishing
+	dashCircle(model, TRAIN_CENTER, r - 0.5, 28)
+	-- marker only: FishingService and the client check the real radius
+	zoneBox(model, "PondZone", CFrame.new(TRAIN_CENTER), r * 2, r * 2, "pond")
 	model.Parent = map
 end
 
@@ -797,16 +815,6 @@ local function buildPondSign(map: Folder)
 		Material = Enum.Material.Wood,
 		Parent = model,
 	})
-	part({
-		Name = "Arrow",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(1.2, 1.2, 1.2),
-		Position = base + Vector3.new(0, 7.4, 0),
-		Color = Color3.fromHex("#FF8A3D"),
-		Material = Enum.Material.Neon,
-		CanCollide = false,
-		Parent = model,
-	})
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PondUpgradePrompt"
 	prompt.ActionText = "Upgrade Pond"
@@ -816,11 +824,65 @@ local function buildPondSign(map: Folder)
 	prompt.Style = Enum.ProximityPromptStyle.Custom -- no grey box: the sign's own button is the UI, E still works
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = board
-	-- by the pond's east side, just off the pond path, facing along it toward the dock path
-	local spot = Vector3.new(TRAIN_CENTER.X + 9, base.Y, TRAIN_CENTER.Z - 7.5)
-	model:PivotTo(CFrame.new(spot) * CFrame.Angles(0, -math.pi / 2, 0) * CFrame.new(base):Inverse() * model:GetPivot())
+	-- diagonally across the pond from the path's end: back right for a player walking in (facing west),
+	-- same turn as the sign had before the move (user call 2026-12-21)
+	local spot = Vector3.new(TRAIN_CENTER.X - 9, base.Y, TRAIN_CENTER.Z - 7.5)
+	model:PivotTo(
+		CFrame.new(spot) * CFrame.Angles(0, -3 * math.pi / 4, 0) * CFrame.new(base):Inverse() * model:GetPivot()
+	)
 	model:AddTag("PondUpgradeSign")
 	model.Parent = map
+end
+
+-- Two freestanding leaderboards (TOP MONEY, LUCKIEST ANIMAL) around the AFK pond: one west of it facing +X, one
+-- north of it, both facing the pond; nothing south of z -9 so the walk to the aquarium row stays clear (user
+-- 2026-12-21). Each is the Blender plank sign
+-- (WorldModels.Town_ZoneSign, which used to stand blank behind the Upgrades stall; dress() no longer places it),
+-- low on its own short posts. The client draws a SurfaceGui (title and rows) on each face part's Front face (built
+-- with lookAt, so Front = the facing). Without WorldModels the face parts get a plain wood frame.
+-- 2 parts per board (sign mesh, face).
+local BOARD_LIFT = -0.4 -- close to the ground (user 2026-12-21): posts sunk 0.4, planks from y 0.6, rows y 0.9 to 9.3
+local BOARDS = { -- part name, center on the ground, facing; left to right seen from the hub
+	{ "BoardTopMoney", Vector3.new(-36, 0, -17), Vector3.new(1, 0, 0) },
+	-- north of the pond, right of the Upgrade Pond sign as seen from the pond (at x -30 the sign hid its left
+	-- corner); its east edge stays clear of the Shop stall (x -16.5). Faces the pond center.
+	{ "BoardLuckiest", Vector3.new(-27, 0, -38), Vector3.new(7, 0, 22) },
+}
+local function buildLeaderboards(map: Folder)
+	local models = ReplicatedStorage:FindFirstChild("WorldModels")
+	local sign = models and models:FindFirstChild("Town_ZoneSign")
+	for _, b in BOARDS do
+		local name, at, facing = b[1] :: string, b[2] :: Vector3, b[3] :: Vector3
+		local model = Instance.new("Model")
+		model.Name = "Leaderboard"
+		local base = CFrame.lookAt(at, at + facing) -- local -Z = facing (front)
+		if sign and sign:IsA("BasePart") then
+			local copy = sign:Clone()
+			-- the sign's offset from its placement (world.json: pos 29, 0, -38, yaw 0)
+			copy.CFrame = base * CFrame.new(0, BOARD_LIFT, 0) * CFrame.new(-29, 0, 38) * sign.CFrame
+			copy.Parent = model
+		else
+			part({
+				Name = "Frame",
+				Size = Vector3.new(13.8, 9.8, 0.3),
+				CFrame = base * CFrame.new(0, BOARD_LIFT + 5.5, 0.15),
+				Color = Color3.fromHex("#7E5233"), -- world_town.py WOOD_DARK, the sign's posts
+				Material = Enum.Material.Wood,
+				Parent = model,
+			})
+		end
+		part({
+			Name = name,
+			Size = Vector3.new(12.2, 8.4, 0.3), -- a plank rim shows around it like a frame
+			CFrame = base * CFrame.new(0, BOARD_LIFT + 5.5, -0.15),
+			Color = Color3.fromHex("#2A2140"),
+			Material = Enum.Material.SmoothPlastic,
+			CanCollide = false,
+			CastShadow = false,
+			Parent = model,
+		})
+		model.Parent = map
+	end
 end
 
 -- Flat chevrons on the ground along a route; the client runs a light along them (WorldHints).
@@ -899,17 +961,24 @@ local function buildMap()
 	buildDock(map)
 	-- staggered so no two signs overlap from the spawn view
 	dressRodShop(buildStall(map, "RodShop", Vector3.new(19, 0, -13), "#FF9F1C", "Rod Shop", "Fishing Rods"))
-	buildStall(map, "Upgrades", Vector3.new(14, 0, -30), "#2F9BFF", "⭐ UPGRADES", "Hook, Training & Ads")
-	buildStall(map, "Shop", Vector3.new(-14, 0, -33), "#FF5468", "🛒 SHOP", "Boosts & Lucky Charms")
+	addKeeper(
+		"upgrader",
+		buildStall(map, "Upgrades", Vector3.new(14, 0, -30), "#2F9BFF", "⭐ UPGRADES", "Hook, Training & Ads")
+	)
+	addKeeper(
+		"merchant",
+		buildStall(map, "Shop", Vector3.new(-14, 0, -33), "#FF5468", "🛒 SHOP", "Boosts & Lucky Charms")
+	)
 	buildSellStand(map, Vector3.new(16, 0, 1))
 	buildTrainingPond(map)
 	buildPondSign(map)
+	buildLeaderboards(map)
 	-- yellow = the main goal (fish), white = everything else
 	local yellow, white = Color3.fromHex("#FFD23F"), Color3.new(1, 1, 1)
 	buildGuide(map, "Dock", Vector3.new(0, 0.2, -6), Vector3.new(0, 0.2, LAKE_NEAR + 2), yellow)
 	local pondEdge = TRAIN_CENTER + Vector3.new(Economy.training.radius, 0.2, 0)
 	buildGuide(map, "Train", Vector3.new(-5, 0.2, TRAIN_CENTER.Z), pondEdge, white)
-	buildGuide(map, "Zoo", Vector3.new(0, 0.2, 6), Vector3.new(0, 0.2, PLOT_Z - PLOT_SIZE.Z / 2 - 8), white)
+	buildGuide(map, "Aquarium", Vector3.new(0, 0.2, 6), Vector3.new(0, 0.2, PLOT_Z - PLOT_SIZE.Z / 2 - 8), white)
 
 	part({
 		Name = "PathNorth",
@@ -1340,17 +1409,13 @@ local function buildPlots()
 		burst.Speed = NumberRange.new(14, 22)
 		burst.SpreadAngle = Vector2.new(180, 180)
 		burst.Parent = stand
-		local expandPrompt = Instance.new("ProximityPrompt")
-		expandPrompt.Name = "ExpandTank"
-		expandPrompt.ActionText = "Upgrade Capacity"
-		expandPrompt.ObjectText = "+1 fish slot"
-		expandPrompt.HoldDuration = 0
-		expandPrompt.MaxActivationDistance = 10
-		expandPrompt.RequiresLineOfSight = false
-		expandPrompt.Parent = stand
+		-- walk-in circle just left of the beacon seen from the road (+X): opens My Aquarium, owner only (WalkZones)
+		local zoneAt = standPos + Vector3.new(5.5, 0, 0)
+		dashCircle(model, zoneAt, 2.75, 14)
+		zoneBox(model, "WalkZone", CFrame.new(zoneAt), 5.5, 5.5, "aquarium")
 
 		-- Hero stand (mirror of the Expand stand): the owner's top earner on a glowing pedestal, with a
-		-- big rarity-colored tag readable from the road. ZooService fills it per owner.
+		-- big rarity-colored tag readable from the road. AquariumService fills it per owner.
 		local heroPos = Vector3.new(x - 10, 0, frontZ - 9)
 		part({
 			Name = "HeroBase",
@@ -1450,7 +1515,7 @@ local function buildPlots()
 			signAvatar = signAvatar,
 			base = base,
 			expandLabel = expandLabel,
-			expandPrompt = expandPrompt,
+			expandStand = stand,
 			heroTop = heroTop,
 			heroAnchor = heroAnchor,
 			heroName = heroName,
@@ -1477,7 +1542,9 @@ local function assign(player: Player)
 			return
 		end
 	end
+	-- Only when the place's Max Players (Creator Hub) is above PLOT_COUNT: without an aquarium nothing works.
 	warn(`[WorldService] no free plot for {player.UserId}`)
+	player:Kick("This server is full. Please join again.")
 end
 
 -- The owner's Water upgrade color on everything readable from the dock: water volume, its light,
@@ -1646,6 +1713,9 @@ local function dress(scope: Instance, anchor: string, at: CFrame)
 		end
 		if mesh:GetAttribute("Anchor") ~= anchor then
 			continue
+		end
+		if mesh.Name == "Town_ZoneSign" then
+			continue -- the leaderboards' template (buildLeaderboards), not a sign by the Upgrades stall any more
 		end
 		local copy = mesh:Clone()
 		copy.CFrame = at * mesh.CFrame

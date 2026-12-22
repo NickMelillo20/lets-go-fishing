@@ -16,4 +16,14 @@ return function(test)
 		assert(rows[1].rank == nil) -- input untouched
 		assert(#Board.top({}, 10) == 0)
 	end)
+
+	test("board: sorts by another field; missing counts as 0", function()
+		local rows = {
+			{ userId = 1, name = "a", gold = 900, odds = 50 },
+			{ userId = 2, name = "b", gold = 1, odds = 2.5e6 },
+			{ userId = 3, name = "c", gold = 5 },
+		}
+		local top = Board.top(rows :: any, 10, "odds")
+		assert(top[1].userId == 2 and top[2].userId == 1 and top[3].userId == 3 and top[3].rank == 3)
+	end)
 end

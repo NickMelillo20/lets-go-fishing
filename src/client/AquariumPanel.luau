@@ -1,6 +1,6 @@
 --!strict
 -- Aquarium upgrades, bought at the stand in front of your tank (or the Aquarium menu tile):
--- capacity (+1 slot), water color (+coins) and plants (+luck). Bottom: region-completion bonus.
+-- capacity (+1 slot), water color (+coins) and plants (+luck), as tall cards in a row (UpgradeCard).
 -- The server prices and applies every purchase; this panel only shows State.data and fires BuyUpgrade.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,12 +8,11 @@ local TweenService = game:GetService("TweenService")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Aquarium = require(ReplicatedStorage.Shared.Config.Aquarium)
-local Eggs = require(ReplicatedStorage.Shared.Config.Eggs)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sfx)
-local EggPanel = require(script.Parent.EggPanel)
+local UpgradeCard = require(script.Parent.UpgradeCard)
 
 local buyRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("BuyUpgrade") :: RemoteEvent
 
@@ -28,15 +27,15 @@ local function pct(f: number): string
 	return string.format("%g", math.floor(f * 1000 + 0.5) / 10)
 end
 
--- (icon, swatch color, title, now, next, next color) for one row
+-- (icon, card color, title, now, next, next color) for one card
 local function describe(id: string, data: any): (string, Color3, string, string, string?, Color3?)
 	local level = data.upgrades[id]
 	if id == "pens" then
 		local cap = AnimalStats.penCap(data)
-		return "🐟", Ui.colors.blue, "Capacity", `{#data.pens}/{cap} fish slots`, `{cap + 1} slots`, nil
+		return "capacity", Ui.colors.blue, "Capacity", `{#data.pens}/{cap} fish slots`, `{cap + 1} slots`, nil
 	elseif id == "water" then
 		local now, nxt = Aquarium.water[level + 1], Aquarium.water[level + 2]
-		return "💧",
+		return "water",
 			Color3.fromHex(now.color),
 			`Water: {now.name}`,
 			`+{pct(now.coins)}% coins`,
@@ -44,7 +43,7 @@ local function describe(id: string, data: any): (string, Color3, string, string,
 			nxt and Color3.fromHex(nxt.color)
 	end
 	local now, nxt = Aquarium.plants[level + 1], Aquarium.plants[level + 2]
-	return "🌿",
+	return "plants",
 		Ui.colors.good,
 		`Plants: {now.name}`,
 		`+{pct(now.luck)}% luck`,
@@ -98,122 +97,69 @@ local function render(force: boolean?)
 	if content == nil or data == nil then
 		return
 	end
-	local parts = { tostring(#data.pens), pct(AnimalStats.regionBonus(data)) }
+	local parts = { tostring(#data.pens) }
 	for _, id in IDS do
 		local cost = AnimalStats.upgradeCost(id, data.upgrades[id])
 		table.insert(parts, `{data.upgrades[id]}{cost ~= nil and data.coins >= cost}`)
 	end
 	local sig = table.concat(parts, "|")
-	if not force and sig == lastSig then
+	if not force and (sig == lastSig or Ui.scrolling(content, render)) then
 		return
 	end
 	lastSig = sig
-	content:ClearAllChildren()
-	local list = Ui.list(content, 8)
-
+	local cards = UpgradeCard.row(content)
 	for i, id in IDS do
 		local level = data.upgrades[id]
 		local cost = AnimalStats.upgradeCost(id, level)
-		local icon, swatchColor, title, nowText, nextText, nextColor = describe(id, data)
-		local row = Ui.make("Frame", {
-			BackgroundColor3 = Ui.colors.panelLight,
-			Size = UDim2.new(1, -10, 0, 96),
-			LayoutOrder = i,
-			Parent = list,
-		}, { Ui.corner(12), Ui.stroke(Ui.colors.ink, 3) })
-		local swatch = Ui.make("Frame", {
-			BackgroundColor3 = swatchColor,
-			Position = UDim2.fromOffset(10, 12),
-			Size = UDim2.fromOffset(72, 72),
-			Parent = row,
-		}, { Ui.corner(14), Ui.stroke(Ui.colors.ink, 3), Ui.shine() })
-		Ui.label(icon, { Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), Parent = swatch })
-		Ui.label(title, {
-			Position = UDim2.fromOffset(94, 6),
-			Size = UDim2.new(0.68, -94, 0, 30),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = row,
-		})
-		Ui.label(nowText, {
-			Position = UDim2.fromOffset(94, 40),
-			Size = UDim2.new(0.68, -94, 0, 22),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = Ui.colors.money,
-			Parent = row,
-		})
-		Ui.label(if cost and nextText then `Next: {nextText}` else "Top tier reached!", {
-			Position = UDim2.fromOffset(94, 66),
-			Size = UDim2.new(0.68, -94, 0, 22),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = if cost then nextColor or Ui.colors.muted else Ui.colors.accent,
-			Parent = row,
-		})
-		local affordable = cost ~= nil and data.coins >= cost
-		local button = Ui.button(
-			if cost then `💰 {NumberFormat.short(cost)}` else "MAX",
-			if affordable then Ui.colors.good elseif cost then Ui.colors.panel else Ui.colors.accent,
-			function()
-				if affordable then
-					buyRemote:FireServer(id)
-				elseif cost and Ui.pressed() then
-					Ui.deny(Ui.pressed() :: GuiObject) -- too poor: red shake, low thud
-				end
+		local icon, color, title, nowText, nextText, nextColor = describe(id, data)
+		local card, button = UpgradeCard.make(cards, {
+			order = i,
+			color = color,
+			icon = icon,
+			title = title,
+			level = `Lv {level + 1}`,
+			lines = {
+				{ text = nowText },
+				if cost and nextText
+					-- phone cards fit two lines of ~17 letters: a long one drops the "Next: " (its color still says it)
+					then {
+						text = if Ui.small() and #nextText > 20 then nextText else `Next: {nextText}`,
+						color = nextColor or Ui.colors.muted,
+					}
+					else { text = "Top tier reached!", color = Ui.colors.accent },
+			},
+			price = cost and NumberFormat.short(cost),
+			priceIcon = "moneybag",
+			affordable = cost ~= nil and data.coins >= cost,
+			onBuy = function()
+				buyRemote:FireServer(id)
 			end,
-			{
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.new(0.84, -5, 0.5, 0),
-				Size = UDim2.new(0.3, 0, 0, 56),
-				Parent = row,
-			}
-		)
+		})
 		if not force and seenLevels[id] and level > seenLevels[id] then
-			celebrate(row, button, level)
+			celebrate(card, button, level)
 		end
 		seenLevels[id] = level
 	end
-
-	-- region completion: every region found = permanent coin bonus (more with its Secret)
-	local done, total = 0, 0
-	for _, egg in Eggs do
-		total += 1
-		done += if AnimalStats.regionStatus(data, egg.id) ~= "none" then 1 else 0
-	end
-	local summary = Ui.make("Frame", {
-		BackgroundColor3 = Ui.colors.panel,
-		Size = UDim2.new(1, -10, 0, 62),
-		LayoutOrder = 10,
-		Parent = list,
-	}, { Ui.corner(12), Ui.stroke(Ui.colors.accent, 2) })
-	Ui.label(`🏝️ Regions completed: {done}/{total}  =  +{pct(AnimalStats.regionBonus(data))}% coins forever`, {
-		Position = UDim2.fromOffset(10, 4),
-		Size = UDim2.new(1, -20, 0, 28),
-		TextColor3 = Ui.colors.accent,
-		Parent = summary,
-	})
-	Ui.label(
-		`Find every fish in a region: +{pct(Aquarium.regionBonus.complete)}%. Its Secret too: +{pct(
-			Aquarium.regionBonus.secret
-		)}% more.`,
-		{
-			Position = UDim2.fromOffset(10, 34),
-			Size = UDim2.new(1, -20, 0, 22),
-			TextColor3 = Ui.colors.muted,
-			Parent = summary,
-		}
-	)
-	Ui.button("🎲 Catch odds", Color3.fromHex("#36C5C5"), EggPanel.open, {
-		Size = UDim2.new(0.4, 0, 0, 48),
-		LayoutOrder = 11,
-		Parent = list,
-	})
 end
 
 local AquariumPanel = {}
 
 function AquariumPanel.open()
-	local _, content = Ui.panel(screen, "🐠 MY AQUARIUM", function()
+	local frame, content = Ui.panel(screen, "MY AQUARIUM", function()
 		openContent = nil
 	end, Color3.fromHex("#36C5C5"))
+	-- the fish-bowl art in front of the title (Ui.panel takes text only)
+	local header = frame:FindFirstChild("Header")
+	local title = header and header:FindFirstChildWhichIsA("TextLabel")
+	if header and title then
+		local icon = Ui.icon("aquarium", 44)
+		icon.Position = UDim2.fromOffset(36, 30)
+		icon.ZIndex = 2
+		icon.Parent = header
+		title.Position = UDim2.fromOffset(66, 8)
+		title.Size = UDim2.new(1, -138, 0, 44)
+	end
+	UpgradeCard.widen(frame)
 	openContent = content
 	render(true)
 end

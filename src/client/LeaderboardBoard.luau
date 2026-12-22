@@ -1,17 +1,15 @@
 --!strict
--- Top-10 gold board (part "LeaderboardBoard", +Z face) and the #1 podium ("PodiumAnchor") with that player's
--- best-earning animal. Reads ReplicatedStorage.LeaderboardTop: StringValue, JSON array best first,
--- { rank, userId, name, gold, species?, variant?, income? }. Missing or empty -> "Be the first!" rows.
+-- Global top-10 boards (SurfaceGuis) on the two signs behind the AFK pond. Each board reads a ReplicatedStorage
+-- StringValue (LeaderboardService): JSON array best first, { rank, userId, name, gold, odds?, oddsSpecies? }.
+-- Missing or empty -> "Be the first!" rows. The parts face Enum.NormalId[part:GetAttribute("Face")], else Front.
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
-local AnimalBuilder = require(ReplicatedStorage.Shared.Visual.AnimalBuilder)
+local Icons = require(script.Parent.Icons)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
-local Shines = require(ReplicatedStorage.Shared.Config.Shines)
 local Species = require(ReplicatedStorage.Shared.Config.Species)
 
 local ROWS = 10
@@ -29,15 +27,12 @@ type Entry = {
 	userId: number?,
 	name: string?,
 	gold: number?,
-	species: string?,
-	variant: string?,
-	income: number?,
+	odds: number?,
+	oddsSpecies: string?,
 }
 
 local headshots: { [number]: string } = {}
-local rows: { { chip: TextLabel, face: ImageLabel, name: TextLabel, gold: TextLabel } } = {}
-local podium: { model: Model?, key: string, nameLabel: TextLabel?, animalLabel: TextLabel? } = { key = "" }
-local anchor: BasePart? = nil
+type Row = { chip: TextLabel, face: ImageLabel, name: TextLabel, sub: TextLabel, gold: TextLabel }
 
 local function label(parent: Instance, props: { [string]: any }): TextLabel
 	local l = Instance.new("TextLabel")
@@ -62,9 +57,10 @@ local function corner(parent: Instance, r: number)
 	c.Parent = parent
 end
 
-local function buildBoard(board: BasePart)
+local function buildBoard(board: BasePart, title: string, icon: string, side: Enum.NormalId): { Row }
+	local rows: { Row } = {}
 	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Back -- +Z, toward the shore
+	gui.Face = side
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
 	gui.PixelsPerStud = 40
 	gui.Parent = board
@@ -79,10 +75,15 @@ local function buildBoard(board: BasePart)
 	grad.Color = ColorSequence.new(Color3.fromHex("#3B2D5E"), Color3.fromHex("#1F1736"))
 	grad.Parent = bg
 
+	local art = Icons.make(icon, 64)
+	art.Size = UDim2.fromScale(0.11, 0.11)
+	art.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	art.Position = UDim2.fromScale(0.04, 0.015)
+	art.Parent = bg
 	label(bg, {
-		Size = UDim2.fromScale(0.9, 0.11),
-		Position = UDim2.fromScale(0.05, 0.015),
-		Text = "TOP 10 RICHEST",
+		Size = UDim2.fromScale(0.74, 0.11),
+		Position = UDim2.fromScale(0.2, 0.015),
+		Text = title,
 		TextColor3 = GOLD,
 	})
 
@@ -133,14 +134,21 @@ local function buildBoard(board: BasePart)
 			Position = UDim2.fromScale(0.2, 0.19),
 			TextXAlignment = Enum.TextXAlignment.Left,
 		})
+		local sub = label(row, { -- species of the luckiest catch, under the value
+			Size = UDim2.fromScale(0.3, 0.32),
+			Position = UDim2.fromScale(0.68, 0.64),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = "",
+		})
 		local gold = label(row, {
 			Size = UDim2.fromScale(0.3, 0.62),
 			Position = UDim2.fromScale(0.68, 0.19),
 			TextXAlignment = Enum.TextXAlignment.Right,
 			TextColor3 = GOLD,
 		})
-		rows[i] = { chip = chip, face = face, name = name, gold = gold }
+		rows[i] = { chip = chip, face = face, name = name, sub = sub, gold = gold }
 	end
+	return rows
 end
 
 local function headshot(userId: number, img: ImageLabel)
@@ -160,13 +168,24 @@ local function headshot(userId: number, img: ImageLabel)
 	end)
 end
 
-local function applyRows(list: { Entry })
+local function speciesName(id: string?): string
+	local sp = if id then (Species :: any)[id] else nil
+	return if sp then sp.name else ""
+end
+
+-- field: the Entry value shown ("gold" or "odds").
+local function applyRows(rows: { Row }, list: { Entry }, field: string)
 	for i = 1, ROWS do
 		local e, r = list[i], rows[i]
 		if e and e.name then
 			r.name.Text = e.name
 			r.name.TextTransparency = 0
-			r.gold.Text = NumberFormat.short(e.gold or 0)
+			local v = (e :: any)[field] or 0
+			local odds = field == "odds"
+			r.gold.Text = if odds then `1 in {NumberFormat.odds(v)}` else NumberFormat.short(v)
+			r.gold.Size = UDim2.fromScale(0.3, if odds then 0.5 else 0.62)
+			r.gold.Position = UDim2.fromScale(0.68, if odds then 0.08 else 0.19)
+			r.sub.Text = if odds then speciesName(e.oddsSpecies) else ""
 			r.face.Visible = true
 			if e.userId then
 				headshot(e.userId, r.face)
@@ -175,107 +194,20 @@ local function applyRows(list: { Entry })
 			r.name.Text = "Be the first!"
 			r.name.TextTransparency = 0.45
 			r.gold.Text = ""
+			r.sub.Text = ""
 			r.face.Visible = false
 		end
 	end
 end
 
-local function clearAnimal()
-	if podium.model then
-		podium.model:Destroy()
-		podium.model = nil
-	end
-end
-
-local function applyPodium(e: Entry?)
-	local a = anchor
-	if a == nil then
-		return
-	end
-	local sp = if e and e.species then (Species :: any)[e.species] else nil
-	local key = if e and sp then `{e.userId}|{e.species}|{e.variant}` else ""
-	if podium.nameLabel then
-		podium.nameLabel.Text = if e and e.name then `👑 {e.name}` else "👑 ???"
-	end
-	if podium.animalLabel then
-		podium.animalLabel.Text = if e and sp
-			then `{sp.name}  earns {NumberFormat.short(e.income or 0)}/s`
-			else "Nobody yet!"
-	end
-	if key == podium.key then
-		return
-	end
-	podium.key = key
-	clearAnimal()
-	if key == "" or e == nil then
-		return
-	end
-	local ok, model = pcall(function()
-		local m = AnimalBuilder.build(e.species :: string, 1, nil)
-		local shine = e.variant
-		if shine and shine ~= "Normal" and shine ~= "None" then
-			local known = false
-			for _, s in Shines do
-				known = known or s.id == shine
-			end
-			if known then
-				AnimalBuilder.applyShine(m, shine)
-			end
-		end
-		return m
-	end)
-	if not ok or model == nil then
-		return
-	end
-	local m = model :: Model
-	local size = m:GetExtentsSize()
-	m:ScaleTo(m:GetScale() * 4.5 / math.max(size.X, size.Y, size.Z, 0.1))
-	for _, p in m:GetDescendants() do
-		if p:IsA("BasePart") then
-			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
-		end
-	end
-	m.Parent = Workspace
-	podium.model = m
-end
-
-local function buildPodium(a: BasePart)
-	anchor = a
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(11, 4)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 5.5, 0)
-	gui.MaxDistance = 120
-	gui.Adornee = a -- unrotated
-	gui.Parent = a
-	podium.nameLabel = label(gui, {
-		Size = UDim2.fromScale(1, 0.5),
-		TextColor3 = GOLD,
-		Text = "👑 ???",
-	})
-	podium.animalLabel = label(gui, {
-		Size = UDim2.fromScale(1, 0.4),
-		Position = UDim2.fromScale(0, 0.55),
-		Text = "Nobody yet!",
-	})
-	RunService.Heartbeat:Connect(function()
-		local m = podium.model
-		if m and m.Parent then
-			local t = os.clock()
-			m:PivotTo(CFrame.new(a.Position + Vector3.new(0, math.sin(t * 2) * 0.35, 0)) * CFrame.Angles(0, t * 0.8, 0))
-		end
-	end)
-end
-
-local function refresh(sv: StringValue?)
-	local list: { Entry } = {}
-	if sv and sv.Value ~= "" then
+local function decode(sv: Instance?): { Entry }
+	if sv and sv:IsA("StringValue") and sv.Value ~= "" then
 		local ok, decoded = pcall(HttpService.JSONDecode, HttpService, sv.Value)
 		if ok and type(decoded) == "table" then
-			list = decoded :: any
+			return decoded :: any
 		end
 	end
-	applyRows(list)
-	applyPodium(list[1])
+	return {}
 end
 
 local function waitFor(name: string): Instance
@@ -287,21 +219,47 @@ local function waitFor(name: string): Instance
 	return x
 end
 
-task.spawn(function()
-	buildBoard(waitFor("LeaderboardBoard") :: BasePart)
-	buildPodium(waitFor("PodiumAnchor") :: BasePart)
-	local sv = ReplicatedStorage:FindFirstChild("LeaderboardTop")
-	refresh(sv :: StringValue?)
-	-- the server value may appear after us
+-- Calls fn(list) now and whenever the server value changes (it may appear after us).
+local function watch(valueName: string, fn: ({ Entry }) -> ())
+	local sv = ReplicatedStorage:FindFirstChild(valueName)
+	fn(decode(sv))
 	if sv == nil then
-		sv = ReplicatedStorage:WaitForChild("LeaderboardTop", 30)
+		sv = ReplicatedStorage:WaitForChild(valueName, 30)
 	end
 	if sv and sv:IsA("StringValue") then
 		sv.Changed:Connect(function()
-			refresh(sv)
+			fn(decode(sv))
 		end)
-		refresh(sv)
+		fn(decode(sv))
 	end
-end)
+end
+
+local function faceOf(part: Instance): Enum.NormalId
+	local attr = part:GetAttribute("Face")
+	if type(attr) == "string" then
+		local ok, f = pcall(function()
+			return (Enum.NormalId :: any)[attr]
+		end)
+		if ok and typeof(f) == "EnumItem" then
+			return f :: any
+		end
+	end
+	return Enum.NormalId.Front
+end
+
+-- part, title, icon (Icons name), StringValue, shown field
+local BOARDS = {
+	{ "BoardTopMoney", "TOP MONEY", "moneybag", "LeaderboardTop", "gold" },
+	{ "BoardLuckiest", "LUCKIEST ANIMAL", "luck", "LeaderboardLuckiest", "odds" },
+}
+for _, b in BOARDS do
+	task.spawn(function()
+		local part = waitFor(b[1]) :: BasePart
+		local rows = buildBoard(part, b[2], b[3], faceOf(part))
+		watch(b[4], function(list)
+			applyRows(rows, list, b[5])
+		end)
+	end)
+end
 
 return {}

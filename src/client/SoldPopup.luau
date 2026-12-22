@@ -1,6 +1,6 @@
 --!strict
--- Sell-all payoff: a big center card "SOLD 12 FISH" + "+💰 4.2K" counting up, a ring of coins bursting out and a pop.
--- Fires on the server's SoldFish { count, coins } (My Fish SELL EXTRA and the sell stand). Total ~1.6 s, never blocks
+-- Sell-all payoff: a big center card "SOLD 12 FISH" + "+4.2K" (money bag icon) counting up, a ring of coins bursting out and a pop.
+-- Fires on the server's SoldFish { count, coins, bagFull? } (My Fish SELL EXTRA and the sell stand). Total ~1.6 s, never blocks
 -- input. A newer sale replaces the card. Reduced motion: no burst, the card just fades in and out.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -35,7 +35,7 @@ local function burst(parent: Instance, n: number)
 	end
 end
 
-local function show(count: number, coins: number)
+local function show(count: number, coins: number, bagFull: boolean?)
 	if current then
 		current:Destroy()
 	end
@@ -60,25 +60,26 @@ local function show(count: number, coins: number)
 		Parent = pop,
 	}, { Ui.corner(22), Ui.stroke(Ui.colors.accent, 5), Ui.shine() })
 	local plateScale = Ui.make("UIScale", { Scale = if calm then 1 else 0.5, Parent = plate })
-	Ui.label(`SOLD {count} FISH`, {
+	Ui.label(if bagFull then `BAG FULL: SOLD {count}` else `SOLD {count} FISH`, {
 		Position = UDim2.fromOffset(14, 10),
 		Size = UDim2.new(1, -28, 0, 40),
 		ZIndex = 3,
 		Parent = plate,
 	})
-	local amount = Ui.label("+💰 0", {
+	local amount = Ui.label("+0", {
 		Position = UDim2.fromOffset(14, 56),
 		Size = UDim2.new(1, -28, 0, 80),
 		TextColor3 = Ui.colors.money,
 		ZIndex = 3,
 		Parent = plate,
 	})
+	Ui.leadIcon(amount, "moneybag")
 	local amountStroke = amount:FindFirstChildOfClass("UIStroke") :: UIStroke
 	amountStroke.Thickness = 4
 
 	Sfx.play("pop", 1.15)
 	if calm then
-		amount.Text = `+💰 {NumberFormat.short(coins)}`
+		amount.Text = `+{NumberFormat.short(coins)}`
 		TweenService:Create(card, TweenInfo.new(0.1), { GroupTransparency = 0 }):Play()
 	else
 		TweenService:Create(plateScale, TweenInfo.new(0.3, Enum.EasingStyle.Back), { Scale = 1 }):Play()
@@ -89,7 +90,7 @@ local function show(count: number, coins: number)
 			while card.Parent do
 				local t = math.min(1, (os.clock() - start) / 0.7)
 				local eased = 1 - (1 - t) * (1 - t)
-				amount.Text = `+💰 {NumberFormat.short(math.floor(coins * eased))}`
+				amount.Text = `+{NumberFormat.short(math.floor(coins * eased))}`
 				if os.clock() - lastTick > 0.07 and t < 1 then
 					lastTick = os.clock()
 					Sfx.play("tick", 1.3 + eased * 0.5)
@@ -119,7 +120,7 @@ end
 local remote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SoldFish") :: RemoteEvent
 remote.OnClientEvent:Connect(function(info: any)
 	if typeof(info) == "table" and typeof(info.count) == "number" and typeof(info.coins) == "number" then
-		show(info.count, info.coins)
+		show(info.count, info.coins, info.bagFull == true)
 	end
 end)
 

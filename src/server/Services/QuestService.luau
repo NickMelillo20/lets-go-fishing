@@ -12,7 +12,7 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Cosmetics = require(ReplicatedStorage.Shared.Config.Cosmetics)
 local Economy = require(ReplicatedStorage.Shared.Config.Economy)
 local DataService = require(script.Parent.DataService)
-local ZooService = require(script.Parent.ZooService)
+local AquariumService = require(script.Parent.AquariumService)
 local Net = require(script.Parent.Parent.Net)
 
 -- New UTC day: snapshot stats as the quest baseline and clear claims. Returns true if it rolled.
@@ -116,7 +116,7 @@ local function onClaimAchievement(player: Player, id: string)
 	data.achievements[id] = true
 	give(player, data, q, "Achievement")
 	if q.decoration then
-		ZooService.refresh(player)
+		AquariumService.refresh(player)
 	end
 end
 
@@ -132,7 +132,7 @@ local function onClaimMilestone(player: Player, k: number)
 			local reward = AnimalStats.milestoneReward(m)
 			give(player, data, reward, `🏆 {AnimalStats.milestoneAt(m)} discoveries`)
 			if reward.decoration then
-				ZooService.refresh(player)
+				AquariumService.refresh(player)
 			end
 		end
 	end

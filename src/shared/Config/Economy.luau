@@ -23,11 +23,11 @@ return {
 				5000,
 				15000,
 				30000,
-				75000,
-				200000,
-				500000,
 				2500000,
 				4000000,
+				5000000,
+				6500000,
+				7500000,
 				9500000,
 				20000000,
 				25000000,
@@ -212,11 +212,11 @@ return {
 		{ id = "Cork", name = "Cork Rod", price = 5000, luck = 20, real = 1.25 },
 		{ id = "Brass", name = "Brass Rod", price = 10000, luck = 25, real = 1.3 },
 		{ id = "Driftwood", name = "Driftwood Rod", price = 25000, luck = 30, real = 1.35 },
-		{ id = "Fiberglass", name = "Fiberglass Rod", price = 50000, luck = 35, real = 1.4 },
-		{ id = "Seaglass", name = "Seaglass Rod", price = 100000, luck = 40, real = 1.45 },
-		{ id = "Carbon", name = "Carbon Rod", price = 200000, luck = 45, real = 1.5 },
-		{ id = "Coral", name = "Coral Rod", price = 500000, luck = 50, real = 1.75 },
-		{ id = "Tidecaller", name = "Tidecaller Rod", price = 4000000, luck = 55, real = 2 },
+		{ id = "Fiberglass", name = "Fiberglass Rod", price = 250000, luck = 35, real = 1.4 },
+		{ id = "Seaglass", name = "Seaglass Rod", price = 2500000, luck = 40, real = 1.45 },
+		{ id = "Carbon", name = "Carbon Rod", price = 5000000, luck = 45, real = 1.5 },
+		{ id = "Coral", name = "Coral Rod", price = 7500000, luck = 50, real = 1.75 },
+		{ id = "Tidecaller", name = "Tidecaller Rod", price = 10000000, luck = 55, real = 2 },
 		{ id = "Pearl", name = "Pearl Rod", price = 15000000, luck = 60, real = 2.25 },
 		{ id = "Riptide", name = "Riptide Rod", price = 70000000, luck = 65, real = 2.5 },
 		{ id = "Storm", name = "Storm Rod", price = 600000000, luck = 70, real = 2.75 },
@@ -337,8 +337,11 @@ return {
 
 	-- Super Lucky Cast token (daily quests, streak day 7, Robux): one cast at x luck, x shine chance.
 	superCast = { luck = 5, shine = 3 },
-	-- Prismatic Egg token (Robux): the next cast's catch is Prismatic (species is a normal roll), income x bonus on top.
-	prismaticEgg = { bonus = 2 },
+	-- Prismatic Egg (Robux): hatched on demand, a Prismatic animal of your deepest region, income x bonus on top.
+	-- A real server roll (Genetics.premiumEntries / luckyEntries): your luck x `luck`, only among the region's top
+	-- `topTiers` tiers and never its most common tier (unless fewer than `minTiers` would be left); size and tag:
+	-- nothing under Normal / Good, everything above them x `luck`. gap: s between two hatches (server).
+	prismaticEgg = { bonus = 5, luck = 10, topTiers = 3, minTiers = 2, gap = 1 },
 	-- New players: a sure Shiny by catch `sure` (or on their first Super Lucky Cast).
 	firstShiny = { sure = 6 },
 	-- Fishing: a still underwater view per region. Fish swim in from one side and out of the other until you tap
@@ -385,7 +388,13 @@ return {
 	-- (user call 2026-12-20): pocket change for a duplicate, never worth more than keeping a fish in the tank.
 	sell = { seconds = 1.5, min = 5 },
 
-	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return
+	-- Bag (fish not in the tank) holds at most `max` fish, so saves stay far under the 4 MB DataStore limit and
+	-- DataSync stays small (an AFK player who never sells reached ~24K fish). Past the limit the server auto-sells
+	-- the new catch at Economy.sell price, unless it is a new Index entry or earns more than the bag's worst fish (equal income: rarer): then
+	-- the bag's worst fish (Formulas.sellAll order, never a tank fish) is auto-sold to make room.
+	bag = { max = 500 },
+
+	offline = { ratio = 0.25, capSeconds = 8 * 3600 }, -- at most 2 h of income per return (user kept 25%, 2026-12-21)
 
 	luck = { cap = 15 },
 

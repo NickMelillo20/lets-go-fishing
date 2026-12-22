@@ -9,7 +9,7 @@ return function(test)
 		assert(Starter.forcedOrder(1, 0, 0.9) == nil)
 	end)
 
-	test("starter: after a Mythic+ catch nothing is forced", function()
+	test("starter: after an Epic+ catch nothing is forced", function()
 		assert(Starter.forcedOrder(1, 1, 0) == nil and Starter.forcedOrder(40, 2, 0) == nil)
 	end)
 end

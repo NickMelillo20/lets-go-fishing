@@ -7,7 +7,9 @@ local AnimalStats = require(script.Parent.AnimalStats)
 local Economy = require(Shared.Config.Economy)
 local Quests = require(Shared.Config.Quests)
 local Shop = require(Shared.Config.Shop)
+local Rarities = require(Shared.Config.Rarities)
 local Formulas = require(Shared.Util.Formulas)
+local Genetics = require(Shared.Util.Genetics)
 local Playtime = require(Shared.Util.Playtime)
 
 local DAY = 86400
@@ -56,6 +58,16 @@ function Progress.luckBonus(data: any, now: number, passLuck: number, eventLuck:
 		* AnimalStats.collectionLuck(data)
 		* AnimalStats.plantLuck(data)
 		* eventLuck
+end
+
+-- Prismatic Egg: the region and tier table one hatch rolls on right now (your deepest region, your cast luck x
+-- luckBonus x Economy.prismaticEgg.luck). One source for the server's roll (HatchService.prismaticCandidate) and
+-- the odds on the shop card (ShopPanel). luckBonus = Progress.luckBonus(...).
+function Progress.prismaticEggEntries(data: any, luckBonus: number): (any, { Genetics.Entry }, number)
+	local cfg = Economy.prismaticEgg
+	local egg = AnimalStats.eggAt(data.reach)
+	local luck = AnimalStats.castLuck(data, AnimalStats.fishingDepth(data, egg.id)) * luckBonus * cfg.luck
+	return egg, Genetics.premiumEntries(Rarities, egg.rarityWeights, luck, cfg.topTiers, cfg.minTiers), luck
 end
 
 -- Adds each granted boost's seconds on top of any time left.
@@ -180,10 +192,9 @@ function Progress.incomeCoins(data: any, seconds: number?, min: number?): number
 	return math.floor(math.max(min or 0, AnimalStats.playerRate(data) * (seconds or 0)))
 end
 
--- Coins a reward pays (quest, achievement, milestone, daily): income-scaled + flat, rounded to end in 0 or 5.
+-- Coins a reward pays (quest, achievement, milestone, daily): income-scaled (capped by maxCoins) + flat, nice-rounded.
 function Progress.rewardCoins(data: any, r: any): number
-	local coins = if r.coinSeconds or r.minCoins then Progress.incomeCoins(data, r.coinSeconds, r.minCoins) else 0
-	return Formulas.niceRound(coins + (r.coins or 0))
+	return Formulas.rewardCoins(AnimalStats.playerRate(data), r)
 end
 
 local items: { [string]: any } = {}

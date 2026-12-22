@@ -3,10 +3,12 @@
 -- two shell halves with a zig-zag seam, wave bands, a starfish, a coral crown, a glowing core and hidden crack lines. Used as the dive lure and the hatch egg in the reveal.
 -- egg:idle(now, shake, calm) bobs, sways, spins and squashes it; egg:crack(0..1) shows the cracks;
 -- egg:setQuality(shine) dresses it for the egg's quality roll (plain / gold Shiny / rainbow Prismatic).
+-- EggModel.new(color, { galaxy = true }) is the bought Prismatic Egg: a dark space shell with a nebula arm, stars and a rainbow rim.
 -- egg:pop(layer, power, calm) hides it and throws shell shards out (callers add flash/rings/sound).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local ContentProvider = game:GetService("ContentProvider")
 
 local Ui = require(script.Parent.Ui)
@@ -48,6 +50,7 @@ export type Egg = {
 	core: Part, -- the light inside
 	cracks: { Part },
 	seed: number,
+	galaxy: boolean, -- the Prismatic Egg look: setColor / setQuality leave the shell alone
 }
 
 task.spawn(function() -- the first egg must not pop in piece by piece
@@ -57,11 +60,103 @@ end)
 local EggModel = {}
 EggModel.__index = EggModel
 
--- holderProps: AnchorPoint/Position/Size/ZIndex/Parent of the (transparent) holder frame.
+-- The Prismatic Egg (assets/robux/prismaticEgg.png): dark indigo shell, a nebula arm winding round it, star specks,
+-- a purple-pink light and a rainbow rim. It paints itself, because the hatch poses the parts by hand and never
+-- calls idle(); the loop ends when the model is destroyed. Reduced motion: painted once, no loop.
+local function galaxy(self: any, model: Model)
+	self.galaxy = true
+	self.quality = "Galaxy"
+	self.color = Color3.fromRGB(150, 90, 255) -- shards and shockwave
+	self.core.Color = Color3.fromRGB(255, 200, 255)
+	local arm: { BasePart } = {}
+	local count = 14 -- 1.5 turns from the base to the crown
+	local function point(i: number): Vector3
+		return onSurface(i * 0.673, -0.75 + i * 0.16, 0.05).Position
+	end
+	for i = 1, count do
+		local a, b = point(i - 1), point(i)
+		local mid = (a + b) / 2
+		local seg = Instance.new("Part")
+		seg.Name = "Nebula"
+		seg.Anchored, seg.CanCollide, seg.CanQuery, seg.CanTouch, seg.CastShadow = true, false, false, false, false
+		seg.Material = Enum.Material.Neon
+		seg.Size = Vector3.new(0.16 + 0.16 * math.sin(math.pi * i / count), 0.14, (b - a).Magnitude + 0.06)
+		seg.CFrame = CFrame.lookAt(mid, b, Vector3.new(mid.X, 0, mid.Z)) -- flat on the shell
+		seg.Parent = model
+		table.insert(arm, seg)
+		if mid.Y > 0.55 then -- above the seam: lifts off with the top
+			table.insert(self.top, seg)
+		end
+	end
+	for _, p in self.speckles do
+		p.Material = Enum.Material.Neon
+	end
+	for _, p in self.shell do
+		p.Reflectance = 0.15
+		local stars = Instance.new("ParticleEmitter")
+		stars.Name = "Stars"
+		stars.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		stars.Shape = Enum.ParticleEmitterShape.Sphere
+		stars.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+		stars.Rate = 5
+		stars.Lifetime = NumberRange.new(0.7, 1.3)
+		stars.Speed = NumberRange.new(0)
+		stars.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.5, 0.5),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		stars.Color = ColorSequence.new(Color3.fromRGB(235, 225, 255))
+		stars.LightEmission = 1
+		stars.LockedToPart = true
+		stars.ZOffset = 0.4
+		stars.Parent = p
+	end
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(210, 120, 255), 14, 1.5, false
+	light.Parent = self.core
+	local rim = Instance.new("Highlight")
+	rim.FillTransparency = 1
+	rim.DepthMode = Enum.HighlightDepthMode.Occluded
+	rim.Parent = model
+
+	local function paint(t: number)
+		for i, p in self.shell do
+			p.Color = Color3.fromHSV(0.7 + 0.05 * math.sin(t * 0.6 + i), 0.8, 0.36)
+		end
+		for i, p in self.speckles do
+			p.Color = Color3.fromHSV(0.71 + 0.21 * math.sin(i * 2 + t * 0.5), 0.6, 1)
+		end
+		for i, seg in arm do -- teal, blue, violet, pink running up the arm: it looks like it turns
+			seg.Color = Color3.fromHSV(0.71 + 0.21 * math.sin(i * 0.55 - t * 1.2), 0.7, 1)
+		end
+		rim.OutlineColor = Color3.fromHSV((t * 0.25) % 1, 0.8, 1)
+	end
+	paint(self.seed)
+	if Ui.calm() then
+		return
+	end
+	local conn: RBXScriptConnection
+	conn = RunService.Heartbeat:Connect(function()
+		if model.Parent == nil then
+			conn:Disconnect()
+			return
+		end
+		paint(os.clock() + self.seed)
+	end)
+	model.Destroying:Once(function()
+		conn:Disconnect()
+	end)
+end
+
+-- holderProps: AnchorPoint/Position/Size/ZIndex/Parent of the (transparent) holder frame,
+-- plus galaxy = true for the Prismatic Egg look.
 function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 	local holder = Ui.make("Frame", { BackgroundTransparency = 1 })
 	for k, v in holderProps do
-		(holder :: any)[k] = v
+		if k ~= "galaxy" then
+			(holder :: any)[k] = v
+		end
 	end
 	local vp = Ui.make("ViewportFrame", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -87,6 +182,7 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 		top = {},
 		cracks = {},
 		seed = math.random() * 10,
+		galaxy = false,
 	}, EggModel) :: any
 
 	for _, part in (ReplicatedStorage:WaitForChild("AnimalModels"):WaitForChild("Egg") :: Model):GetChildren() do
@@ -130,6 +226,9 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 	end
 	model.Parent = vp
 	self:setColor(color)
+	if holderProps.galaxy then
+		galaxy(self, model)
+	end
 
 	local cam = Ui.make("Camera", { FieldOfView = 30, Parent = vp })
 	cam.CFrame = CFrame.lookAt(CENTER + Vector3.new(0, 0.6, -8), CENTER)
@@ -138,6 +237,9 @@ function EggModel.new(color: Color3, holderProps: { [string]: any }): Egg
 end
 
 function EggModel.setColor(self: Egg, color: Color3)
+	if self.galaxy then
+		return
+	end
 	self.color = color
 	for _, p in self.shell do
 		p.Color = color
@@ -155,6 +257,10 @@ function EggModel.setQuality(self: Egg, shine: string)
 	local tier = AnimalStats.shine[shine]
 	self.quality = if tier and tier.indexAs == "Prismatic" then "Prismatic" else shine -- rainbow tiers
 	self.band = AnimalBuilder.HUES[shine]
+	if self.galaxy then
+		self.quality = "Galaxy" -- not "Prismatic": that would repaint the shell rainbow
+		return
+	end
 	if shine == "None" or tier == nil then
 		return
 	end

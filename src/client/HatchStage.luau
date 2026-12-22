@@ -149,6 +149,7 @@ local function vignette(screen: ScreenGui): Frame
 end
 
 local HatchStage = {}
+local playing = 0
 
 local function perform(result: any, undo: { () -> () })
 	local player = Players.LocalPlayer
@@ -191,7 +192,7 @@ local function perform(result: any, undo: { () -> () })
 		table.insert(steps, {
 			name = shine.name:upper(),
 			color = shineColor,
-			mult = shine.oneIn,
+			mult = if result.prismaticEgg then 1 else shine.oneIn, -- a Prismatic Egg: certain, not in its odds
 			quality = shineId, -- the egg takes its look
 			extra = true,
 			grow = 0.1,
@@ -556,7 +557,8 @@ local function perform(result: any, undo: { () -> () })
 	-- 1. the egg drops in and slams into the ground
 	local eggColor = Color3.fromHex("#FFF1D6") -- plain, not the region color: that could be the color of a tag
 	if not skipped then
-		local lure = EggModel.new(eggColor, {})
+		-- a bought Prismatic Egg is the galaxy egg (EggModel keeps its surface through setColor / setQuality)
+		local lure = EggModel.new(eggColor, { galaxy = result.prismaticEgg == true })
 		local shell = lure.model
 		shell.Parent = folder
 		lure.holder:Destroy()
@@ -905,8 +907,8 @@ local function perform(result: any, undo: { () -> () })
 	-- 7. it's yours: burst and a light pillar in the rarity color
 	landedAt = os.clock()
 	under.Text = `<font color="{hex(rarityColor)}">{animal.rarity:upper()}</font>`
-	local function line(text: string, y: number, h: number, color: Color3, dy: number?)
-		Ui.label(text, {
+	local function line(text: string, y: number, h: number, color: Color3, dy: number?): TextLabel
+		return Ui.label(text, {
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.5, 0, y, dy or 0),
 			Size = UDim2.fromScale(0.5, h),
@@ -921,7 +923,12 @@ local function perform(result: any, undo: { () -> () })
 	-- an excess catch (a duplicate, or worse than every fish in a full tank): SELL it here, next to KEEP (the old OK). A sold fish
 	-- does not go home (HoldFish.start skips result.sold): the player stays on the dock, ready to cast again.
 	local data = State.data
-	local choosing = result.uid ~= nil and data ~= nil and Progress.isExcess(data, animal, result.uid)
+	-- autoSold: the bag was full, the server already sold it. No KEEP / SELL, and nothing to carry home
+	local choosing = not result.autoSold
+		and not result.prismaticEgg -- hatched in a row (CastGame): no KEEP / SELL stop in between
+		and result.uid ~= nil
+		and data ~= nil
+		and Progress.isExcess(data, animal, result.uid)
 	local lift = if choosing then -34 else 0 -- room for the KEEP / SELL row under the numbers
 	line(`+{NumberFormat.short(AnimalStats.income(animal))}/s`, 0.79, 0.07, Ui.colors.money, lift)
 	if result.oneIn and result.oneIn > 1 then
@@ -947,6 +954,13 @@ local function perform(result: any, undo: { () -> () })
 		slam.Scale = 1
 	end
 	hint.Text = Ui.prompt("CLICK TO CONTINUE", "PRESS A TO CONTINUE", "TAP TO CONTINUE")
+	if result.autoSold then
+		result.sold = true -- HoldFish.start skips it: the player stays where they are
+		Ui.leadIcon(
+			line(`BAG FULL: SOLD  +{NumberFormat.short(Progress.sellPrice(animal))}`, 0.9, 0.05, Ui.colors.money),
+			"moneybag"
+		)
+	end
 	if choosing then
 		local price = Progress.sellPrice(animal)
 		local at = UDim2.new(0.5, 0, 1, -48) -- burst point: the row's middle
@@ -1000,7 +1014,7 @@ local function perform(result: any, undo: { () -> () })
 			Sfx.play("tick", 1.8)
 			Fx.shockwave(screen, at, Ui.colors.money, 700)
 			Fx.sparks(screen, at, Ui.colors.money, 24, 300)
-			line(`SOLD  +💰{NumberFormat.short(price)}`, 1, 0.07, Ui.colors.money, -48)
+			Ui.leadIcon(line(`SOLD  +{NumberFormat.short(price)}`, 1, 0.07, Ui.colors.money, -48), "moneybag")
 			task.delay(0.7, function()
 				closed = true
 			end)
@@ -1008,14 +1022,15 @@ local function perform(result: any, undo: { () -> () })
 		Ui.button(Ui.prompt("KEEP", "Ⓐ KEEP", "KEEP"), Ui.colors.blue, function()
 			closed = true
 		end, { Size = UDim2.fromScale(0.38, 1), LayoutOrder = 1, Parent = row })
-		local sellText = `SELL 💰{NumberFormat.short(price)}`
-		Ui.button(Ui.prompt(sellText, "Ⓧ " .. sellText, sellText), Ui.colors.good, function()
+		local sellText = `SELL {NumberFormat.short(price)}`
+		local sellButton = Ui.button(Ui.prompt(sellText, "Ⓧ " .. sellText, sellText), Ui.colors.good, function()
 			task.spawn(sell)
 		end, {
 			Size = UDim2.fromScale(0.58, 1),
 			LayoutOrder = 2,
 			Parent = row,
 		})
+		Ui.buttonIcon(sellButton, "moneybag", 38)
 		table.insert(
 			conns,
 			UserInputService.InputBegan:Connect(function(input, processed)
@@ -1068,6 +1083,7 @@ end
 -- result: the server's { animal, oneIn, newDiscovery }. Yields until the reveal is over, then runs onClose behind the
 -- Cover (put the player where they belong there) and lifts it.
 function HatchStage.play(result: any, eggId: string, onClose: (() -> ())?)
+	playing += 1
 	if AnimalStats.egg[eggId] then
 		-- whatever happens on stage, the camera and the screens come back
 		local undo: { () -> () } = {}
@@ -1081,9 +1097,18 @@ function HatchStage.play(result: any, eggId: string, onClose: (() -> ())?)
 		end
 	end
 	if onClose then
-		onClose()
+		local ok, err = pcall(onClose)
+		if not ok then
+			warn(`[HatchStage] onClose: {err}`)
+		end
 	end
+	playing -= 1
 	Cover.hide(0.35)
+end
+
+-- True while a hatch (and its onClose, e.g. the trip home) is playing.
+function HatchStage.busy(): boolean
+	return playing > 0
 end
 
 return HatchStage

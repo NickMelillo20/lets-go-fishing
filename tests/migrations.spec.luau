@@ -41,7 +41,7 @@ return function(test)
 		assert(c.grade == "Good" and c.shine == "None")
 	end)
 
-	test("3 -> 4 drops species no longer in Config/Species, their tank slots, spots and index entries", function()
+	test("3 -> 4 parks species no longer in Config/Species; their tank slots, spots and index entries go", function()
 		local known = { Clownfish = true }
 		local out = Migrations.run({
 			schemaVersion = 3,
@@ -53,16 +53,17 @@ return function(test)
 		}, known)
 		assert(out and out.schemaVersion == Migrations.CURRENT)
 		assert(out.animals.a and out.animals.b == nil, "animals")
+		assert(out.lost.b.species == "Gone" and out.lost.a == nil, "parked, not deleted")
 		assert(#out.pens == 1 and out.pens[1] == "a", "pens")
 		assert(out.spots.a and out.spots.b == nil, "spots")
 		assert(out.discovered["Clownfish:None"] and out.discovered["Gone:None"] == nil, "index")
 		assert(out.stats.discoveries == 1, "discovery count")
 		-- a fresh-shaped save with nothing in it still loads
 		assert(Migrations.run({ schemaVersion = 3 }, known))
-		-- and the load-time prune returns what it dropped
+		-- and the load-time prune returns what it parked and dropped
 		local data = { animals = { x = { species = "Gone" } }, discovered = { ["Gone:None"] = true } }
 		local lostA, lostE = Migrations.pruneSpecies(data, known)
-		assert(lostA == 1 and lostE == 1 and next(data.animals) == nil)
+		assert(lostA == 1 and lostE == 1 and next(data.animals) == nil and data.lost.x.species == "Gone")
 	end)
 
 	test("4 -> 5 starts the equipped rod on the newest owned rod", function()
@@ -96,9 +97,96 @@ return function(test)
 		assert(out and out.schemaVersion == Migrations.CURRENT and out.prismaticEggs == 0)
 	end)
 
+	test("6 -> 7: rarest catch starts empty, other stats kept", function()
+		local out = Migrations.run({ schemaVersion = 6, stats = { hatches = 9 } })
+		assert(out and out.schemaVersion == Migrations.CURRENT)
+		assert(out.stats.bestOdds == 0 and out.stats.bestOddsSpecies == "" and out.stats.hatches == 9)
+		local bare = Migrations.run({ schemaVersion = 6 })
+		assert(bare and bare.stats.bestOdds == 0)
+	end)
+
+	test("7 -> 8: a bought first-hour offer stays bought under its new id", function()
+		local out = Migrations.run({ schemaVersion = 7, receipts = { ["offer:luckPack5"] = 5, ["123"] = 9 } })
+		assert(out and out.schemaVersion == Migrations.CURRENT)
+		assert(out.receipts["offer:superCast5Sale"] == 5 and out.receipts["offer:luckPack5"] == nil)
+		assert(out.receipts["123"] == 9)
+		local bare = Migrations.run({ schemaVersion = 7 })
+		assert(bare and bare.schemaVersion == Migrations.CURRENT and bare.receipts == nil)
+	end)
+
+	test("8 -> 9: adds the empty lost list and keeps every animal", function()
+		local out = Migrations.run({ schemaVersion = 8, animals = { a = { species = "Clownfish" } }, pens = { "a" } })
+		assert(out and out.schemaVersion == Migrations.CURRENT and next(out.lost) == nil)
+		assert(out.animals.a.species == "Clownfish" and out.pens[1] == "a")
+		local kept = Migrations.run({ schemaVersion = 8, lost = { z = { species = "Gone" } } })
+		assert(kept and kept.lost.z.species == "Gone", "an existing lost list is not reset")
+	end)
+
+	test("unknown species are parked in lost, with every field, and leave the tank", function()
+		local prismatic = { species = "Gone", shine = "Prismatic", bonus = 3, grade = "Godly", at = 5 }
+		local data = {
+			animals = { a = { species = "Clownfish" }, b = prismatic, c = { species = "Gone" } },
+			pens = { "b", "a" },
+			spots = { a = { x = 1, z = 2 }, b = { x = 0, z = 0 } },
+			lost = {},
+		}
+		local parked, _, restored = Migrations.pruneSpecies(data, { Clownfish = true })
+		assert(parked == 2 and restored == 0)
+		assert(data.lost.b == prismatic and data.lost.b.bonus == 3 and data.lost.c, "kept whole")
+		assert(data.animals.a and data.animals.b == nil and data.animals.c == nil)
+		assert(#data.pens == 1 and data.pens[1] == "a" and data.spots.b == nil and data.spots.a)
+	end)
+
+	test("a parked animal comes back into the bag when its species exists again", function()
+		local data = {
+			animals = { a = { species = "Clownfish" } },
+			pens = { "a" },
+			spots = { a = { x = 1, z = 2 } },
+			lost = { b = { species = "Gone", shine = "Prismatic" }, c = { species = "StillGone" } },
+		}
+		local parked, _, restored = Migrations.pruneSpecies(data, { Clownfish = true, Gone = true })
+		assert(parked == 0 and restored == 1)
+		assert(data.animals.b.shine == "Prismatic" and data.lost.b == nil, "restored")
+		assert(data.lost.c.species == "StillGone" and data.animals.c == nil, "still unknown: stays parked")
+		assert(#data.pens == 1 and data.spots.b == nil, "back in the bag, not in the tank")
+		-- a save with no animals table, and a uid that is taken: nothing is overwritten, nothing is dropped
+		local bare = { lost = { b = { species = "Gone" } } }
+		assert(select(3, Migrations.pruneSpecies(bare, { Gone = true })) == 1 and bare.animals.b)
+		local taken = { animals = { b = { species = "Clownfish" } }, lost = { b = { species = "Gone" } } }
+		assert(select(3, Migrations.pruneSpecies(taken, { Clownfish = true, Gone = true })) == 0)
+		assert(taken.animals.b.species == "Clownfish" and taken.lost.b.species == "Gone")
+	end)
+
+	test("park and restore change nothing more on repeat loads, and a round trip loses no animal", function()
+		local function count(t)
+			local n = 0
+			for _ in t do
+				n += 1
+			end
+			return n
+		end
+		local data = { animals = {}, pens = {}, spots = {}, lost = {} }
+		for i = 1, 600 do -- more than the bag limit: restore never drops
+			data.animals[`u{i}`] = { species = if i % 2 == 0 then "Gone" else "Clownfish", at = i }
+		end
+		local now, later = { Clownfish = true }, { Clownfish = true, Gone = true }
+		assert(Migrations.pruneSpecies(data, now) == 300)
+		for _ = 1, 3 do
+			local parked, _, restored = Migrations.pruneSpecies(data, now)
+			assert(parked == 0 and restored == 0 and count(data.animals) == 300 and count(data.lost) == 300)
+		end
+		assert(select(3, Migrations.pruneSpecies(data, later)) == 300)
+		for _ = 1, 3 do
+			local parked, _, restored = Migrations.pruneSpecies(data, later)
+			assert(parked == 0 and restored == 0 and count(data.animals) == 600 and next(data.lost) == nil)
+		end
+		assert(data.animals.u2.at == 2 and data.animals.u599.at == 599)
+	end)
+
 	test("a new save starts at the current version with 0 m of Reach", function()
 		local Template = require("../src/server/Data/Template")
 		local out = Migrations.run(Template)
 		assert(Template.schemaVersion == Migrations.CURRENT and out and out.reach == 0)
+		assert(type(Template.lost) == "table" and next(Template.lost) == nil, "the lost list starts empty")
 	end)
 end

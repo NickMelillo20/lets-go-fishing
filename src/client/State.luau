@@ -17,6 +17,19 @@ local State = {
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local dataSync = remotes:WaitForChild("DataSync") :: RemoteEvent
 dataSync.OnClientEvent:Connect(function(data)
+	if data.partial then
+		-- light sync (DataService.markLight): only these top-level keys changed; the rest of the last snapshot stays
+		local last = State.data
+		if last == nil then
+			return -- no snapshot yet: the first full one carries these values
+		end
+		local merged = table.clone(last) -- a new table per sync, as with a full snapshot
+		for key, value in data do
+			merged[key] = value
+		end
+		merged.partial = nil
+		data = merged
+	end
 	State.data = data
 	changed:Fire(data)
 end)

@@ -2,7 +2,8 @@
 -- "My Fish": drawer on the right. Top: the fish in your aquarium, best income first; PICK UP moves one to the bag.
 -- Under it: your bag, each fish with SELL <price> (fish that are not excess ask "SURE?" first: tap again within 3 s).
 -- Bottom: EQUIP BEST fills the aquarium with your best fish; SELL EXCESS sells every duplicate / not-worth-a-slot fish
--- (Progress.excessUids, the server's own rule). The whole collection is in the Inventory (ZooPanel).
+-- (Progress.excessUids, the server's own rule); with no excess it sells your worst bag fish instead (asks "SURE?").
+-- The whole collection is in the Inventory (InventoryPanel).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -123,6 +124,28 @@ local function sellButton(row: Frame, uid: string, a: any, excess: boolean)
 	end, props)
 end
 
+-- Bottom-right button: SELL n EXTRA while there is excess; else SELL <worst bag fish> (lowest income, not in
+-- the tank); else grey. Returns the uid a tap sells (nil = excess or nothing).
+local function showSellAll(b: TextButton, data: any): string?
+	local excess, total = Progress.excessUids(data), 0
+	for _, uid in excess do
+		total += Progress.sellPrice(data.animals[uid])
+	end
+	local bag = AnimalStats.bag(data) -- best first
+	local worst = bag[#bag]
+	if #excess > 0 then
+		b.Text, b.BackgroundColor3 = `SELL {#excess} EXTRA  {NumberFormat.short(total)}`, Ui.colors.orange
+	elseif worst then
+		local a = data.animals[worst]
+		b.Text = `SELL {AnimalStats.name(a)} +{NumberFormat.short(Progress.sellPrice(a))}`
+		b.BackgroundColor3 = Ui.colors.orange
+	else
+		b.Text, b.BackgroundColor3 = "BAG EMPTY", Ui.colors.panelLight
+	end
+	b:SetAttribute("BaseColor", b.BackgroundColor3)
+	return if #excess > 0 then nil else worst
+end
+
 local function render(force: boolean?)
 	local list, count, sellAll, data = openList, openCount, openSellAll, State.data
 	if list == nil or count == nil or sellAll == nil or data == nil then
@@ -157,11 +180,9 @@ local function render(force: boolean?)
 	end
 
 	-- the bag: everything not in the tank, best first (same order as the hotbar)
-	local excess, n, total = {}, 0, 0
+	local excess = {}
 	for _, uid in Progress.excessUids(data) do
-		n += 1
 		excess[uid] = true
-		total += Progress.sellPrice(data.animals[uid])
 	end
 	local order = #uids + 1
 	if #bag > 0 then
@@ -186,9 +207,7 @@ local function render(force: boolean?)
 		})
 	end
 
-	sellAll.Text = if n > 0 then `SELL {n} EXTRA  {NumberFormat.short(total)}` else "NO EXTRAS"
-	sellAll.BackgroundColor3 = if n > 0 then Ui.colors.orange else Ui.colors.panelLight
-	sellAll:SetAttribute("BaseColor", sellAll.BackgroundColor3)
+	showSellAll(sellAll, data)
 end
 
 local FishPanel = {}
@@ -244,13 +263,35 @@ function FishPanel.open()
 		Parent = content,
 	})
 	local sellAll: TextButton
+	local armedUntil, armedUid = 0, nil :: string?
 	sellAll = Ui.button("", Ui.colors.orange, function()
 		local data = State.data
-		if data == nil or #Progress.excessUids(data) == 0 then
+		if data == nil then
+			return
+		end
+		if #Progress.excessUids(data) > 0 then
+			sellExcessRemote:FireServer()
+			return
+		end
+		local worst = showSellAll(sellAll, data)
+		if worst == nil then
 			Ui.deny(sellAll)
 			return
 		end
-		sellExcessRemote:FireServer()
+		-- not excess, so like a bag row it asks "SURE?" first: tap again within 3 s, on the same fish
+		-- (a catch or sale in between re-renders the button and may change the worst fish)
+		if os.clock() > armedUntil or worst ~= armedUid then
+			armedUntil, armedUid = os.clock() + 3, worst
+			sellAll.Text, sellAll.BackgroundColor3 = "SURE?", Ui.colors.bad
+			task.delay(3, function()
+				if os.clock() >= armedUntil and sellAll.Parent and State.data then
+					showSellAll(sellAll, State.data)
+				end
+			end)
+			return
+		end
+		armedUntil = 0
+		sellRemote:FireServer(worst) -- server checks the uid and prices it
 	end, {
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.fromScale(1, 1),

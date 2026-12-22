@@ -1,12 +1,10 @@
 --!strict
 -- Per-player world hints:
 --   * "+N m/s" over the training pond (depends on your pond level) and "+N m" pops while you train
---   * the shop stall prompt opens the shop panel
 --   * a light runs along the ground guide chevrons
 --   * a big bouncing arrow over the current objective (Objective.luau target)
 
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -16,31 +14,7 @@ local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
-local ShopPanel = require(script.Parent.ShopPanel)
-local UpgradePanel = require(script.Parent.UpgradePanel)
-local RodPanel = require(script.Parent.RodPanel)
-local AquariumPanel = require(script.Parent.AquariumPanel)
 local Objective = require(script.Parent.Objective)
-
-ProximityPromptService.PromptTriggered:Connect(function(prompt)
-	if prompt.Name == "Shop" then
-		ShopPanel.open()
-	elseif prompt.Name == "Upgrades" then
-		UpgradePanel.open()
-	elseif prompt.Name == "RodShop" then
-		RodPanel.open()
-	elseif prompt.Name == "ExpandTank" then
-		-- only your own plot's stand opens your aquarium panel
-		local plots = Workspace:FindFirstChild("Plots")
-		local node: Instance? = prompt
-		while node and node.Parent ~= plots do
-			node = node.Parent
-		end
-		if plots and node and node:GetAttribute("OwnerUserId") == Players.LocalPlayer.UserId then
-			AquariumPanel.open()
-		end
-	end
-end)
 
 local map = Workspace:WaitForChild("Map")
 local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -53,7 +27,8 @@ task.spawn(function()
 		Name = "TrainHint",
 		Adornee = floor,
 		Size = UDim2.fromScale(8, 1.8),
-		StudsOffsetWorldSpace = Vector3.new(0, 6.5, 0),
+		-- above the Upgrade Pond sign behind the pond and the AFK title, not across them (BUGS B6)
+		StudsOffsetWorldSpace = Vector3.new(0, 14.2, 0), -- over the AFK title (y 11.5), above the leaderboards
 		MaxDistance = 120,
 		ResetOnSpawn = false,
 		Parent = playerGui,
@@ -101,6 +76,18 @@ task.spawn(function()
 			onData(State.data)
 		end
 	end)
+	-- while you fish (PondFishing, set locally by PondFishing.luau) the camera sits in the pond and these labels
+	-- cover the leaderboards behind it; the HUD shows the rate then. The title is the server's billboard.
+	local title = floor:FindFirstChildOfClass("BillboardGui")
+	local function syncFishing()
+		local fishing = Players.LocalPlayer:GetAttribute("PondFishing") == true
+		gui.Enabled = not fishing
+		if title then
+			title.Enabled = not fishing
+		end
+	end
+	Players.LocalPlayer:GetAttributeChangedSignal("PondFishing"):Connect(syncFishing)
+	syncFishing()
 end)
 
 -- a light running along each route's chevrons

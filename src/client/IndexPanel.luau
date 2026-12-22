@@ -15,7 +15,6 @@ local Ui = require(script.Parent.Ui)
 local Sfx = require(script.Parent.Sfx)
 local AnimalPreview = require(script.Parent.AnimalPreview)
 local EggModel = require(script.Parent.EggModel)
-local EggPanel = require(script.Parent.EggPanel)
 
 local claimAchievement = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ClaimAchievement") :: RemoteEvent
 
@@ -292,11 +291,12 @@ function details(parent: Instance, data: any)
 	for _, w in egg.rarityWeights do
 		weights += w
 	end
+	-- a tier can hold several species; each gets its share of the tier by its own weight in egg.species
 	local same = 0
 	for _, o in byRegion[egg.id] do
-		same += if o.rarity == s.rarity then 1 else 0
+		same += if o.rarity == s.rarity then (egg.species[o.id] or 0) else 0
 	end
-	local chance = egg.rarityWeights[s.rarity] / weights / same * 100
+	local chance = if same > 0 then egg.rarityWeights[s.rarity] / weights * (egg.species[s.id] or 0) / same * 100 else 0
 	label(`{s.rarity}  {string.format(if chance < 1 then "%.2g" else "%.1f", chance)}%`, {
 		Position = UDim2.fromScale(0.04, if tiny then 0.8 elseif small then 0.65 else 0.765),
 		Size = UDim2.fromScale(0.92, if tiny then 0.17 elseif small then 0.16 else 0.1),
@@ -391,7 +391,7 @@ function render(force: boolean?)
 		claims += 1
 	end
 	local sig = `{variant}|{AnimalStats.discoveries(data)}|{claims}`
-	if not force and sig == lastSig then
+	if not force and (sig == lastSig or Ui.scrolling(content, render)) then
 		return
 	end
 	lastSig = sig
@@ -491,6 +491,7 @@ function render(force: boolean?)
 	list.CanvasPosition = Vector2.new(0, scrollY)
 	list:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
 		scrollY = list.CanvasPosition.Y
+		content:SetAttribute("ListScrolledAt", os.clock()) -- Ui.scrolling holds a rebuild while the player drags
 	end)
 	-- 128 animal models are too many for a phone at once: a region is built only when it scrolls near the view,
 	-- one per frame (one block of margin above and below), and kept after that
@@ -528,14 +529,6 @@ function IndexPanel.open()
 	else
 		frame.Size = UDim2.fromScale(0.68, 0.86)
 	end
-	-- regions and catch odds open from here (header, left of the X)
-	local odds = Ui.button("ODDS", Ui.colors.good, EggPanel.open, {
-		Size = UDim2.fromOffset(120, 46),
-		Position = UDim2.new(1, -190, 0, 7),
-		ZIndex = 3,
-		Parent = frame,
-	})
-	odds.Name = "Odds"
 	openContent = content
 	-- 16 regions are a long scroll on a phone: open on the region you fish in (block height as in render)
 	local here = State.data and table.find(AnimalStats.eggs, AnimalStats.fishingRegion(State.data)) or 1

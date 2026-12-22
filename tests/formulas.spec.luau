@@ -184,4 +184,43 @@ return function(test)
 		assert(#got == 2 and got[1] == R[2] and got[2] == R[3])
 		assert(#Formulas.unlockedBy(R, 250, 900) == 0, "already open")
 	end)
+	test("rewardCoins: income-scaled, floored at minCoins, capped at maxCoins", function()
+		local r = { coinSeconds = 300, minCoins = 250 }
+		assert(Formulas.rewardCoins(0, r) == 250, "min")
+		assert(Formulas.rewardCoins(100, r) == 30000, "300 s of income")
+		assert(Formulas.rewardCoins(1e6, r) == Formulas.niceRound(3e8), "no cap")
+		r.maxCoins = 40000
+		assert(Formulas.rewardCoins(1e6, r) == 40000, "capped")
+		assert(Formulas.rewardCoins(100, r) == 30000, "under the cap: unchanged")
+		assert(Formulas.rewardCoins(1e6, { coins = 500 }) == 500, "flat only")
+	end)
+
+	test("bag limit: room, sell the catch, or sell the worst bag fish", function()
+		local bag = {
+			{ uid = "a", income = 5, order = 1 },
+			{ uid = "b", income = 50, order = 3 },
+			{ uid = "c", income = 1, order = 2 },
+		}
+		assert(#Formulas.bagOverflow(bag, { uid = "n", income = 9, order = 1 }, 4) == 0, "room left")
+		local got = Formulas.bagOverflow(bag, { uid = "n", income = 0.5, order = 1 }, 3)
+		assert(#got == 1 and got[1] == "n", "earns less than the worst: the catch is sold")
+		got = Formulas.bagOverflow(bag, { uid = "n", income = 9, order = 1 }, 3)
+		assert(#got == 1 and got[1] == "c", "earns more than the worst, even if less rare: the worst goes")
+		got = Formulas.bagOverflow(bag, { uid = "n", income = 0.5, order = 4 }, 3)
+		assert(#got == 1 and got[1] == "n", "rarer but earns less: the catch is sold")
+		got = Formulas.bagOverflow(bag, { uid = "n", income = 1, order = 3 }, 3)
+		assert(#got == 1 and got[1] == "c", "same income, rarer: the worst goes")
+		got = Formulas.bagOverflow(bag, { uid = "n", income = 1, order = 2 }, 3)
+		assert(#got == 1 and got[1] == "n", "same income and rarity: the catch is sold")
+		local deep = { { uid = "r12", income = 100, order = 5 } }
+		got = Formulas.bagOverflow(deep, { uid = "r16", income = 900, order = 5 }, 1)
+		assert(#got == 1 and got[1] == "r12", "same rarity from a deeper region: the old one goes")
+		got = Formulas.bagOverflow(bag, { uid = "n", income = 0, order = 1, newEntry = true }, 3)
+		assert(#got == 1 and got[1] == "c", "new Index entry is kept")
+		got = Formulas.bagOverflow(bag, { uid = "n", income = 9, order = 4 }, 2)
+		assert(#got == 2 and got[1] == "c" and got[2] == "a", "already over: back to max")
+		got = Formulas.bagTrim(bag, 1)
+		assert(#got == 2 and got[1] == "c" and got[2] == "a", "trim keeps the best")
+		assert(#Formulas.bagTrim(bag, 5) == 0, "under max: nothing")
+	end)
 end

@@ -16,7 +16,7 @@ local bestRemote = remotes:WaitForChild("PlaceBest") :: RemoteEvent
 
 local MAX_ROWS = 80 -- shortcut: long bags show the best 80; add paging if players hoard more
 
-local screen = Ui.screen("ZooPanel", 5)
+local screen = Ui.screen("InventoryPanel", 5)
 local openContent: Frame? = nil
 local closePanel: (() -> ())? = nil
 local lastSig = ""
@@ -43,7 +43,7 @@ local function render(force: boolean?)
 		return a < b
 	end)
 	local sig = table.concat(data.pens, ",") .. "|" .. table.concat(uids, ",")
-	if not force and sig == lastSig then
+	if not force and (sig == lastSig or Ui.scrolling(content, render)) then
 		return
 	end
 	lastSig = sig
@@ -58,7 +58,6 @@ local function render(force: boolean?)
 			Parent = frame,
 		})
 	end
-	local cards: { GuiObject } = {}
 
 	-- header: tank icon, slot pips (filled = animal placed), bag count, income
 	local tall = Ui.portrait()
@@ -123,16 +122,13 @@ local function render(force: boolean?)
 		TextColor3 = Color3.fromHex("#FFF6C8"),
 		Parent = head,
 	})
-	table.insert(cards, head)
 
 	local best = Ui.button("Fill the aquarium with my best animals", Ui.colors.good, function()
 		bestRemote:FireServer()
 	end, { Size = UDim2.new(1, -10, 0, 56), LayoutOrder = 1, Parent = list })
 	if #data.pens < math.min(cap, #uids) then -- free slots and spare animals: nudge
-		Ui.pulse(best, "wiggle", 0)
 		Ui.shineSweep(best, 3, 0, 12)
 	end
-	table.insert(cards, best)
 
 	for i, uid in uids do
 		if i > MAX_ROWS then
@@ -199,21 +195,15 @@ local function render(force: boolean?)
 				Parent = row,
 			}
 		)
-		if not inTank and #data.pens < cap then -- room in the tank: invite
-			Ui.pulse(btn, "wiggle", i)
+		if not inTank and #data.pens < cap then -- room in the tank: a shine invites, no idle motion
+			Ui.shineSweep(btn, 3, i * 0.5, 12)
 		end
-		if i <= 12 then
-			table.insert(cards, row)
-		end
-	end
-	if force then
-		Ui.stagger(cards)
 	end
 end
 
-local ZooPanel = {}
+local InventoryPanel = {}
 
-function ZooPanel.open()
+function InventoryPanel.open()
 	local _, content, close = Ui.panel(screen, "MY AQUARIUM", function()
 		openContent = nil
 		closePanel = nil
@@ -227,4 +217,4 @@ State.Changed:Connect(function()
 	render(false)
 end)
 
-return ZooPanel
+return InventoryPanel

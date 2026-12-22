@@ -132,23 +132,68 @@ return function(test)
 		end
 	end)
 
-	test("regions: each 2 Common + Uncommon..Secret, every species in exactly one region, deeper in order", function()
-		local rarityOf, home = {}, {}
+	test("regions: the user's rarity mix, rarer = higher income, every species in exactly one region", function()
+		-- counts of Common, Uncommon, Rare, Epic, Legendary, Mythic, Secret per region
+		-- the user's chart (2026-12-21): no Mythic before region 5, no Secret before region 8, no Legendary in 16
+		local mix = {
+			{ 3, 2, 1, 1, 1, 0, 0 },
+			{ 2, 2, 2, 1, 1, 0, 0 },
+			{ 1, 2, 2, 2, 1, 0, 0 },
+			{ 0, 1, 2, 3, 2, 0, 0 },
+			{ 0, 1, 1, 3, 2, 1, 0 },
+			{ 0, 0, 1, 3, 3, 1, 0 },
+			{ 0, 0, 1, 2, 4, 1, 0 },
+			{ 0, 0, 0, 2, 4, 1, 1 },
+			{ 0, 0, 0, 1, 4, 2, 1 },
+			{ 0, 0, 0, 1, 3, 3, 1 },
+			{ 0, 0, 0, 1, 2, 3, 2 },
+			{ 0, 0, 0, 0, 2, 4, 2 },
+			{ 0, 0, 0, 0, 2, 4, 2 },
+			{ 0, 0, 0, 0, 1, 4, 3 },
+			{ 0, 0, 0, 0, 1, 4, 3 },
+			{ 0, 0, 0, 0, 0, 4, 4 },
+		}
+		assert(#mix == #Eggs, "one mix row per region")
+		local byId, order, home = {}, {}, {}
 		for _, s in Species do
-			rarityOf[s.id] = s.rarity
+			byId[s.id] = s
+		end
+		for _, r in Rarities do
+			order[r.id] = r.order
 		end
 		for i, egg in Eggs do
 			assert(i == 1 or egg.minDepth > Eggs[i - 1].minDepth, `{egg.id}: deeper than the region before`)
-			local n = {}
+			local n, list = {}, {}
 			for id in egg.species do
-				assert(rarityOf[id], `{egg.id}: {id} is not in Config/Species`)
+				local s = byId[id]
+				assert(s, `{egg.id}: {id} is not in Config/Species`)
 				assert(home[id] == nil, `{id} in {home[id]} and {egg.id}`)
 				home[id] = egg.id
-				n[rarityOf[id]] = (n[rarityOf[id]] or 0) + 1
+				n[s.rarity] = (n[s.rarity] or 0) + 1
+				table.insert(list, s)
 			end
-			assert(n.Common == 2, `{egg.id}: 2 Common`)
-			for _, r in { "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Secret" } do
-				assert(n[r] == 1, `{egg.id}: one {r}`)
+			for k, r in Rarities do
+				assert((n[r.id] or 0) == mix[i][k], `{egg.id}: {mix[i][k]} {r.id}, has {n[r.id] or 0}`)
+				-- a tier is rolled only if the region has a species of it
+				assert(((egg.rarityWeights[r.id] or 0) > 0) == (mix[i][k] > 0), `{egg.id}: {r.id} weight`)
+			end
+			-- Secrets: about their share of the 8 animals, tuned down (count / 8 x 0.8: 1 = 10%, 4 = 40%; user call)
+			local secret = egg.rarityWeights.Secret or 0
+			assert(math.abs(secret - (n.Secret or 0) * 10) < 1e-6, `{egg.id}: Secret share {secret}`)
+			-- every other tier is at most as common as the cheaper tier below it
+			local prev = math.huge
+			for _, r in Rarities do
+				local w = egg.rarityWeights[r.id] or 0
+				if r.id ~= "Secret" and w > 0 then
+					assert(w <= prev + 1e-9, `{egg.id}: {r.id} more common than the tier below`)
+					prev = w
+				end
+			end
+			table.sort(list, function(a, b)
+				return a.baseIncome < b.baseIncome
+			end)
+			for k = 2, #list do
+				assert(order[list[k].rarity] >= order[list[k - 1].rarity], `{list[k].id}: rarer = more income`)
 			end
 		end
 		for _, s in Species do
@@ -170,8 +215,8 @@ return function(test)
 
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
-			Clownfish = { 66.9 * 40 / 68, 2 },
-			Piggyfin = { 66.9 * 28 / 68, 3 },
+			Clownfish = { 40, 2 },
+			Piggyfin = { 26.9, 3 },
 			Pufferfish = { 16, 5 },
 			Cluckfish = { 9, 15 },
 			Lionfish = { 4, 20 },
@@ -201,7 +246,7 @@ return function(test)
 				end
 			end
 			local chance = cove.rarityWeights[s.rarity] / total * cove.species[id] / same * 100
-			assert(math.abs(chance - v[1]) < 1e-6, `{id} chance {chance}`)
+			assert(math.abs(chance - v[1]) < 1e-9, `{id} chance {chance}`)
 		end
 	end)
 
@@ -232,22 +277,24 @@ return function(test)
 		end
 	end)
 
-	test("a region's Secret is out-earned by an Epic 3 regions and a Common 4 regions deeper", function()
-		local function base(region: number, rarity: string): number
-			local best = 0
+	test("a region's top animal is out-earned by the 5th best 3 regions and the cheapest 4 regions deeper", function()
+		local function ranked(region: number): { number }
+			local out = {}
 			for id in Eggs[region].species do
 				for _, s in Species do
-					if s.id == id and s.rarity == rarity then
-						best = math.max(best, s.baseIncome)
+					if s.id == id then
+						table.insert(out, s.baseIncome)
 					end
 				end
 			end
-			return best
+			table.sort(out)
+			return out
 		end
 		for r = 1, #Eggs - 3 do
-			assert(base(r + 3, "Epic") > base(r, "Secret"), `region {r} Secret vs region {r + 3} Epic`)
+			local top = ranked(r)[8]
+			assert(ranked(r + 3)[5] > top, `region {r} top vs region {r + 3} 5th`)
 			if Eggs[r + 4] then
-				assert(base(r + 4, "Common") > base(r, "Secret"), `region {r} Secret vs region {r + 4} Common`)
+				assert(ranked(r + 4)[1] > top, `region {r} top vs region {r + 4} cheapest`)
 			end
 		end
 	end)

@@ -20,6 +20,9 @@ local equip = remotes:WaitForChild("Equip") :: RemoteEvent
 local screen = Ui.screen("RewardsPanel", 5)
 local openContent: Frame? = nil
 local lastSig = ""
+-- numbers that tick (progress, income-scaled rewards, bests) are written into the live rows by these;
+-- the list is rebuilt only when its rows or their claim state change, so a scroll is not cut off
+local updaters: { (data: any) -> () } = {}
 
 local function nameOf(list: { any }, id: string): string
 	for _, c in list do
@@ -34,7 +37,7 @@ local function rewardText(data: any, r: any): string
 	local parts = {}
 	local coins = Progress.rewardCoins(data, r)
 	if coins > 0 then
-		table.insert(parts, `💰 {NumberFormat.short(coins)}`)
+		table.insert(parts, NumberFormat.short(coins)) -- first, so row() can put the money bag before it
 	end
 	if r.luck then
 		table.insert(parts, `🍀 +{r.luck * 100}% luck`)
@@ -67,16 +70,15 @@ local function heading(list: Instance, text: string, order: number)
 	})
 end
 
--- One row: text, progress bar, reward line and a button.
+-- One row: text, progress bar, reward line and a button. `get` gives the numbers that tick.
 local function row(
 	list: Instance,
 	order: number,
 	text: string,
-	progress: number,
-	goal: number,
-	reward: string,
+	bag: boolean, -- the reward starts with coins: money bag icon before the line
 	state: string,
-	onClaim: () -> ()
+	onClaim: () -> (),
+	get: (data: any) -> (number, number, string) -- progress, goal, reward text
 )
 	local done = state == "claim"
 	local frame = Ui.make("Frame", {
@@ -97,23 +99,31 @@ local function row(
 		BackgroundColor3 = Ui.colors.ink,
 		Parent = frame,
 	}, { Ui.corner(11) })
-	Ui.make("Frame", {
-		Size = UDim2.fromScale(math.clamp(progress / goal, 0.04, 1), 1),
-		BackgroundColor3 = if progress >= goal then Ui.colors.good else Ui.colors.blue,
-		Parent = bar,
-	}, { Ui.corner(11), Ui.shine() })
-	Ui.label(`{NumberFormat.short(math.min(progress, goal))}/{NumberFormat.short(goal)}`, {
+	local fill = Ui.make("Frame", { Parent = bar }, { Ui.corner(11), Ui.shine() })
+	local count = Ui.label("", {
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 2,
 		Parent = bar,
 	})
-	Ui.label(reward, {
+	local rewardLine = Ui.label("", {
 		Position = UDim2.fromOffset(12, 64),
 		Size = UDim2.new(0.64, 0, 0, 18),
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextColor3 = Ui.colors.money,
 		Parent = frame,
 	})
+	if bag then
+		Ui.leadIcon(rewardLine, "moneybag")
+	end
+	local function update(data: any)
+		local progress, goal, reward = get(data)
+		fill.Size = UDim2.fromScale(math.clamp(progress / goal, 0.04, 1), 1)
+		fill.BackgroundColor3 = if progress >= goal then Ui.colors.good else Ui.colors.blue
+		count.Text = `{NumberFormat.short(math.min(progress, goal))}/{NumberFormat.short(goal)}`
+		rewardLine.Text = reward
+	end
+	update(State.data)
+	table.insert(updaters, update)
 	Ui.button(
 		if state == "done" then "✅" elseif done then "CLAIM!" else "...",
 		if done then Ui.colors.accent else Ui.colors.panel,
@@ -137,25 +147,36 @@ local function render(force: boolean?)
 	if content == nil or data == nil then
 		return
 	end
+	-- only what decides the rows, their order and their buttons; every ticking number is updated in place
 	local parts = {
 		tostring(AnimalStats.discoveries(data)),
 		tostring(data.equipped.title),
 		tostring(data.equipped.hook),
+		tostring(AnimalStats.playerRate(data) > 0), -- income-scaled coins appear in the reward lines
 	}
-	for k in data.milestones do
-		table.insert(parts, k)
-	end
-	for id in data.achievements do
-		table.insert(parts, id)
+	for name, set in { m = data.milestones, a = data.achievements, t = data.titles, h = data.hooks } do
+		for id in set do
+			table.insert(parts, name .. tostring(id))
+		end
 	end
 	for _, q in Quests.achievements do
-		table.insert(parts, tostring(AnimalStats.achievementProgress(data, q)))
+		if Progress.achievementClaimable(data, q) then
+			table.insert(parts, "c" .. q.id)
+		end
 	end
+	table.sort(parts) -- dictionary order is not fixed
 	local sig = table.concat(parts, "|")
 	if not force and sig == lastSig then
+		for _, update in updaters do
+			update(data)
+		end
+		return
+	end
+	if not force and Ui.scrolling(content, render) then
 		return
 	end
 	lastSig = sig
+	table.clear(updaters)
 	content:ClearAllChildren()
 	local list = Ui.list(content, 10)
 	local order = 0
@@ -164,19 +185,22 @@ local function render(force: boolean?)
 		return order
 	end
 
-	Ui.label(
-		`🍀 Luck: +{string.format("%.2f", (AnimalStats.collectionLuck(data) - 1) * 100)}% collection  •  +{string.format(
-			"%g",
-			(AnimalStats.plantLuck(data) - 1) * 100
-		)}% plants`,
-		{
-			Size = UDim2.new(1, -10, 0, 28),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			TextColor3 = Color3.fromHex("#7CFFB0"),
-			LayoutOrder = nextOrder(),
-			Parent = list,
-		}
-	)
+	local luck = Ui.label("", {
+		Size = UDim2.new(1, -10, 0, 28),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextColor3 = Color3.fromHex("#7CFFB0"),
+		LayoutOrder = nextOrder(),
+		Parent = list,
+	})
+	local function luckText(d: any)
+		luck.Text =
+			`🍀 Luck: +{string.format("%.2f", (AnimalStats.collectionLuck(d) - 1) * 100)}% collection  •  +{string.format(
+				"%g",
+				(AnimalStats.plantLuck(d) - 1) * 100
+			)}% plants`
+	end
+	luckText(data)
+	table.insert(updaters, luckText)
 
 	-- collection milestones: every claimable one, then the next two
 	local found = AnimalStats.discoveries(data)
@@ -200,12 +224,13 @@ local function render(force: boolean?)
 				list,
 				nextOrder(),
 				`Discover {at} animals`,
-				found,
-				at,
-				rewardText(data, AnimalStats.milestoneReward(k)),
+				Progress.rewardCoins(data, AnimalStats.milestoneReward(k)) > 0,
 				if at <= found then "claim" else "todo",
 				function()
 					claimMilestone:FireServer(kk)
+				end,
+				function(d)
+					return AnimalStats.discoveries(d), at, rewardText(d, AnimalStats.milestoneReward(kk))
 				end
 			)
 		end
@@ -233,18 +258,11 @@ local function render(force: boolean?)
 			then "done"
 			elseif Progress.achievementClaimable(data, q) then "claim"
 			else "todo"
-		row(
-			list,
-			nextOrder(),
-			q.text,
-			AnimalStats.achievementProgress(data, q),
-			q.goal,
-			rewardText(data, q),
-			state,
-			function()
-				claimAchievement:FireServer(q.id)
-			end
-		)
+		row(list, nextOrder(), q.text, Progress.rewardCoins(data, q) > 0, state, function()
+			claimAchievement:FireServer(q.id)
+		end, function(d)
+			return AnimalStats.achievementProgress(d, q), q.goal, rewardText(d, q)
+		end)
 	end
 
 	-- titles and hooks
@@ -299,23 +317,30 @@ local function render(force: boolean?)
 
 	-- personal bests
 	heading(list, "📈 Personal bests", nextOrder())
-	local s = data.stats
-	for _, line in
-		{
-			`🐟 Animals caught: {NumberFormat.short(s.hatches)}`,
-			`✨ Shiny / Prismatic caught: {s.shinyFinds}`,
-			`🌌 Secrets caught: {s.secretFinds}`,
-			`💰 Best income: {NumberFormat.short(s.bestIncome)}/s`,
-			`🎯 Deepest cast: {NumberFormat.meters(s.bestDepth)}`,
-			`💰 Coins earned: {NumberFormat.short(s.coinsEarned)}`,
+	local function bests(d: any): { { any } }
+		local s = d.stats
+		return { -- { text, money bag icon before it }
+			{ `🐟 Animals caught: {NumberFormat.short(s.hatches)}` },
+			{ `✨ Shiny / Prismatic caught: {s.shinyFinds}` },
+			{ `🌌 Secrets caught: {s.secretFinds}` },
+			{ `Best income: {NumberFormat.short(s.bestIncome)}/s`, true },
+			{ `🎯 Deepest cast: {NumberFormat.meters(s.bestDepth)}` },
+			{ `Coins earned: {NumberFormat.short(s.coinsEarned)}`, true },
 		}
-	do
-		Ui.label(line, {
+	end
+	for i, line in bests(data) do
+		local label = Ui.label(line[1], {
 			Size = UDim2.new(1, -10, 0, 28),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			LayoutOrder = nextOrder(),
 			Parent = list,
 		})
+		if line[2] then
+			Ui.leadIcon(label, "moneybag")
+		end
+		table.insert(updaters, function(d)
+			label.Text = bests(d)[i][1]
+		end)
 	end
 end
 

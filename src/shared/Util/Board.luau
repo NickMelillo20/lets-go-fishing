@@ -1,15 +1,25 @@
 --!strict
 -- Pure leaderboard logic: best first, ties by userId, at most n rows, rank filled in.
 
-export type Row = { userId: number, name: string, gold: number, species: string?, variant: string?, income: number? }
+export type Row = {
+	userId: number,
+	name: string,
+	gold: number, -- lifetime coins earned (TOP MONEY)
+	caught: number?, -- animals caught, stats.hatches (MOST ANIMALS)
+	odds: number?, -- best "1 in X" ever caught, stats.bestOdds (LUCKIEST ANIMAL)
+	oddsSpecies: string?, -- species id of that catch
+}
 
 local Board = {}
 
-function Board.top(rows: { Row }, n: number): { any }
+-- `key` = the Row field to sort by (default "gold").
+function Board.top(rows: { Row }, n: number, key: string?): { any }
+	local k = key or "gold"
 	local sorted = table.clone(rows)
-	table.sort(sorted, function(a, b)
-		if a.gold ~= b.gold then
-			return a.gold > b.gold
+	table.sort(sorted, function(a: any, b: any)
+		local av, bv = a[k] or 0, b[k] or 0
+		if av ~= bv then
+			return av > bv
 		end
 		return a.userId < b.userId
 	end)

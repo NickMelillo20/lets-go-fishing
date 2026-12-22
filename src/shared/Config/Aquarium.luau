@@ -1,6 +1,6 @@
 --!strict
 -- Aquarium upgrades bought at the stand in front of your aquarium (alongside capacity), and the
--- permanent region-completion award. Pure data: AnimalStats reads it, WorldService/ZooService draw it.
+-- permanent region-completion award. Pure data: AnimalStats reads it, WorldService/AquariumService draw it.
 -- water[level + 1] / plants[level + 1]: level = data.upgrades.water / .plants (0 = starting tier).
 -- Prices: Economy.upgrades.water / .plants (Formulas.expCost). design-rabbit tunes the numbers.
 
@@ -19,7 +19,7 @@ return {
 		{ name = "Golden Abyss", color = "#FFB000", coins = 2.5 },
 	},
 	-- kinds: which plant models fill the tank at this tier (art-rabbit builds them). Each tier adds one
-	-- new kind at the END; ZooService plants the last kind first and most often.
+	-- new kind at the END; AquariumService plants the last kind first and most often.
 	plants = {
 		{ name = "Bare Sand", luck = 0, kinds = {} },
 		{ name = "Seagrass", luck = 0.05, kinds = { "seagrass" } },

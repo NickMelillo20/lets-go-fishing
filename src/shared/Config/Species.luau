@@ -1,9 +1,11 @@
 --!strict
 -- Every catchable animal. Each belongs to one ocean region (Config/Eggs `species`) and one rarity:
--- a catch rolls the rarity, then a species of that rarity. baseIncome = coins/s before variant,
+-- a catch rolls the rarity, then a species of that rarity (the per-region mix is in Config/Eggs; rarer always
+-- earns more inside a region, rarities re-assigned by income rank 2026-12-21). baseIncome = coins/s before variant,
 -- mutation and size: the one place to tune income. Regions 3 to 8 follow the shape of Kelpwood Forest
 -- (x2.5, 7.5, 25, 75, 250, 1000, rounded); regions 9 to 16 go on x3.3 / x3 per region (region 10 = region 8
 -- x10, region 11 = region 9 x10 ...). tests/config.spec.luau checks that income climbs with rarity.
+-- File order inside a region = income order (not 2 Common, then one per tier any more).
 -- `look` drives Visual/AnimalBuilder (plan = body type; colors; flags). Roster v5 (2026-12-20): 32 kept,
 -- 32 replaced, 64 new; `-- roster plan:` is the body plan art-rabbit builds, the look is a placeholder until then.
 
@@ -45,42 +47,42 @@ local Species: { Species } = {
 	{
 		id = "Pufferfish",
 		name = "Pufferfish",
-		rarity = "Uncommon",
+		rarity = "Common",
 		baseIncome = 5,
 		look = { plan = "puffer", body = "#E8C55A", accent = "#FFF4D0", fin = "#8A6A2A" },
 	},
 	{
 		id = "Cluckfish",
 		name = "Cluckfish",
-		rarity = "Rare",
+		rarity = "Uncommon",
 		baseIncome = 15,
 		look = { plan = "bird", body = "#FFFFFF", accent = "#FF3B30", fin = "#FFC107" }, -- roster plan: bird
 	},
 	{
 		id = "Lionfish",
 		name = "Lionfish",
-		rarity = "Epic",
+		rarity = "Uncommon",
 		baseIncome = 20,
 		look = { plan = "lionfish", body = "#D9442B", accent = "#FFF0E0", fin = "#7A1A10", stripes = 4 },
 	},
 	{
 		id = "MooShark",
 		name = "Moo Shark",
-		rarity = "Legendary",
+		rarity = "Rare",
 		baseIncome = 30,
 		look = { plan = "fish", body = "#FFFFFF", accent = "#1A1A1A", fin = "#FFB3C6" }, -- roster plan: fish
 	},
 	{
 		id = "GoldenMantaRay",
 		name = "Golden Manta Ray",
-		rarity = "Mythic",
+		rarity = "Epic",
 		baseIncome = 45,
 		look = { plan = "ray", body = "#FFC83D", accent = "#FFF2B0", fin = "#B07A10", glow = true },
 	},
 	{
 		id = "SeaUnicorn",
 		name = "Sea Unicorn",
-		rarity = "Secret",
+		rarity = "Legendary",
 		baseIncome = 100,
 		look = { plan = "quadruped", body = "#FFFFFF", accent = "#FF80DF", fin = "#80E0FF", glow = true }, -- roster plan: quadruped
 	},
@@ -109,35 +111,35 @@ local Species: { Species } = {
 	{
 		id = "LeafySeaDragon",
 		name = "Leafy Sea Dragon",
-		rarity = "Rare",
+		rarity = "Uncommon",
 		baseIncome = 35,
 		look = { plan = "seahorse", body = "#9ACD32", accent = "#E3F59A", fin = "#4E7A1A", leafy = true },
 	},
 	{
 		id = "Baaracuda",
 		name = "Baa-racuda",
-		rarity = "Epic",
+		rarity = "Rare",
 		baseIncome = 40,
 		look = { plan = "fish", body = "#F5F5F0", accent = "#2A2A2A", fin = "#BDBDBD" }, -- roster plan: fish
 	},
 	{
 		id = "GiantOctopus",
 		name = "Giant Octopus",
-		rarity = "Legendary",
+		rarity = "Rare",
 		baseIncome = 60,
 		look = { plan = "octopus", body = "#C0392B", accent = "#F5B7B1", fin = "#6E1A12" },
 	},
 	{
 		id = "Kelpie",
 		name = "Kelpie",
-		rarity = "Mythic",
+		rarity = "Epic",
 		baseIncome = 120,
 		look = { plan = "quadruped", body = "#2E7D32", accent = "#A5D6A7", fin = "#FFD54F", glow = true }, -- roster plan: quadruped
 	},
 	{
 		id = "SpiritStag",
 		name = "Spirit Stag",
-		rarity = "Secret",
+		rarity = "Legendary",
 		baseIncome = 300,
 		look = { plan = "quadruped", body = "#E8FFF0", accent = "#66FFCC", fin = "#FFD54F", glow = true }, -- roster plan: quadruped
 	},
@@ -152,7 +154,7 @@ local Species: { Species } = {
 	{
 		id = "Pupfish",
 		name = "Pupfish",
-		rarity = "Common",
+		rarity = "Uncommon",
 		baseIncome = 45,
 		look = { plan = "quadruped", body = "#D9A066", accent = "#FFFFFF", fin = "#8D5A2B" }, -- roster plan: quadruped
 	},
@@ -173,28 +175,28 @@ local Species: { Species } = {
 	{
 		id = "BunnyRay",
 		name = "Bunny Ray",
-		rarity = "Epic",
+		rarity = "Rare",
 		baseIncome = 100,
 		look = { plan = "fish", body = "#F8F8FF", accent = "#FFB3C6", fin = "#B0BEC5" }, -- roster plan: fish
 	},
 	{
 		id = "HammerheadShark",
 		name = "Hammerhead Shark",
-		rarity = "Legendary",
+		rarity = "Epic",
 		baseIncome = 150,
 		look = { plan = "shark", body = "#7D8C99", accent = "#E8EEF2", fin = "#3A4550", hammer = true },
 	},
 	{
 		id = "PeacockFish",
 		name = "Peacock Fish",
-		rarity = "Mythic",
+		rarity = "Epic",
 		baseIncome = 300,
 		look = { plan = "bird", body = "#1565C0", accent = "#00E5A0", fin = "#FFD54F", glow = true }, -- roster plan: bird
 	},
 	{
 		id = "AzureReefDragon",
 		name = "Azure Reef Dragon",
-		rarity = "Secret",
+		rarity = "Legendary",
 		baseIncome = 750,
 		look = { plan = "serpent", body = "#1E90FF", accent = "#7FFFD4", fin = "#FFD23F", glow = true, scale = 1.6 },
 	},
@@ -202,28 +204,28 @@ local Species: { Species } = {
 	{
 		id = "Barracuda",
 		name = "Barracuda",
-		rarity = "Common",
+		rarity = "Uncommon",
 		baseIncome = 110,
 		look = { plan = "fish", body = "#B8C4CC", accent = "#F0F4F6", fin = "#5A6670", long = true },
 	},
 	{
 		id = "PollyParrot",
 		name = "Polly Parrotfin",
-		rarity = "Common",
+		rarity = "Rare",
 		baseIncome = 135,
 		look = { plan = "bird", body = "#2ECC40", accent = "#FF3B30", fin = "#FFD700" }, -- roster plan: bird
 	},
 	{
 		id = "BilgeRat",
 		name = "Bilge Ratfish",
-		rarity = "Uncommon",
+		rarity = "Rare",
 		baseIncome = 190,
 		look = { plan = "quadruped", body = "#8D8D8D", accent = "#FFB3C6", fin = "#5A5A5A" }, -- roster plan: quadruped
 	},
 	{
 		id = "ElectricRay",
 		name = "Electric Ray",
-		rarity = "Rare",
+		rarity = "Epic",
 		baseIncome = 260,
 		look = { plan = "ray", body = "#D4B44A", accent = "#FFF59A", fin = "#6A5A1A" },
 	},
@@ -237,21 +239,21 @@ local Species: { Species } = {
 	{
 		id = "WalrusPirate",
 		name = "Walrus Pirate",
-		rarity = "Legendary",
+		rarity = "Epic",
 		baseIncome = 450,
 		look = { plan = "quadruped", body = "#8D6E63", accent = "#FFF8E1", fin = "#3E2723" }, -- roster plan: quadruped
 	},
 	{
 		id = "KrakenSquid",
 		name = "Kraken Squid",
-		rarity = "Mythic",
+		rarity = "Legendary",
 		baseIncome = 900,
 		look = { plan = "squid", body = "#B3261E", accent = "#FF8A80", fin = "#4A0A06", glow = true },
 	},
 	{
 		id = "PhantomGalleonWhale",
 		name = "Phantom Galleon Whale",
-		rarity = "Secret",
+		rarity = "Legendary",
 		baseIncome = 2250,
 		look = {
 			plan = "whale",
@@ -267,28 +269,28 @@ local Species: { Species } = {
 	{
 		id = "Lanternfish",
 		name = "Lanternfish",
-		rarity = "Common",
+		rarity = "Uncommon",
 		baseIncome = 400,
 		look = { plan = "fish", body = "#3A3F5A", accent = "#7CF3FF", fin = "#1A1D2E", dots = true },
 	},
 	{
 		id = "GlowBat",
 		name = "Glow Batfish",
-		rarity = "Common",
+		rarity = "Rare",
 		baseIncome = 450,
 		look = { plan = "bird", body = "#3A2F5A", accent = "#B388FF", fin = "#1A1030" }, -- roster plan: bird
 	},
 	{
 		id = "Owlfish",
 		name = "Owlfish",
-		rarity = "Uncommon",
+		rarity = "Epic",
 		baseIncome = 600,
 		look = { plan = "bird", body = "#8D6E63", accent = "#FFE082", fin = "#4E342E" }, -- roster plan: bird
 	},
 	{
 		id = "VampireSquid",
 		name = "Vampire Squid",
-		rarity = "Rare",
+		rarity = "Epic",
 		baseIncome = 900,
 		look = { plan = "squid", body = "#7A0F1E", accent = "#FF4A6A", fin = "#2A0408" },
 	},
@@ -309,14 +311,14 @@ local Species: { Species } = {
 	{
 		id = "NineTailFox",
 		name = "Nine-Tail Fox",
-		rarity = "Mythic",
+		rarity = "Legendary",
 		baseIncome = 3000,
 		look = { plan = "quadruped", body = "#FF9800", accent = "#FFF3E0", fin = "#7C4DFF", glow = true }, -- roster plan: quadruped
 	},
 	{
 		id = "EclipseSerpent",
 		name = "Eclipse Serpent",
-		rarity = "Secret",
+		rarity = "Mythic",
 		baseIncome = 7500,
 		look = { plan = "serpent", body = "#1A1A1A", accent = "#FFD23F", fin = "#FF6A00", glow = true, scale = 1.7 },
 	},
@@ -324,35 +326,35 @@ local Species: { Species } = {
 	{
 		id = "Anglerfish",
 		name = "Anglerfish",
-		rarity = "Common",
+		rarity = "Rare",
 		baseIncome = 1100,
 		look = { plan = "angler", body = "#3B2F2F", accent = "#7A5A50", fin = "#1A1212" },
 	},
 	{
 		id = "ArmadilloFish",
 		name = "Armadillo Fish",
-		rarity = "Common",
+		rarity = "Epic",
 		baseIncome = 1350,
 		look = { plan = "quadruped", body = "#A1887F", accent = "#D7CCC8", fin = "#5D4037" }, -- roster plan: quadruped
 	},
 	{
 		id = "RhinoFish",
 		name = "Rhino Fish",
-		rarity = "Uncommon",
+		rarity = "Epic",
 		baseIncome = 1900,
 		look = { plan = "quadruped", body = "#78909C", accent = "#CFD8DC", fin = "#37474F" }, -- roster plan: quadruped
 	},
 	{
 		id = "DumboOctopus",
 		name = "Dumbo Octopus",
-		rarity = "Rare",
+		rarity = "Epic",
 		baseIncome = 2600,
 		look = { plan = "octopus", body = "#FF9EC4", accent = "#FFE0EE", fin = "#B0507A" },
 	},
 	{
 		id = "GoblinShark",
 		name = "Goblin Shark",
-		rarity = "Epic",
+		rarity = "Legendary",
 		baseIncome = 3000,
 		look = { plan = "shark", body = "#E8A0A8", accent = "#FFE0E4", fin = "#8A4A52", long = true },
 	},
@@ -366,14 +368,14 @@ local Species: { Species } = {
 	{
 		id = "ShadowPanther",
 		name = "Shadow Panther",
-		rarity = "Mythic",
+		rarity = "Legendary",
 		baseIncome = 9000,
 		look = { plan = "quadruped", body = "#121212", accent = "#7C4DFF", fin = "#00E5FF", glow = true }, -- roster plan: quadruped
 	},
 	{
 		id = "MedusaJelly",
 		name = "Medusa Jelly",
-		rarity = "Secret",
+		rarity = "Mythic",
 		baseIncome = 22500,
 		look = { plan = "tentacled", body = "#00C853", accent = "#FFD54F", fin = "#1B5E20", glow = true }, -- roster plan: tentacled
 	},
@@ -381,35 +383,35 @@ local Species: { Species } = {
 	{
 		id = "ElephantFish",
 		name = "Elephant Fish",
-		rarity = "Common",
+		rarity = "Rare",
 		baseIncome = 4000,
 		look = { plan = "quadruped", body = "#9E9E9E", accent = "#F5F5F5", fin = "#616161" }, -- roster plan: quadruped
 	},
 	{
 		id = "Fangtooth",
 		name = "Fangtooth",
-		rarity = "Common",
+		rarity = "Epic",
 		baseIncome = 4500,
 		look = { plan = "angler", body = "#2A1A1A", accent = "#E0E0E0", fin = "#0A0505" },
 	},
 	{
 		id = "SeaLion",
 		name = "Sea Lion",
-		rarity = "Uncommon",
+		rarity = "Epic",
 		baseIncome = 6000,
 		look = { plan = "quadruped", body = "#E0A050", accent = "#8D4A10", fin = "#FFD54F" }, -- roster plan: quadruped
 	},
 	{
 		id = "GhostShark",
 		name = "Ghost Shark",
-		rarity = "Rare",
+		rarity = "Legendary",
 		baseIncome = 9000,
 		look = { plan = "shark", body = "#D8E0E8", accent = "#FFFFFF", fin = "#7A8898", ghost = true },
 	},
 	{
 		id = "GorillaGrouper",
 		name = "Gorilla Grouper",
-		rarity = "Epic",
+		rarity = "Legendary",
 		baseIncome = 10000,
 		look = { plan = "humanoid", body = "#37474F", accent = "#90A4AE", fin = "#263238" }, -- roster plan: humanoid
 	},
@@ -423,7 +425,7 @@ local Species: { Species } = {
 	{
 		id = "CrystalKraken",
 		name = "Crystal Kraken",
-		rarity = "Mythic",
+		rarity = "Legendary",
 		baseIncome = 30000,
 		look = {
 			plan = "octopus",
@@ -438,7 +440,7 @@ local Species: { Species } = {
 	{
 		id = "RoyalGriffin",
 		name = "Royal Griffin",
-		rarity = "Secret",
+		rarity = "Mythic",
 		baseIncome = 75000,
 		look = { plan = "bird", body = "#FFD54F", accent = "#FFFFFF", fin = "#8D6E63", glow = true }, -- roster plan: bird
 	},
@@ -446,35 +448,35 @@ local Species: { Species } = {
 	{
 		id = "Bonefish",
 		name = "Bonefish",
-		rarity = "Common",
+		rarity = "Epic",
 		baseIncome = 15000,
 		look = { plan = "fish", body = "#E8E4D8", accent = "#FFFFFF", fin = "#8A8678" },
 	},
 	{
 		id = "MammothFish",
 		name = "Mammoth Fish",
-		rarity = "Common",
+		rarity = "Epic",
 		baseIncome = 18000,
 		look = { plan = "quadruped", body = "#8D6E63", accent = "#FFF8E1", fin = "#4E342E" }, -- roster plan: quadruped
 	},
 	{
 		id = "SabertoothFish",
 		name = "Sabertooth Fish",
-		rarity = "Uncommon",
+		rarity = "Legendary",
 		baseIncome = 25000,
 		look = { plan = "quadruped", body = "#D7A060", accent = "#FFFFFF", fin = "#6D4C41" }, -- roster plan: quadruped
 	},
 	{
 		id = "DodoFish",
 		name = "Dodo Fish",
-		rarity = "Rare",
+		rarity = "Legendary",
 		baseIncome = 35000,
 		look = { plan = "bird", body = "#9E9E9E", accent = "#FFEB3B", fin = "#5D4037" }, -- roster plan: bird
 	},
 	{
 		id = "Megalodon",
 		name = "Megalodon",
-		rarity = "Epic",
+		rarity = "Legendary",
 		baseIncome = 40000,
 		look = { plan = "shark", body = "#5A6470", accent = "#D0D6DC", fin = "#20262C", scale = 1.6 },
 	},
@@ -503,42 +505,42 @@ local Species: { Species } = {
 	{
 		id = "MagmaNewt",
 		name = "Magma Newt",
-		rarity = "Common",
+		rarity = "Epic",
 		baseIncome = 50000,
 		look = { plan = "quadruped", body = "#FF7043", accent = "#FFD180", fin = "#3E2723" }, -- roster plan: quadruped
 	},
 	{
 		id = "CinderHog",
 		name = "Cinder Hog",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 60000,
 		look = { plan = "quadruped", body = "#5D4037", accent = "#FF6D00", fin = "#FFAB40" }, -- roster plan: quadruped
 	},
 	{
 		id = "ObsidianEel",
 		name = "Obsidian Eel",
-		rarity = "Uncommon",
+		rarity = "Legendary",
 		baseIncome = 85000,
 		look = { plan = "serpent", body = "#212121", accent = "#FF3D00", fin = "#FF9100" }, -- roster plan: serpent
 	},
 	{
 		id = "BlazeRooster",
 		name = "Blaze Rooster",
-		rarity = "Rare",
+		rarity = "Legendary",
 		baseIncome = 120000,
 		look = { plan = "bird", body = "#FF5722", accent = "#FFEB3B", fin = "#B71C1C" }, -- roster plan: bird
 	},
 	{
 		id = "MagmaGolem",
 		name = "Magma Golem",
-		rarity = "Epic",
+		rarity = "Legendary",
 		baseIncome = 135000,
 		look = { plan = "humanoid", body = "#4E342E", accent = "#FF6D00", fin = "#FFD180" }, -- roster plan: humanoid
 	},
 	{
 		id = "FireDrake",
 		name = "Fire Drake",
-		rarity = "Legendary",
+		rarity = "Mythic",
 		baseIncome = 200000,
 		look = { plan = "dragon", body = "#D84315", accent = "#FFCC80", fin = "#3E2723" }, -- roster plan: dragon
 	},
@@ -560,42 +562,42 @@ local Species: { Species } = {
 	{
 		id = "PenguinFish",
 		name = "Penguin Fish",
-		rarity = "Common",
+		rarity = "Epic",
 		baseIncome = 150000,
 		look = { plan = "bird", body = "#263238", accent = "#FFFFFF", fin = "#FFA000" }, -- roster plan: bird
 	},
 	{
 		id = "Snowpup",
 		name = "Snowpup",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 180000,
 		look = { plan = "quadruped", body = "#FFFFFF", accent = "#B3E5FC", fin = "#90A4AE" }, -- roster plan: quadruped
 	},
 	{
 		id = "IceNarwhal",
 		name = "Ice Narwhal",
-		rarity = "Uncommon",
+		rarity = "Legendary",
 		baseIncome = 250000,
 		look = { plan = "fish", body = "#B3E5FC", accent = "#FFFFFF", fin = "#4FC3F7" }, -- roster plan: fish
 	},
 	{
 		id = "Yetifin",
 		name = "Yetifin",
-		rarity = "Rare",
+		rarity = "Legendary",
 		baseIncome = 350000,
 		look = { plan = "humanoid", body = "#FFFFFF", accent = "#81D4FA", fin = "#546E7A" }, -- roster plan: humanoid
 	},
 	{
 		id = "FrostWolf",
 		name = "Frost Wolf",
-		rarity = "Epic",
+		rarity = "Mythic",
 		baseIncome = 400000,
 		look = { plan = "quadruped", body = "#E3F2FD", accent = "#4FC3F7", fin = "#1565C0" }, -- roster plan: quadruped
 	},
 	{
 		id = "IceWyvern",
 		name = "Ice Wyvern",
-		rarity = "Legendary",
+		rarity = "Mythic",
 		baseIncome = 600000,
 		look = { plan = "dragon", body = "#81D4FA", accent = "#FFFFFF", fin = "#01579B" }, -- roster plan: dragon
 	},
@@ -617,49 +619,49 @@ local Species: { Species } = {
 	{
 		id = "HippocampusFoal",
 		name = "Hippocampus Foal",
-		rarity = "Common",
+		rarity = "Epic",
 		baseIncome = 500000,
 		look = { plan = "quadruped", body = "#4DD0E1", accent = "#FFFFFF", fin = "#00838F" }, -- roster plan: quadruped
 	},
 	{
 		id = "AmphoraOctopus",
 		name = "Amphora Octopus",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 600000,
 		look = { plan = "tentacled", body = "#FF8A65", accent = "#FFF3E0", fin = "#BF360C" }, -- roster plan: tentacled
 	},
 	{
 		id = "SirenBird",
 		name = "Siren Bird",
-		rarity = "Uncommon",
+		rarity = "Legendary",
 		baseIncome = 850000,
 		look = { plan = "bird", body = "#F8BBD0", accent = "#FFD54F", fin = "#AD1457" }, -- roster plan: bird
 	},
 	{
 		id = "CyclopsFish",
 		name = "Cyclops Fish",
-		rarity = "Rare",
+		rarity = "Mythic",
 		baseIncome = 1200000,
 		look = { plan = "fish", body = "#8BC34A", accent = "#FFFFFF", fin = "#33691E" }, -- roster plan: fish
 	},
 	{
 		id = "MinotaurShark",
 		name = "Minotaur Shark",
-		rarity = "Epic",
+		rarity = "Mythic",
 		baseIncome = 1350000,
 		look = { plan = "humanoid", body = "#6D4C41", accent = "#FFD54F", fin = "#3E2723" }, -- roster plan: humanoid
 	},
 	{
 		id = "Cerberus",
 		name = "Cerberus",
-		rarity = "Legendary",
+		rarity = "Mythic",
 		baseIncome = 2000000,
 		look = { plan = "quadruped", body = "#212121", accent = "#FF1744", fin = "#FFD54F" }, -- roster plan: quadruped
 	},
 	{
 		id = "Scylla",
 		name = "Scylla",
-		rarity = "Mythic",
+		rarity = "Secret",
 		baseIncome = 4000000,
 		look = { plan = "tentacled", body = "#00897B", accent = "#FFD54F", fin = "#004D40", glow = true }, -- roster plan: tentacled
 	},
@@ -674,49 +676,49 @@ local Species: { Species } = {
 	{
 		id = "Skelefish",
 		name = "Skelefish",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 1500000,
 		look = { plan = "skeleton", body = "#F5F5DC", accent = "#76FF03", fin = "#9E9E80", ghost = true }, -- roster plan: skeleton
 	},
 	{
 		id = "BonePiggy",
 		name = "Bone Piggy",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 1800000,
 		look = { plan = "skeleton", body = "#F5F5DC", accent = "#FFB3C6", fin = "#9E9E80", ghost = true }, -- roster plan: skeleton
 	},
 	{
 		id = "RibEel",
 		name = "Rib Eel",
-		rarity = "Uncommon",
+		rarity = "Mythic",
 		baseIncome = 2500000,
 		look = { plan = "skeleton", body = "#E0E0C8", accent = "#69F0AE", fin = "#757560", ghost = true }, -- roster plan: skeleton
 	},
 	{
 		id = "SkeletonShark",
 		name = "Skeleton Shark",
-		rarity = "Rare",
+		rarity = "Mythic",
 		baseIncome = 3500000,
 		look = { plan = "skeleton", body = "#EEEED8", accent = "#00E676", fin = "#6D6D50", ghost = true }, -- roster plan: skeleton
 	},
 	{
 		id = "SkeletonCaptain",
 		name = "Skeleton Captain",
-		rarity = "Epic",
+		rarity = "Mythic",
 		baseIncome = 4000000,
 		look = { plan = "skeleton", body = "#F5F5DC", accent = "#FFD54F", fin = "#3E2723", ghost = true }, -- roster plan: skeleton
 	},
 	{
 		id = "BoneDragon",
 		name = "Bone Dragon",
-		rarity = "Legendary",
+		rarity = "Mythic",
 		baseIncome = 6000000,
 		look = { plan = "skeleton", body = "#E8E8D0", accent = "#00E676", fin = "#424242", ghost = true }, -- roster plan: skeleton
 	},
 	{
 		id = "NecroKraken",
 		name = "Necro Kraken",
-		rarity = "Mythic",
+		rarity = "Secret",
 		baseIncome = 12000000,
 		look = { plan = "tentacled", body = "#5D5D4A", accent = "#76FF03", fin = "#1B1B10", glow = true }, -- roster plan: tentacled
 	},
@@ -731,49 +733,49 @@ local Species: { Species } = {
 	{
 		id = "DragonHatchling",
 		name = "Dragon Hatchling",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 5000000,
 		look = { plan = "dragon", body = "#66BB6A", accent = "#FFF59D", fin = "#2E7D32" }, -- roster plan: dragon
 	},
 	{
 		id = "WyrmlingKoi",
 		name = "Wyrmling Koi",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 6000000,
 		look = { plan = "fish", body = "#FF7043", accent = "#FFFFFF", fin = "#FFD54F" }, -- roster plan: fish
 	},
 	{
 		id = "Lindworm",
 		name = "Lindworm",
-		rarity = "Uncommon",
+		rarity = "Mythic",
 		baseIncome = 8500000,
 		look = { plan = "serpent", body = "#8D6E63", accent = "#FFD54F", fin = "#3E2723" }, -- roster plan: serpent
 	},
 	{
 		id = "SeaWyvern",
 		name = "Sea Wyvern",
-		rarity = "Rare",
+		rarity = "Mythic",
 		baseIncome = 12000000,
 		look = { plan = "dragon", body = "#26A69A", accent = "#B2DFDB", fin = "#004D40" }, -- roster plan: dragon
 	},
 	{
 		id = "Quetzalcoatl",
 		name = "Quetzalcoatl",
-		rarity = "Epic",
+		rarity = "Mythic",
 		baseIncome = 13500000,
 		look = { plan = "serpent", body = "#00C853", accent = "#FFEB3B", fin = "#D50000" }, -- roster plan: serpent
 	},
 	{
 		id = "Hydra",
 		name = "Hydra",
-		rarity = "Legendary",
+		rarity = "Mythic",
 		baseIncome = 20000000,
 		look = { plan = "serpent", body = "#2E7D32", accent = "#C6FF00", fin = "#1B5E20" }, -- roster plan: serpent
 	},
 	{
 		id = "ElderSeaDragon",
 		name = "Elder Sea Dragon",
-		rarity = "Mythic",
+		rarity = "Secret",
 		baseIncome = 40000000,
 		look = { plan = "dragon", body = "#1565C0", accent = "#FFD54F", fin = "#0D47A1", glow = true }, -- roster plan: dragon
 	},
@@ -788,49 +790,49 @@ local Species: { Species } = {
 	{
 		id = "StormPuffin",
 		name = "Storm Puffin",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 15000000,
 		look = { plan = "bird", body = "#263238", accent = "#FF7043", fin = "#FFFFFF" }, -- roster plan: bird
 	},
 	{
 		id = "ThunderGoat",
 		name = "Thunder Goat",
-		rarity = "Common",
+		rarity = "Mythic",
 		baseIncome = 18000000,
 		look = { plan = "quadruped", body = "#9E9E9E", accent = "#64B5F6", fin = "#424242" }, -- roster plan: quadruped
 	},
 	{
 		id = "RuneRaven",
 		name = "Rune Raven",
-		rarity = "Uncommon",
+		rarity = "Mythic",
 		baseIncome = 25000000,
 		look = { plan = "bird", body = "#212121", accent = "#40C4FF", fin = "#424242" }, -- roster plan: bird
 	},
 	{
 		id = "Sleipnir",
 		name = "Sleipnir",
-		rarity = "Rare",
+		rarity = "Mythic",
 		baseIncome = 35000000,
 		look = { plan = "quadruped", body = "#ECEFF1", accent = "#64B5F6", fin = "#37474F" }, -- roster plan: quadruped
 	},
 	{
 		id = "Valkyrie",
 		name = "Valkyrie",
-		rarity = "Epic",
+		rarity = "Mythic",
 		baseIncome = 40000000,
 		look = { plan = "humanoid", body = "#CFD8DC", accent = "#FFD54F", fin = "#1565C0" }, -- roster plan: humanoid
 	},
 	{
 		id = "Fenrir",
 		name = "Fenrir",
-		rarity = "Legendary",
+		rarity = "Secret",
 		baseIncome = 60000000,
 		look = { plan = "quadruped", body = "#37474F", accent = "#40C4FF", fin = "#212121" }, -- roster plan: quadruped
 	},
 	{
 		id = "StormRoc",
 		name = "Storm Roc",
-		rarity = "Mythic",
+		rarity = "Secret",
 		baseIncome = 120000000,
 		look = { plan = "bird", body = "#455A64", accent = "#FFEB3B", fin = "#1565C0", glow = true }, -- roster plan: bird
 	},
@@ -845,49 +847,49 @@ local Species: { Species } = {
 	{
 		id = "StarBunny",
 		name = "Star Bunny",
-		rarity = "Common",
+		rarity = "Legendary",
 		baseIncome = 50000000,
 		look = { plan = "quadruped", body = "#E1BEE7", accent = "#FFFFFF", fin = "#FFD54F" }, -- roster plan: quadruped
 	},
 	{
 		id = "CometKoi",
 		name = "Comet Koi",
-		rarity = "Common",
+		rarity = "Mythic",
 		baseIncome = 60000000,
 		look = { plan = "fish", body = "#82B1FF", accent = "#FFFFFF", fin = "#FFD54F" }, -- roster plan: fish
 	},
 	{
 		id = "NebulaJelly",
 		name = "Nebula Jelly",
-		rarity = "Uncommon",
+		rarity = "Mythic",
 		baseIncome = 85000000,
 		look = { plan = "tentacled", body = "#E040FB", accent = "#00E5FF", fin = "#4A148C" }, -- roster plan: tentacled
 	},
 	{
 		id = "LunarOwl",
 		name = "Lunar Owl",
-		rarity = "Rare",
+		rarity = "Mythic",
 		baseIncome = 120000000,
 		look = { plan = "bird", body = "#CFD8DC", accent = "#FFF59D", fin = "#5C6BC0" }, -- roster plan: bird
 	},
 	{
 		id = "Qilin",
 		name = "Qilin",
-		rarity = "Epic",
+		rarity = "Mythic",
 		baseIncome = 135000000,
 		look = { plan = "quadruped", body = "#FFD54F", accent = "#4DD0E1", fin = "#D84315" }, -- roster plan: quadruped
 	},
 	{
 		id = "StarPegasus",
 		name = "Star Pegasus",
-		rarity = "Legendary",
+		rarity = "Secret",
 		baseIncome = 200000000,
 		look = { plan = "quadruped", body = "#FFFFFF", accent = "#B388FF", fin = "#FFD54F" }, -- roster plan: quadruped
 	},
 	{
 		id = "GalaxyWhale",
 		name = "Galaxy Whale",
-		rarity = "Mythic",
+		rarity = "Secret",
 		baseIncome = 400000000,
 		look = { plan = "fish", body = "#1A237E", accent = "#E040FB", fin = "#00E5FF", glow = true }, -- roster plan: fish
 	},
@@ -902,49 +904,49 @@ local Species: { Species } = {
 	{
 		id = "Eyefish",
 		name = "Eyefish",
-		rarity = "Common",
+		rarity = "Mythic",
 		baseIncome = 150000000,
 		look = { plan = "fish", body = "#311B92", accent = "#FFFFFF", fin = "#76FF03" }, -- roster plan: fish
 	},
 	{
 		id = "VoidPiglet",
 		name = "Void Piglet",
-		rarity = "Common",
+		rarity = "Mythic",
 		baseIncome = 180000000,
 		look = { plan = "quadruped", body = "#4A148C", accent = "#76FF03", fin = "#1A0033" }, -- roster plan: quadruped
 	},
 	{
 		id = "FacelessEel",
 		name = "Faceless Eel",
-		rarity = "Uncommon",
+		rarity = "Mythic",
 		baseIncome = 250000000,
 		look = { plan = "serpent", body = "#1A1A1A", accent = "#9E9E9E", fin = "#4A148C" }, -- roster plan: serpent
 	},
 	{
 		id = "BrainJelly",
 		name = "Brain Jelly",
-		rarity = "Rare",
+		rarity = "Mythic",
 		baseIncome = 350000000,
 		look = { plan = "tentacled", body = "#F48FB1", accent = "#76FF03", fin = "#880E4F" }, -- roster plan: tentacled
 	},
 	{
 		id = "VoidWatcher",
 		name = "Void Watcher",
-		rarity = "Epic",
+		rarity = "Secret",
 		baseIncome = 400000000,
 		look = { plan = "humanoid", body = "#212121", accent = "#76FF03", fin = "#6A1B9A" }, -- roster plan: humanoid
 	},
 	{
 		id = "ElderKraken",
 		name = "Elder Kraken",
-		rarity = "Legendary",
+		rarity = "Secret",
 		baseIncome = 600000000,
 		look = { plan = "tentacled", body = "#4A148C", accent = "#76FF03", fin = "#1A0033" }, -- roster plan: tentacled
 	},
 	{
 		id = "Leviathan",
 		name = "Leviathan",
-		rarity = "Mythic",
+		rarity = "Secret",
 		baseIncome = 1200000000,
 		look = { plan = "serpent", body = "#0D47A1", accent = "#76FF03", fin = "#000000", glow = true }, -- roster plan: serpent
 	},

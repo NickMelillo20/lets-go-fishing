@@ -12,6 +12,35 @@ return function(test)
 		end
 	end)
 
+	test("funnel: steps are in the order players reach them", function()
+		local order = {
+			"first_coins_earned",
+			"first_playtime_gift_claimed",
+			"first_quest_claimed",
+			"first_upgrade_bought",
+			"first_rod_bought",
+			"first_pond_upgrade",
+			"reached_region_2",
+			"reached_region_3",
+			"ten_minutes_played",
+			"reached_region_5",
+			"thirty_minutes_played",
+			"reached_region_8",
+			"one_hour_played",
+		}
+		for i = 2, #order do
+			assert(Funnel.stepIndex(order[i]) == Funnel.stepIndex(order[i - 1]) + 1, order[i])
+		end
+		assert(#Funnel.STEPS == 19)
+	end)
+
+	test("funnel: timeBand edges", function()
+		assert(Funnel.timeBand(0) == "0-1m" and Funnel.timeBand(59) == "0-1m")
+		assert(Funnel.timeBand(60) == "1-5m" and Funnel.timeBand(300) == "5-15m")
+		assert(Funnel.timeBand(900) == "15-60m" and Funnel.timeBand(3599) == "15-60m")
+		assert(Funnel.timeBand(3600) == "1h+")
+	end)
+
 	test("funnel: regionIndex counts unlocked depths", function()
 		local depths = { 0, 250, 1000, 2500 }
 		assert(Funnel.regionIndex(0, depths) == 1)

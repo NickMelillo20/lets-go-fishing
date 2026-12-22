@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local Shop = require(ReplicatedStorage.Shared.Config.Shop)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -18,9 +19,20 @@ local claimDaily = remotes:WaitForChild("ClaimDaily") :: RemoteEvent
 local claimAchievement = remotes:WaitForChild("ClaimAchievement") :: RemoteEvent
 local FIRST = AnimalStats.achievement.first1
 
+-- art of the shop's single Super Lucky Cast (Config/Shop `superCast1`), reused for that prize here
+local SUPER_CAST_IMAGE: string? = nil
+for _, item in Shop.robux do
+	if item.id == "superCast1" then
+		SUPER_CAST_IMAGE = item.image
+	end
+end
+
 local screen = Ui.screen("QuestPanel", 5)
 local openContent: Frame? = nil
 local lastSig = ""
+-- ticking numbers (progress, income-scaled prizes) are written into the live cards by these; the list is
+-- rebuilt only when a card changes state (done, claimed, new day), so a scroll is not cut off
+local updaters: { (data: any) -> () } = {}
 local tab = "daily"
 local resetLabel: TextLabel? = nil
 local wasOpenQuest: { [string]: boolean } = {} -- quests drawn unclaimed last render (to fade on claim)
@@ -52,6 +64,7 @@ local function duration(secs: number): string
 end
 
 -- Prize as (icon name, short amount): coins, permanent luck, flat Reach, or a 2x boost with its length.
+-- "superCast" is not an Icons name: prizeIcon draws the shop's Super Lucky Cast art for it.
 local function prize(data: any, r: any): (string, string)
 	local coins = Progress.rewardCoins(data, r)
 	if coins > 0 then
@@ -74,7 +87,7 @@ local function prize(data: any, r: any): (string, string)
 		return "reach", `2x {duration(b.reach)}`
 	end
 	if b.superCast and not b.luck and not b.coins then
-		return "gift", `🌟 x{b.superCast}`
+		return "superCast", `x{b.superCast}`
 	end
 	if b.luck then
 		return "luck", `2x {duration(b.luck)}`
@@ -129,6 +142,20 @@ local function anyClaimable(data: any, which: string): boolean
 		end
 	end
 	return false
+end
+
+-- Ui.icon, but a Super Lucky Cast prize shows the same picture as the shop item.
+local function prizeIcon(kind: string, size: number): GuiObject
+	if kind == "superCast" and SUPER_CAST_IMAGE then
+		return Ui.make("ImageLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			BackgroundTransparency = 1,
+			Size = UDim2.fromOffset(size, size),
+			Image = SUPER_CAST_IMAGE,
+			ScaleType = Enum.ScaleType.Fit,
+		})
+	end
+	return Ui.icon(if kind == "superCast" then "gift" else kind, size)
 end
 
 local function streakStrip(data: any, list: Instance, now: number)
@@ -188,16 +215,20 @@ local function streakStrip(data: any, list: Instance, now: number)
 			Parent = box,
 		})
 		local kind, amount = prize(data, Progress.dailyReward(d))
-		local icon = Ui.icon(kind, 44)
+		local icon = prizeIcon(kind, 44)
 		icon.Position = UDim2.new(0.5, 0, 0, 51)
 		icon.Parent = box
-		Ui.label(amount, {
+		local amountLabel = Ui.label(amount, {
 			Size = UDim2.new(1, -6, 0, 22),
 			Position = UDim2.new(0, 3, 1, -27),
 			TextColor3 = Ui.colors.money,
 			ZIndex = 2,
 			Parent = box,
 		})
+		table.insert(updaters, function(fresh)
+			local _, text = prize(fresh, Progress.dailyReward(d))
+			amountLabel.Text = text
+		end)
 		if claimed then
 			box.BackgroundTransparency = 0.5
 			Ui.label("✓", {
@@ -210,13 +241,6 @@ local function streakStrip(data: any, list: Instance, now: number)
 			})
 		end
 	end
-	Ui.label(`Day {first + 6}: {Progress.describeGrants(Progress.dailyReward(first + 6).boost)}`, {
-		Size = UDim2.new(1, -10, 0, 20),
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextColor3 = Ui.colors.accent,
-		LayoutOrder = 3,
-		Parent = list,
-	})
 end
 
 -- play-time quests count seconds: show them as minutes
@@ -227,13 +251,18 @@ local function amount(q: any, n: number): string
 		else NumberFormat.short(n)
 end
 
+-- progress and target of a card: the pinned achievement, or a quest of the open tab
+local function numbers(data: any, q: any): (number, number)
+	if q == FIRST then
+		return AnimalStats.achievementProgress(data, q), q.goal
+	end
+	return Progress.questProgress(data, q, (periodFor(data, tab))), Progress.questTarget(q, data)
+end
+
 local function questCard(data: any, list: Instance, q: any, period: any, order: number)
 	local pinned = q == FIRST -- the first-catch achievement, pinned on top until claimed
-	local progress = if pinned
-		then AnimalStats.achievementProgress(data, q)
-		else Progress.questProgress(data, q, period)
+	local progress, target = numbers(data, q)
 	local claimed = not pinned and period.claimed[q.id] == true
-	local target = if pinned then q.goal else Progress.questTarget(q, data)
 	local done = progress >= target
 	-- pinned first, then claimable, then in progress, claimed last
 	local rank = if claimed then 2 elseif done then 0 else 1
@@ -258,16 +287,28 @@ local function questCard(data: any, list: Instance, q: any, period: any, order: 
 		BackgroundColor3 = Ui.colors.ink,
 		Parent = card,
 	}, { Ui.corner(11) })
-	Ui.make("Frame", {
-		Size = UDim2.fromScale(math.clamp(progress / math.max(target, 1), 0.04, 1), 1),
+	local fill = Ui.make("Frame", {
 		BackgroundColor3 = if done then Ui.colors.good else Color3.fromHex("#3FC5FF"), -- bright toy sky blue
 		Parent = bar,
 	}, { Ui.corner(11), Ui.shine() })
-	Ui.label(`{amount(q, math.min(progress, target))}/{amount(q, target)}`, {
+	local count = Ui.label("", {
 		Size = UDim2.fromScale(1, 1),
 		ZIndex = 2,
 		Parent = bar,
 	})
+	local prizeLabel: TextLabel? = nil
+	local function update(fresh: any)
+		local p, t = numbers(fresh, q)
+		fill.Size = UDim2.fromScale(math.clamp(p / math.max(t, 1), 0.04, 1), 1)
+		count.Text = `{amount(q, math.min(p, t))}/{amount(q, t)}`
+		local label = prizeLabel
+		if label then
+			local _, text = prize(fresh, q)
+			label.Text = text
+		end
+	end
+	update(data)
+	table.insert(updaters, update)
 	-- right column (106 px): prize chip, CLAIM, or a check
 	if claimed then
 		Ui.label("✓", {
@@ -306,10 +347,10 @@ local function questCard(data: any, list: Instance, q: any, period: any, order: 
 			Parent = card,
 		}, { Ui.corner(20), Ui.stroke(Ui.colors.ink, 2) })
 		local kind, prizeText = prize(data, q)
-		local chipIcon = Ui.icon(kind, 28)
+		local chipIcon = prizeIcon(kind, 28)
 		chipIcon.Position = UDim2.fromOffset(20, 20)
 		chipIcon.Parent = chip
-		Ui.label(prizeText, {
+		prizeLabel = Ui.label(prizeText, {
 			Position = UDim2.fromOffset(36, 6),
 			Size = UDim2.new(1, -42, 1, -12),
 			TextColor3 = Ui.colors.money,
@@ -328,23 +369,35 @@ local function render(force: boolean?)
 	local now = os.time()
 	local period, quests = periodFor(data, tab)
 	local pinFirst = FIRST ~= nil and not data.achievements[FIRST.id]
-	local parts = { tab, tostring(Progress.dailyNext(data, now)), tostring(data.daily.streak) }
+	-- only what decides the cards, their order and their buttons; ticking numbers are updated in place
+	local parts = {
+		tab,
+		tostring(Progress.dailyNext(data, now)),
+		tostring(data.daily.streak),
+		tostring(AnimalStats.playerRate(data) > 0), -- income-scaled coins change the prize icons
+	}
 	if pinFirst then
-		table.insert(parts, tostring(AnimalStats.achievementProgress(data, FIRST)))
+		table.insert(parts, tostring(Progress.achievementClaimable(data, FIRST)))
 	end
 	for _, which in { "daily", "weekly" } do
 		local p, qs = periodFor(data, which)
 		for _, q in qs or {} do
-			table.insert(parts, `{Progress.questProgress(data, q, p)}{p.claimed[q.id]}`)
+			local done = Progress.questProgress(data, q, p) >= Progress.questTarget(q, data)
+			table.insert(parts, `{q.id}{done}{p.claimed[q.id]}`)
 		end
 	end
 	local sig = table.concat(parts, "|")
 	if not force and sig == lastSig then
+		for _, update in updaters do
+			update(data)
+		end
+		return
+	end
+	if not force and Ui.scrolling(content, render) then
 		return
 	end
 	lastSig = sig
-	local oldList = content:FindFirstChild("List") :: ScrollingFrame?
-	local scroll = if oldList then oldList.CanvasPosition else Vector2.zero
+	table.clear(updaters)
 	content:ClearAllChildren()
 
 	-- tabs + reset timer
@@ -356,10 +409,11 @@ local function render(force: boolean?)
 			function()
 				if tab ~= which then
 					tab = which
+					content:SetAttribute("ListScrollY", nil) -- the other tab starts at its top
 					render(true)
 				end
 			end,
-			{ Size = UDim2.fromOffset(112, 42), Position = UDim2.fromOffset((i - 1) * 120, 0), Parent = content }
+			{ Size = UDim2.fromOffset(112, 44), Position = UDim2.fromOffset((i - 1) * 120, 0), Parent = content }
 		)
 		if anyClaimable(data, which) then
 			dot(b)
@@ -394,7 +448,6 @@ local function render(force: boolean?)
 			Parent = list,
 		})
 	end
-	list.CanvasPosition = scroll
 end
 
 local QuestPanel = {}

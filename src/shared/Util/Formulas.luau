@@ -140,6 +140,62 @@ function Formulas.sellAll(fish: { any }, tankFull: boolean): { [string]: boolean
 	return out
 end
 
+-- Coins a reward pays at `rate` coins/s: coinSeconds of income, at least minCoins, at most maxCoins (so a late
+-- claim stays a small lump), plus flat coins; nice-rounded. Game (Progress.rewardCoins) and EconModel share it.
+function Formulas.rewardCoins(rate: number, r: any): number
+	local scaled = if r.coinSeconds or r.minCoins
+		then math.floor(math.max(r.minCoins or 0, rate * (r.coinSeconds or 0)))
+		else 0
+	return Formulas.niceRound(math.min(r.maxCoins or math.huge, scaled) + (r.coins or 0))
+end
+
+-- Bag fish (not in the tank) { uid, income, order }, worst first: lowest income, then lower rarity order, then uid.
+local function worstFirst(bag: { any }): { any }
+	local sorted = table.clone(bag)
+	table.sort(sorted, function(a, b)
+		if a.income ~= b.income then
+			return a.income < b.income
+		elseif a.order ~= b.order then
+			return a.order < b.order
+		end
+		return a.uid < b.uid
+	end)
+	return sorted
+end
+
+-- Uids to sell so a bag holds at most `max` fish: the worst ones (Economy.bag, and saves already over it on load).
+function Formulas.bagTrim(bag: { any }, max: number): { string }
+	local out = {}
+	for i, f in worstFirst(bag) do
+		if i > #bag - max then
+			break
+		end
+		table.insert(out, f.uid)
+	end
+	return out
+end
+
+-- A catch { uid, income, order, newEntry } lands in a bag of `bag` fish (the catch not in it). Never stops a catch:
+-- over `max`, a new Index entry or a catch that beats the bag's worst fish (more income, then rarer) keeps its place
+-- and the worst fish go; else the catch itself is sold. Returns the uids to sell (empty while there is room).
+function Formulas.bagOverflow(bag: { any }, catch: any, max: number): { string }
+	if #bag + 1 <= max then
+		return {}
+	end
+	local worst = worstFirst(bag)[1]
+	if
+		worst
+		and (
+			catch.newEntry
+			or catch.income > worst.income
+			or (catch.income == worst.income and catch.order > worst.order)
+		)
+	then
+		return Formulas.bagTrim(bag, max - 1)
+	end
+	return { catch.uid }
+end
+
 -- Regions (shallow -> deep, each { minDepth }) a Reach change from `before` to `after` opens, shallow first.
 function Formulas.unlockedBy(regions: { any }, before: number, after: number): { any }
 	local out = {}

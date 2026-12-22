@@ -1,7 +1,7 @@
 --!strict
 -- Which region your next cast opens: the last one you looked at, "" = the deepest. The server owns the rule and the
 -- saved choice (SetSetting "region", FishZone); this only reads it and sends the intent. Regions are changed under
--- water by dragging (DiveScene) or from the Regions panel (EggPanel).
+-- water by dragging (DiveScene).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
