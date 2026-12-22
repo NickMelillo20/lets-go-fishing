@@ -32,7 +32,7 @@ local function chanceOf(entries: { Genetics.Entry }, id: string): number
 end
 
 -- Odds of this exact rarity + mutation + size + tag at the egg's luck, shown as "1 in X" on the reveal.
--- c.entries / c.sizes / c.grades: the tables a Prismatic Egg really rolled on.
+-- c.entries: the tier odds it really rolled on (index boost or Prismatic Egg); c.sizes / c.grades: Prismatic Egg.
 local function oneIn(c: any, r: any): number
 	local p = chanceOf(c.entries or Genetics.rarityEntries(Rarities, c.egg.rarityWeights, c.luck, nil), r.rarity)
 		* chanceOf(Mutations, r.mutation)
@@ -81,6 +81,8 @@ function HatchService.candidate(
 	entries: { Genetics.Entry }?
 ): any
 	local egg = AnimalStats.egg[eggId]
+	-- a Prismatic Egg rolls on the odds its shop card shows: no index boost there
+	local found = if entries then nil else AnimalStats.foundIn(data, egg)
 	local r = Genetics.rollHatch({
 		speciesWeights = egg.species,
 		speciesRarity = AnimalStats.speciesRarity,
@@ -93,14 +95,26 @@ function HatchService.candidate(
 		pity = if usePity then data.pity else {},
 		minOrder = math.max(floorOrder or 0, if usePity then AnimalStats.hatchMinOrder(data) or 0 else 0),
 		rarityEntries = entries,
+		found = found,
+		perFound = Economy.fishing.indexBoost,
 		nextNumber = nextNumber,
 	})
+	local shownEntries = entries
+	if found then
+		shownEntries = Genetics.indexBoost(
+			egg.species,
+			AnimalStats.speciesRarity,
+			Genetics.rarityEntries(Rarities, egg.rarityWeights, luck, nil),
+			found,
+			Economy.fishing.indexBoost
+		)
+	end
 	return {
 		animal = { species = r.species, rarity = r.rarity },
 		egg = egg,
 		luck = luck,
 		shineMult = shineMult or 1,
-		entries = entries,
+		entries = shownEntries,
 	}
 end
 

@@ -219,26 +219,28 @@ The user's price sheet (2026-12-21).
 | Golden Abyss | Water | 100B | +250% coins |
 
 ### Rarity mix and chances (luck x1; the user's chart, 2026-12-21)
+Odds raised after the user's playtest (2026-12-21): Legendary 3-36%, Mythic from 4%, Secrets 12% per species. Index boost: each fish of a region in the player's index (Normal variant) makes the ones still missing there 50% more common, so the last one weighs x4.5 (`Economy.fishing.indexBoost`, `Genetics.indexBoost`; not for the Prismatic Egg, whose shop odds stay exact).
+
 Each region has 8 animals; the counts are the user's chart (totals C 6, U 8, R 10, E 20, L 33, M 32, S 19). No Mythic before region 5, no Secret before region 8, no Legendary in region 16. Species keep their income: rarities follow income rank inside each region (the best earner is the rarest). Secrets are about their share of the 8 animals, tuned down: count / 8 x 0.8, so 1 Secret = 10% of catches, 2 = 20%, 3 = 30%, 4 = 40% (user call), cheaper Secrets a little more often. The other tiers keep roughly the old per-rank chances (40 / 26.9 / 16 / 9 / 4 / 2.5 / 1.5 / 0.1 %), reshaped so no tier is more common than a cheaper one (Secret excepted). Species weight in `Config/Eggs` = its chance; rarityWeights = the sum per tier.
 
 | Region | C | U | R | E | L | M | S | Tier chances C / U / R / E / L / M / S (%) | Each Secret |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 CoralCove | 3 | 2 | 1 | 1 | 1 | 0 | 0 | 82.9 / 13 / 2.5 / 1.5 / 0.1 / - / - | - |
-| 2 KelpwoodForest | 2 | 2 | 2 | 1 | 1 | 0 | 0 | 66.9 / 25 / 6.5 / 1.5 / 0.1 / - / - | - |
-| 3 SapphireReef | 1 | 2 | 2 | 2 | 1 | 0 | 0 | 45 / 37.9 / 13 / 4 / 0.1 / - / - | - |
-| 4 SunkenShipwreck | 0 | 1 | 2 | 3 | 2 | 0 | 0 | - / 45 / 38.5 / 14.9 / 1.6 / - / - | - |
-| 5 TwilightWaters | 0 | 1 | 1 | 3 | 2 | 1 | 0 | - / 40 / 30 / 25.9 / 4 / 0.1 / - | - |
-| 6 MidnightTrench | 0 | 0 | 1 | 3 | 3 | 1 | 0 | - / - / 50 / 42 / 7.9 / 0.1 / - | - |
-| 7 AbyssalKingdom | 0 | 0 | 1 | 2 | 4 | 1 | 0 | - / - / 45 / 40 / 14.9 / 0.1 / - | - |
-| 8 ForgottenDeep | 0 | 0 | 0 | 2 | 4 | 1 | 1 | - / - / - / 60.2 / 28.4 / 1.4 / 10 | TheForgottenOne 10% (1 in 10) |
-| 9 MagmaRift | 0 | 0 | 0 | 1 | 4 | 2 | 1 | - / - / - / 45 / 40 / 5 / 10 | MoltenIfrit 10% (1 in 10) |
-| 10 GlacierDepths | 0 | 0 | 0 | 1 | 3 | 3 | 1 | - / - / - / 45 / 40 / 5 / 10 | Ymir 10% (1 in 10) |
-| 11 LostAtlantis | 0 | 0 | 0 | 1 | 2 | 3 | 2 | - / - / - / 40 / 34 / 6 / 20 | Scylla 12% (1 in 8), TritonKing 8% (1 in 12) |
-| 12 BoneyardAbyss | 0 | 0 | 0 | 0 | 2 | 4 | 2 | - / - / - / - / 50 / 30 / 20 | NecroKraken 12% (1 in 8), ReaperOfTheDeep 8% (1 in 12) |
-| 13 DragonTrench | 0 | 0 | 0 | 0 | 2 | 4 | 2 | - / - / - / - / 50 / 30 / 20 | ElderSeaDragon 12% (1 in 8), Bahamut 8% (1 in 12) |
-| 14 ThunderFjord | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 36 / 34 / 30 | Fenrir 13% (1 in 8), StormRoc 10% (1 in 10), Jormungandr 7% (1 in 14) |
-| 15 StarfallRift | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 36 / 34 / 30 | StarPegasus 13% (1 in 8), GalaxyWhale 10% (1 in 10), Ryujin 7% (1 in 14) |
-| 16 DreamingVoid | 0 | 0 | 0 | 0 | 0 | 4 | 4 | - / - / - / - / - / 60 / 40 | VoidWatcher 13% (1 in 8), ElderKraken 11% (1 in 9), Leviathan 9% (1 in 11), TheDreamer 7% (1 in 14) |
+| 1 CoralCove | 3 | 2 | 1 | 1 | 1 | 0 | 0 | 68 / 20 / 5 / 4 / 3 / - / - | - |
+| 2 KelpwoodForest | 2 | 2 | 2 | 1 | 1 | 0 | 0 | 52 / 28 / 11 / 5 / 4 / - / - | - |
+| 3 SapphireReef | 1 | 2 | 2 | 2 | 1 | 0 | 0 | 38 / 32 / 17 / 8 / 5 / - / - | - |
+| 4 SunkenShipwreck | 0 | 1 | 2 | 3 | 2 | 0 | 0 | - / 42 / 34 / 17 / 7 / - / - | - |
+| 5 TwilightWaters | 0 | 1 | 1 | 3 | 2 | 1 | 0 | - / 38 / 28 / 20 / 10 / 4 / - | - |
+| 6 MidnightTrench | 0 | 0 | 1 | 3 | 3 | 1 | 0 | - / - / 44 / 33 / 18 / 5 / - | - |
+| 7 AbyssalKingdom | 0 | 0 | 1 | 2 | 4 | 1 | 0 | - / - / 38 / 32 / 24 / 6 / - | - |
+| 8 ForgottenDeep | 0 | 0 | 0 | 2 | 4 | 1 | 1 | - / - / - / 48 / 32 / 8 / 12 | TheForgottenOne 12% (1 in 8) |
+| 9 MagmaRift | 0 | 0 | 0 | 1 | 4 | 2 | 1 | - / - / - / 42 / 34 / 12 / 12 | MoltenIfrit 12% (1 in 8) |
+| 10 GlacierDepths | 0 | 0 | 0 | 1 | 3 | 3 | 1 | - / - / - / 42 / 34 / 12 / 12 | Ymir 12% (1 in 8) |
+| 11 LostAtlantis | 0 | 0 | 0 | 1 | 2 | 3 | 2 | - / - / - / 34 / 28 / 14 / 24 | Scylla 14.4% (1 in 7), TritonKing 9.6% (1 in 10) |
+| 12 BoneyardAbyss | 0 | 0 | 0 | 0 | 2 | 4 | 2 | - / - / - / - / 42 / 34 / 24 | NecroKraken 14.4% (1 in 7), ReaperOfTheDeep 9.6% (1 in 10) |
+| 13 DragonTrench | 0 | 0 | 0 | 0 | 2 | 4 | 2 | - / - / - / - / 42 / 34 / 24 | ElderSeaDragon 14.4% (1 in 7), Bahamut 9.6% (1 in 10) |
+| 14 ThunderFjord | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 36 / 28 / 36 | Fenrir 15.6% (1 in 6), StormRoc 12% (1 in 8), Jormungandr 8.4% (1 in 12) |
+| 15 StarfallRift | 0 | 0 | 0 | 0 | 1 | 4 | 3 | - / - / - / - / 36 / 28 / 36 | StarPegasus 15.6% (1 in 6), GalaxyWhale 12% (1 in 8), Ryujin 8.4% (1 in 12) |
+| 16 DreamingVoid | 0 | 0 | 0 | 0 | 0 | 4 | 4 | - / - / - / - / - / 52 / 48 | VoidWatcher 15.6% (1 in 6), ElderKraken 13.2% (1 in 8), Leviathan 10.8% (1 in 9), TheDreamer 8.4% (1 in 12) |
 
 Luck (`Genetics.rarityEntries`): a tier that is at most 15% of a region's catches gets the full luck multiplier; the region's top tier always gets luck, but at most x2 once it is more than 15% (deep Secrets). Bulk tiers get none, so Common never vanishes. A tier is announced to the server only where it is at most 5% of the region's catches (`HatchService`), so deep Secrets (10-40%) are not announced. Regions 1-7 have no Secret: their completion needs their top animal (0.1% in regions 1-3 and 5-7), and they give no Secret award. The first Secret found in a region pays the Secret award once. The odds panel reads the same table.
 
@@ -325,7 +327,7 @@ One sim run (seed 1, 8 fish): region 5 at 10 min, region 8 at 1 h 00, region 12 
 - Void Rod (last rod): 9 h 07 to 9 h 34. Every region complete: about 7 h 15.
 - Longest wait between two buys: 90-152 s before minute 30. After hour 4 two to five waits per run are 10-16 min, and the last income level before The Dreaming Void takes 30-45 min (the bot's longest: 32-42 min). This breaks the "never much more than 10 min" target; the fix is a cheaper income level 68-72 or one more tank-slot step near 500T (not done, needs a price call).
 - Playtest bot, seeds 1-20, median optimal / cheapest_first: region 5 9:21 / 9:39, region 8 54:29 / 59:35, region 12 3:04 / 3:19, region 16 7:10 / 7:31. Buys in minutes 0-2: 21 (v7 baseline 25.5 / 26.5), so the first 120 s are no longer row-for-row the v7 baseline; buys in minutes 2-10: 30.5 / 28.5; longest wait before minute 30: 1:36 / 1:23 (worst seed 2:10). Casual persona (seeds 1-3): region 5 at 22 min, region 8 at about 1 h 55.
-- Weekly quests that need a deep region: `wmythic` (40 Mythic or better) cannot be finished before region 8 (Mythic is 0.1% of catches in regions 5-7, 11.4% Mythic+ from region 8: about 350 catches there); `wlegend` (150 Legendary or better) needs region 7+ to be practical. The weekly pick has no region gate, so a first-week player can get both.
+- Weekly quests that need a deep region: `wmythic` (40 Mythic or better) cannot be finished before region 8 (Mythic was 0.1% of catches, now 4-6%, in regions 5-7, 11.4% Mythic+ from region 8: about 350 catches there); `wlegend` (150 Legendary or better) needs region 7+ to be practical. The weekly pick has no region gate, so a first-week player can get both.
 
 ### Prismatic Egg balance (`Economy.prismaticEgg = { bonus = 5, luck = 10, topTiers = 3, minTiers = 2 }`, 10 eggs for 999 R$)
 One egg fish = Prismatic x10, bonus x5, and sizes / tags at luck x10 (mean quality x1.72, a normal catch x1.27), on a species of the region's top tiers. Compared with the sim player's tank (raw income, before upgrades) when they reach the region:

@@ -346,6 +346,8 @@ function EconModel.new(opts)
 				pityRules = Economy.pity,
 				pity = if i == 1 then s.pity else {},
 				minOrder = if s.hatches == 0 and i == 1 then 2 else nil,
+				found = s.species,
+				perFound = Economy.fishing.indexBoost,
 				nextNumber = math.random,
 			})
 			table.insert(seen, cand)

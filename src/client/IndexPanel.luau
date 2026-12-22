@@ -8,7 +8,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalStats = require(ReplicatedStorage.Shared.Game.AnimalStats)
 local Progress = require(ReplicatedStorage.Shared.Game.Progress)
+local Economy = require(ReplicatedStorage.Shared.Config.Economy)
+local Rarities = require(ReplicatedStorage.Shared.Config.Rarities)
 local Species = require(ReplicatedStorage.Shared.Config.Species)
+local Genetics = require(ReplicatedStorage.Shared.Util.Genetics)
 local NumberFormat = require(ReplicatedStorage.Shared.Util.NumberFormat)
 local State = require(script.Parent.State)
 local Ui = require(script.Parent.Ui)
@@ -286,18 +289,26 @@ function details(parent: Instance, data: any)
 		Size = UDim2.fromScale(0.92, if tiny then 0.18 elseif small then 0.17 else 0.12),
 		Parent = top,
 	})
-	-- share of catches in this region at 1x luck
-	local weights = 0
-	for _, w in egg.rarityWeights do
-		weights += w
+	-- your real share of catches in this region at 1x luck: fish missing from the index are more common (indexBoost)
+	local entries, weights = Genetics.indexBoost(
+		egg.species,
+		AnimalStats.speciesRarity,
+		Genetics.rarityEntries(Rarities, egg.rarityWeights, 1, nil),
+		AnimalStats.foundIn(data, egg),
+		Economy.fishing.indexBoost
+	)
+	-- a tier can hold several species; each gets its share of the tier by its own weight
+	local same, chance = 0, 0
+	for id, w in weights do
+		same += if AnimalStats.speciesRarity[id] == s.rarity then w else 0
 	end
-	-- a tier can hold several species; each gets its share of the tier by its own weight in egg.species
-	local same = 0
-	for _, o in byRegion[egg.id] do
-		same += if o.rarity == s.rarity then (egg.species[o.id] or 0) else 0
+	for _, c in Genetics.chances(entries) do
+		if c.id == s.rarity then
+			chance = c.chance * weights[s.id] / same * 100
+		end
 	end
-	local chance = if same > 0 then egg.rarityWeights[s.rarity] / weights * (egg.species[s.id] or 0) / same * 100 else 0
-	label(`{s.rarity}  {string.format(if chance < 1 then "%.2g" else "%.1f", chance)}%`, {
+	local boost = if weights[s.id] > egg.species[s.id] then "  BOOSTED" else ""
+	label(`{s.rarity}  {string.format(if chance < 1 then "%.2g" else "%.1f", chance)}%{boost}`, {
 		Position = UDim2.fromScale(0.04, if tiny then 0.8 elseif small then 0.65 else 0.765),
 		Size = UDim2.fromScale(0.92, if tiny then 0.17 elseif small then 0.16 else 0.1),
 		TextColor3 = color,

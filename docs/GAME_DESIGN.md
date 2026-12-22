@@ -22,22 +22,22 @@ User asked to model the loop on the "range" collector genre (e.g. Snipe For Anim
 ## Regions
 | Region | Reach | Top tier (share of catches at luck x1) |
 |---|---|---|
-| Coral Cove | 0 m | Legendary 0.1% |
-| Kelpwood Forest | 250 m | Legendary 0.1% |
-| Sapphire Reef | 1,000 m | Legendary 0.1% |
-| Sunken Shipwreck | 2,500 m | Legendary 1.6% |
-| Twilight Waters | 10,000 m | Mythic 0.1% |
-| Midnight Trench | 25,000 m | Mythic 0.1% |
-| Abyssal Kingdom | 50,000 m | Mythic 0.1% |
-| The Forgotten Deep | 100,000 m | Secret 10% |
-| Magma Rift (fire) | 250,000 m | Secret 10% |
-| Glacier Depths (ice) | 500,000 m | Secret 10% |
-| Lost Atlantis (Greek myth) | 1,000,000 m | Secret 20% |
-| Boneyard Abyss (skeletons) | 2,500,000 m | Secret 20% |
-| Dragon Trench (dragons) | 5,000,000 m | Secret 20% |
-| Thunder Fjord (Norse myth) | 10,000,000 m | Secret 30% |
-| Starfall Rift (stars) | 25,000,000 m | Secret 30% |
-| The Dreaming Void (eldritch) | 50,000,000 m | Secret 40% |
+| Coral Cove | 0 m | Legendary 3% |
+| Kelpwood Forest | 250 m | Legendary 4% |
+| Sapphire Reef | 1,000 m | Legendary 5% |
+| Sunken Shipwreck | 2,500 m | Legendary 7% |
+| Twilight Waters | 10,000 m | Mythic 4% |
+| Midnight Trench | 25,000 m | Mythic 5% |
+| Abyssal Kingdom | 50,000 m | Mythic 6% |
+| The Forgotten Deep | 100,000 m | Secret 12% |
+| Magma Rift (fire) | 250,000 m | Secret 12% |
+| Glacier Depths (ice) | 500,000 m | Secret 12% |
+| Lost Atlantis (Greek myth) | 1,000,000 m | Secret 24% |
+| Boneyard Abyss (skeletons) | 2,500,000 m | Secret 24% |
+| Dragon Trench (dragons) | 5,000,000 m | Secret 24% |
+| Thunder Fjord (Norse myth) | 10,000,000 m | Secret 36% |
+| Starfall Rift (stars) | 25,000,000 m | Secret 36% |
+| The Dreaming Void (eldritch) | 50,000,000 m | Secret 48% |
 
 Regions 1-8 are the user's depths. Regions 9-16 go x2 to x2.5 deeper each, built from 5s and 10s (roster v5, 2026-12-20).
 Theme arc (from the top Roblox catch and pet sims: familiar animals first, exotic next, myths last): sea animals plus farm animals with fins (Piggyfin, Moofish, Cluckfish, Moo Shark), pets, pirates, night and exotic animals, fossils at 100,000 m, then one myth per region below. Each deep region has a cute callback Common (Cinder Hog, Bone Piggy, Void Piglet). The full list with body plans and colors is the roster (side-session notes `roster.md`); `Config/Species.luau` notes each animal's body plan next to its placeholder look.

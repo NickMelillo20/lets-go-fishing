@@ -194,6 +194,15 @@ function AnimalStats.claimableMilestones(data: any): { number }
 	return out
 end
 
+-- The region's species already in the index (Normal variant, the n/8 the index shows): the rest get more common.
+function AnimalStats.foundIn(data: any, egg: any): { [string]: boolean }
+	local out = {}
+	for id in egg.species do
+		out[id] = data.discovered[AnimalStats.discoveryKey(id, "None")]
+	end
+	return out
+end
+
 -- Normal discoveries in a region (or in all regions when egg is nil).
 function AnimalStats.normalFound(data: any, egg: any?): number
 	local n = 0

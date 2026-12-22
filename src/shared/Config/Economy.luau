@@ -231,6 +231,8 @@ return {
 		{ id = "Starlight", name = "Starlight Rod", price = 5000000000000000, luck = 450, real = 9 },
 		{ id = "Void", name = "Void Rod", price = 10000000000000000, luck = 500, real = 10 },
 	},
+	-- toast "fish at the pond": after this many seconds of play, if they stood in the pond for less than `trained` s
+	pondHint = { after = 150, trained = 10 },
 
 	-- Pond levels (data.upgrades.train): level n is the pond of region n + 1, bought in order. reach = m gained per
 	-- second standing at the pond. Level 0 is the free start pond.
@@ -343,6 +345,8 @@ return {
 	-- Fishing: a still underwater view per region. Fish swim in from one side and out of the other until you tap
 	-- one; no timer. Every fish is a full server roll at your luck: the one you tap is the one you get.
 	fishing = {
+		-- each fish of a region in your index makes the ones still missing there +50% more common (the last one: x4.5)
+		indexBoost = 0.5,
 		-- Timing meter on the dock: ping-pong 0..1 over `period` s. Highest grade whose `at` <= value wins;
 		-- mult multiplies luck and shine chance of every fish of that cast.
 		meter = {

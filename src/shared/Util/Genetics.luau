@@ -20,6 +20,8 @@ export type HatchInput = {
 	pity: { [string]: number },
 	minOrder: number?, -- extra floor on top of pity (e.g. first hatch guaranteed Uncommon+)
 	rarityEntries: { Entry }?, -- ready-made tier odds (premiumEntries); given = luck, pity and minOrder are not applied
+	found: { [string]: any }?, -- species already in the index: the others get more common (indexBoost)
+	perFound: number?, -- Economy.fishing.indexBoost
 	nextNumber: () -> number, -- uniform in [0, 1)
 }
 
@@ -243,6 +245,35 @@ local function orderOf(rarities: { any }, id: string): number
 	error("unknown rarity " .. id)
 end
 
+-- The fuller a region's index, the more common the fish still missing there: each missing species weighs
+-- x(1 + perFound x species found). Works on the tier odds after luck, so luck and the boost multiply.
+-- Returns new tier entries and species weights; no change with nothing or everything found.
+function Genetics.indexBoost(
+	speciesWeights: { [string]: number },
+	speciesRarity: { [string]: string },
+	entries: { Entry },
+	found: { [string]: any },
+	perFound: number
+): ({ Entry }, { [string]: number })
+	local n = 0
+	for id in speciesWeights do
+		n += if found[id] then 1 else 0
+	end
+	local boosted, before, after = {}, {}, {}
+	for id, w in speciesWeights do
+		local tier = speciesRarity[id]
+		boosted[id] = if found[id] then w else w * (1 + perFound * n)
+		before[tier] = (before[tier] or 0) + w
+		after[tier] = (after[tier] or 0) + boosted[id]
+	end
+	local out = {}
+	for _, e in entries do
+		local scale = if (before[e.id] or 0) > 0 then after[e.id] / before[e.id] else 1
+		table.insert(out, { id = e.id, weight = e.weight * scale })
+	end
+	return out, boosted
+end
+
 function Genetics.rollHatch(input: HatchInput): HatchResult
 	local rng = input.nextNumber
 	local luck = input.luck
@@ -264,15 +295,16 @@ function Genetics.rollHatch(input: HatchInput): HatchResult
 	if input.minOrder and (minOrder == nil or input.minOrder > minOrder) then
 		minOrder = math.min(input.minOrder, top)
 	end
-	local rarity = Genetics.pick(
-		input.rarityEntries or Genetics.rarityEntries(input.rarities, input.rarityWeights, luck, minOrder),
-		rng()
-	)
-	-- Species of the rolled tier; an egg with none at that tier falls back to all its species.
+	local entries = input.rarityEntries or Genetics.rarityEntries(input.rarities, input.rarityWeights, luck, minOrder)
 	local pool = input.speciesWeights
+	if input.found and input.speciesRarity then
+		entries, pool = Genetics.indexBoost(pool, input.speciesRarity, entries, input.found, input.perFound or 0)
+	end
+	local rarity = Genetics.pick(entries, rng())
+	-- Species of the rolled tier; an egg with none at that tier falls back to all its species.
 	if input.speciesRarity then
 		local tier = {}
-		for id, w in input.speciesWeights do
+		for id, w in pool do
 			if input.speciesRarity[id] == rarity then
 				tier[id] = w
 			end

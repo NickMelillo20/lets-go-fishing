@@ -53,6 +53,7 @@ type Session = {
 local sessions: { [Player]: Session } = {}
 local meterStart: { [Player]: number } = {}
 local lastBurst: { [Player]: number } = {}
+local reachHinted: { [Player]: boolean } = {} -- got the "level your Reach" toast this visit
 -- per player and region: when its last fish was sent (onZone seeds the fish missed since). Kept across casts, so a
 -- recast gives no new first look
 local lastFish: { [Player]: { [string]: number } } = {}
@@ -475,6 +476,23 @@ local function onClaimPickup(player: Player)
 	end
 end
 
+-- One small toast for a player who has played a while and never trained at the pond (user playtest 2026-12-21):
+-- once per visit, and never over a dive or a hatch (both happen on the dock).
+local function reachHint(player: Player, data: any)
+	local hint = Economy.pondHint
+	if
+		reachHinted[player]
+		or data.stats.playSeconds < hint.after
+		or data.stats.trainSeconds >= hint.trained
+		or sessions[player] ~= nil
+		or standingOnDock(player)
+	then
+		return
+	end
+	reachHinted[player] = true
+	notify(player, "announce", "🎣 Fish at the pond to level up your Reach and find better fish!")
+end
+
 local function trainPlayer(player: Player, now: number)
 	local data = DataService.get(player)
 	if data == nil then
@@ -489,6 +507,7 @@ local function trainPlayer(player: Player, now: number)
 		Net.fire(player, "PondBoost", if event == "open" then BOOST.window else 0)
 	end
 	if not here then
+		reachHint(player, data)
 		return
 	end
 	data.stats.trainSeconds += 1
@@ -550,6 +569,7 @@ function FishingService.start()
 		superArmed[player] = nil
 		carryPity[player] = nil
 		pondBoosts[player] = nil
+		reachHinted[player] = nil
 	end)
 	Net.on("ClaimPondBoost", 4, function(...)
 		return select("#", ...) == 0

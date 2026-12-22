@@ -65,24 +65,72 @@ return function(test)
 
 	test("luck scales only the region's rare tiers (share <= 15%)", function()
 		local e = Genetics.rarityEntries(Rarities, Eggs[1].rarityWeights, 2, nil)
-		assert(e[1].weight == 82.9 and e[2].weight == 26 and e[3].weight == 5, `{e[1].weight} {e[2].weight}`)
+		assert(e[1].weight == 68 and e[2].weight == 20 and e[3].weight == 10, `{e[1].weight} {e[2].weight}`)
 	end)
+
+	test(
+		"index boost: missing fish get more common the more of the region you have, found ones never vanish",
+		function()
+			local egg, per = Eggs[1], 0.5
+			local entries = Genetics.rarityEntries(Rarities, egg.rarityWeights, 1, nil)
+			local ids = {}
+			for id in egg.species do
+				if id ~= "SeaUnicorn" then
+					table.insert(ids, id)
+				end
+			end
+			local function chance(found: { [string]: boolean }, id: string): number
+				local e, sp = Genetics.indexBoost(egg.species, speciesRarity, entries, found, per)
+				local tier = 0
+				for other, w in sp do
+					tier += if speciesRarity[other] == speciesRarity[id] then w else 0
+				end
+				for _, c in Genetics.chances(e) do
+					if c.id == speciesRarity[id] then
+						return c.chance * sp[id] / tier
+					end
+				end
+				return 0
+			end
+			local found, last = {}, 0
+			assert(math.abs(chance(found, "SeaUnicorn") - 0.03) < 1e-9)
+			for _, id in ids do
+				found[id] = true
+				local c = chance(found, "SeaUnicorn")
+				assert(c > 0 and c < 1 and chance(found, id) > 0)
+				last = c
+			end
+			assert(math.abs(last - 13.5 / 110.5) < 1e-9, `last missing fish: {last}`)
+			found.SeaUnicorn = true
+			assert(math.abs(chance(found, "SeaUnicorn") - 0.03) < 1e-9, "a full index is back to normal")
+			-- the real roll uses it
+			local i = input(math.random)
+			found.SeaUnicorn = nil
+			i.speciesWeights, i.rarityWeights, i.speciesRarity = egg.species, egg.rarityWeights, speciesRarity
+			i.found, i.perFound, i.luck = found, per, 1
+			local hits = 0
+			for _ = 1, 20000 do
+				hits += if Genetics.rollHatch(i).species == "SeaUnicorn" then 1 else 0
+			end
+			assert(math.abs(hits / 20000 - last) < 0.02, `rolled {hits / 20000}`)
+		end
+	)
 
 	test("a region without Common still feels luck on its rare tiers", function()
 		local w = Eggs[11].rarityWeights -- Lost Atlantis: Epic, Legendary, Mythic, Secret
-		assert((w.Common or 0) == 0 and w.Mythic == 6 and w.Secret == 20, "region 11 mix")
+		assert((w.Common or 0) == 0 and w.Mythic == 14 and w.Secret == 24, "region 11 mix")
 		local e = Genetics.rarityEntries(Rarities, w, 3, nil)
 		local by = {}
 		for _, x in e do
 			by[x.id] = x.weight
 		end
-		assert(by.Common == 0 and by.Epic == 40 and by.Mythic == 18, `{by.Epic} {by.Mythic}`)
-		assert(by.Secret == 40, `common top tier: luck capped at x2, got {by.Secret}`)
+		assert(by.Common == 0 and by.Epic == 34 and by.Mythic == 42, `{by.Epic} {by.Mythic}`)
+		assert(by.Secret == 48, `common top tier: luck capped at x2, got {by.Secret}`)
 		-- region 16 is all Mythic and Secret: luck still reaches its Secrets, capped at x2
 		local deep = Genetics.rarityEntries(Rarities, Eggs[16].rarityWeights, 3, nil)
 		for _, x in deep do
 			if x.id == "Secret" then
-				assert(x.weight == 80, `Secret {x.weight}`)
+				assert(x.weight == 96, `Secret {x.weight}`)
 			end
 		end
 		w = Eggs[12].rarityWeights
@@ -137,11 +185,11 @@ return function(test)
 		local common = (counts.Common or 0) / n
 		local rare = (counts.Rare or 0) / n
 		local unc = (counts.Uncommon or 0) / n
-		assert(math.abs(common - 0.829) < 0.01, `Common {common}`)
-		assert(math.abs(rare - 0.025) < 0.005, `Rare {rare}`)
-		assert(math.abs((species.MooShark or 0) / n - 0.025) < 0.005, "the only Rare species")
+		assert(math.abs(common - 0.68) < 0.01, `Common {common}`)
+		assert(math.abs(rare - 0.05) < 0.005, `Rare {rare}`)
+		assert(math.abs((species.MooShark or 0) / n - 0.05) < 0.005, "the only Rare species")
 		-- two Uncommons split their tier by species weight (9 : 4)
-		assert(math.abs((species.Cluckfish or 0) / n - 0.09) < 0.01 and math.abs(unc - 0.13) < 0.01, `Uncommon {unc}`)
+		assert(math.abs((species.Cluckfish or 0) / n - 0.138) < 0.01 and math.abs(unc - 0.2) < 0.01, `Uncommon {unc}`)
 	end)
 	test("rollQuality: egg variant odds are independent of species", function()
 		math.randomseed(12345) -- seeded so the run is deterministic
@@ -212,7 +260,7 @@ return function(test)
 			end
 			return 0
 		end
-		assert(share(1, "Common") == 0 and share(1, "Uncommon") == 0 and share(1, "Rare") > 0.5)
+		assert(share(1, "Common") == 0 and share(1, "Uncommon") == 0 and share(1, "Legendary") > 0.2)
 		assert(share(8, "Epic") == 0 and share(8, "Secret") > 0.5)
 		assert(share(16, "Secret") > 0.5 and share(16, "Mythic") > 0.3)
 	end)

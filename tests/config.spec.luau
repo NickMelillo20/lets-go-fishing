@@ -177,9 +177,11 @@ return function(test)
 				-- a tier is rolled only if the region has a species of it
 				assert(((egg.rarityWeights[r.id] or 0) > 0) == (mix[i][k] > 0), `{egg.id}: {r.id} weight`)
 			end
-			-- Secrets: about their share of the 8 animals, tuned down (count / 8 x 0.8: 1 = 10%, 4 = 40%; user call)
+			-- Secrets: about their share of the 8 animals (1 = 12%, 4 = 48%; user playtest 2026-12-21: rare fish must be seen)
 			local secret = egg.rarityWeights.Secret or 0
-			assert(math.abs(secret - (n.Secret or 0) * 10) < 1e-6, `{egg.id}: Secret share {secret}`)
+			assert(math.abs(secret - (n.Secret or 0) * 12) < 1e-6, `{egg.id}: Secret share {secret}`)
+			assert(egg.rarityWeights.Legendary == 0 or egg.rarityWeights.Legendary >= 3, `{egg.id}: Legendary too rare`)
+			assert(egg.rarityWeights.Mythic == 0 or egg.rarityWeights.Mythic >= 4, `{egg.id}: Mythic too rare`)
 			-- every other tier is at most as common as the cheaper tier below it
 			local prev = math.huge
 			for _, r in Rarities do
@@ -215,14 +217,14 @@ return function(test)
 
 	test("Coral Cove matches the spec: chances and incomes", function()
 		local spec = {
-			Clownfish = { 40, 2 },
-			Piggyfin = { 26.9, 3 },
-			Pufferfish = { 16, 5 },
-			Cluckfish = { 9, 15 },
-			Lionfish = { 4, 20 },
-			MooShark = { 2.5, 30 },
-			GoldenMantaRay = { 1.5, 45 },
-			SeaUnicorn = { 0.1, 100 },
+			Clownfish = { 32.8, 2 },
+			Piggyfin = { 22.1, 3 },
+			Pufferfish = { 13.1, 5 },
+			Cluckfish = { 13.8, 15 },
+			Lionfish = { 6.2, 20 },
+			MooShark = { 5, 30 },
+			GoldenMantaRay = { 4, 45 },
+			SeaUnicorn = { 3, 100 },
 		}
 		local byId = {}
 		for _, s in Species do
